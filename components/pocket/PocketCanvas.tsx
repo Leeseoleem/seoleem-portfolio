@@ -21,7 +21,8 @@ import {
 import { useDeskStore } from '@/stores/useDeskStore';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { lcdShades, pocketPalette } from '@/lib/pocket/palette';
-import { CAMERA_YAW, dive, player, roomCamera, roomClock } from '@/lib/pocket/runtime';
+import { CUSHION_AT } from '@/lib/pocket/layout';
+import { CAMERA_YAW, dive, glance, player, roomCamera, roomClock } from '@/lib/pocket/runtime';
 import { Confetti, DeviceModel, LCD } from './DeviceModel';
 import { Player } from './Player';
 import { RoomModel } from './RoomModel';
@@ -118,6 +119,9 @@ class PocketPipeline {
   readonly deviceCamera = new PerspectiveCamera(35, 1, 0.01, 50);
   private readonly target = new Vector3();
   private focus = 0;
+  private glance = 0;
+  private readonly view = new Vector3();
+  private readonly dog = new Vector3(CUSHION_AT[0], CUSHION_AT[1] + 0.45, CUSHION_AT[2]);
   private readonly roomTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
   private readonly deviceTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
   private readonly glowA = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
@@ -176,7 +180,7 @@ class PocketPipeline {
   }
 
   /** t는 기기 바깥이 0, 방 안이 1 */
-  aim(t: number, delta: number) {
+  aim(t: number, delta: number, reduced: boolean) {
     const ease = MathUtils.smootherstep(t, 0, 1);
 
     // 기기 카메라. 액정이 화면을 덮을 때까지 다가간다
@@ -207,16 +211,20 @@ class PocketPipeline {
       MathUtils.lerp(this.target.y, goalY, chase),
       MathUtils.lerp(this.target.z, goalZ, chase),
     );
-    const roomDistance = MathUtils.lerp(13, Math.max(12, 21 / aspect), wide) * MathUtils.lerp(1, 0.72, this.focus);
+    // 세로로 좁은 화면에서는 침대가 잘리므로, 치와와가 화낼 때 잠깐 그쪽을 비춘다. 움직임을 줄이라는 설정이면 하지 않는다
+    const narrow = 1 - MathUtils.smoothstep(aspect, 0.8, 1.2);
+    this.glance += ((glance.on && !reduced ? narrow : 0) - this.glance) * (1 - Math.exp(-delta * 4.5));
+    this.view.lerpVectors(this.target, this.dog, this.glance);
+    const roomDistance = MathUtils.lerp(13, Math.max(12, 21 / aspect), wide) * MathUtils.lerp(MathUtils.lerp(1, 0.72, this.focus), 0.6, this.glance);
     const distance = MathUtils.lerp(Math.min(9, 3.6 / this.crop.y), roomDistance, ease);
     const pitch = MathUtils.lerp(0.22, 0.58, ease);
     const flat = Math.cos(pitch) * distance;
     roomCamera.position.set(
-      this.target.x + Math.sin(CAMERA_YAW) * flat,
-      this.target.y + Math.sin(pitch) * distance,
-      this.target.z + Math.cos(CAMERA_YAW) * flat,
+      this.view.x + Math.sin(CAMERA_YAW) * flat,
+      this.view.y + Math.sin(pitch) * distance,
+      this.view.z + Math.cos(CAMERA_YAW) * flat,
     );
-    roomCamera.lookAt(this.target);
+    roomCamera.lookAt(this.view);
     roomCamera.updateMatrixWorld();
     this.lcdMaterial.uniforms.uDive.value = t;
   }
@@ -272,7 +280,7 @@ function Stage() {
     const pace = reduced ? 1 : Math.min(delta, 0.05) / DIVE_SECONDS;
     dive.t = goal > dive.t ? Math.min(goal, dive.t + pace) : Math.max(goal, dive.t - pace);
     if (stage === 'room' && dive.t === 1 && !arrived) setArrived(true);
-    pipeline.aim(dive.t, delta);
+    pipeline.aim(dive.t, delta, reduced);
     pipeline.render(gl, dive.t);
   }, 1);
 

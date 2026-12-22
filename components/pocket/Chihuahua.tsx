@@ -17,7 +17,7 @@ import {
 } from '@/lib/pocket/chihuahua';
 import { CUSHION_AT } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
-import { CAMERA_YAW, raccoon, roomClock } from '@/lib/pocket/runtime';
+import { CAMERA_YAW, glance, player, raccoon, roomClock } from '@/lib/pocket/runtime';
 import { AngerMark } from './AngerMark';
 import { Sparks } from './Sparks';
 
@@ -28,6 +28,9 @@ const GLARE = 0.45;
 const STARTLED_SECONDS = 0.7;
 const BARKING_SECONDS = 5.6;
 const SULK_SECONDS = 4;
+/** 너구리가 반기는 것을 먼저 보여 준 뒤 카메라를 부르고, 이만큼 붙잡아 둔다(초) */
+const GLANCE_AFTER = 1.1;
+const GLANCE_SECONDS = 3.2;
 /** 두 번 짖고 한 번 으르렁거리는 것이 한 묶음이다(초) */
 const ROUND = 1.6;
 const BARK = 0.4;
@@ -56,7 +59,7 @@ export function Chihuahua() {
   const tail = useRef<Mesh>(null);
   const bolts = useRef<Group>(null);
   const anger = useRef<Group>(null);
-  const state = useRef({ angry: false, since: -SULK_SECONDS });
+  const state = useRef({ angry: false, since: -SULK_SECONDS, glanceFrom: null as number | null });
 
   const geometry = useMemo(
     () => ({
@@ -75,6 +78,7 @@ export function Chihuahua() {
   const faces = useMemo(() => makeChihuahuaFaces(), []);
   useEffect(
     () => () => {
+      glance.on = false;
       for (const g of Object.values(geometry)) g.dispose();
       for (const map of Object.values(faces)) map.dispose();
     },
@@ -88,9 +92,14 @@ export function Chihuahua() {
     if (raccoon.awake !== s.angry) {
       s.angry = raccoon.awake;
       s.since = t;
+      s.glanceFrom = null;
     }
     const age = t - s.since;
     const { mood, beat } = s.angry ? rage(age) : { mood: age < SULK_SECONDS ? ('sulk' as const) : ('calm' as const), beat: 0 };
+    // 화를 낼 때마다 한 번만, 캐릭터가 멈춰 있을 때 비춘다. 걷기 시작하면 바로 놓아 준다
+    if (s.angry && s.glanceFrom === null && !player.moving && age > GLANCE_AFTER && age < STARTLED_SECONDS + BARKING_SECONDS - 1) s.glanceFrom = t;
+    if (glance.on && player.moving) s.glanceFrom = -GLANCE_SECONDS;
+    glance.on = s.angry && s.glanceFrom !== null && t - s.glanceFrom < GLANCE_SECONDS;
     const calm = mood === 'calm';
     const growling = mood === 'growl';
 
