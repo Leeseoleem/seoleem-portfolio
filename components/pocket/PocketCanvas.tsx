@@ -23,7 +23,7 @@ import { usePocketStore } from '@/stores/usePocketStore';
 import { lcdShades, pocketPalette } from '@/lib/pocket/palette';
 import { CUSHION_AT } from '@/lib/pocket/layout';
 import { TOUCH_QUERY } from '@/lib/pocket/use-touch';
-import { CAMERA_YAW, dive, glance, player, roomCamera, roomClock } from '@/lib/pocket/runtime';
+import { CAMERA_YAW, dive, glance, heading, lens, player, roomCamera, roomClock } from '@/lib/pocket/runtime';
 import { Confetti, DeviceModel, LCD } from './DeviceModel';
 import { Player } from './Player';
 import { RoomModel } from './RoomModel';
@@ -137,6 +137,10 @@ class PocketPipeline {
   private readonly target = new Vector3();
   private focus = 0;
   private glance = 0;
+  /** 사용자가 맞춘 화면(lens)을 부드럽게 따라가는 값 */
+  private zoom = 1;
+  private yaw = 0;
+  private pitch = 0;
   /** 아래쪽 조작부에 가리지 않게 방을 화면 위로 올리는 정도 */
   private lift = 0;
   private readonly view = new Vector3();
@@ -218,13 +222,20 @@ class PocketPipeline {
     // 방 카메라. 액정으로 볼 때는 캐릭터를 크게 잡고, 들어오면서 방 전체로 물러난다
     const aspect = roomCamera.aspect;
     const wide = MathUtils.clamp((aspect - 0.6) / 0.9, 0, 1);
-    this.focus += ((player.focus ? 1 : 0) - this.focus) * (1 - Math.exp(-delta * 2.5));
-    const follow = MathUtils.lerp(0.95, MathUtils.lerp(0.35, 0.8, this.focus), wide);
+    // 사용자가 크기를 맞춰 두었으면 표정 때문에 다가가지 않는다
+    const framed = lens.zoom !== 1;
+    this.focus += ((player.focus && !framed ? 1 : 0) - this.focus) * (1 - Math.exp(-delta * 2.5));
+    // 확대할수록 캐릭터를 가운데에 둔다
+    const follow = MathUtils.lerp(MathUtils.lerp(0.95, MathUtils.lerp(0.35, 0.8, this.focus), wide), 1, MathUtils.clamp((this.zoom - 1) / 0.8, 0, 1));
     const roomX = player.x * follow;
     const roomZ = player.z * follow - 0.1 * wide;
     const goalX = MathUtils.lerp(player.x, roomX, ease);
     const goalY = MathUtils.lerp(0.75, MathUtils.lerp(0.7, 0.75, wide), ease);
     const goalZ = MathUtils.lerp(player.z, roomZ, ease);
+    const turn = 1 - Math.exp(-delta * 18);
+    this.yaw = MathUtils.lerp(this.yaw, lens.yaw, turn);
+    this.pitch = MathUtils.lerp(this.pitch, lens.pitch, turn);
+    this.zoom = MathUtils.lerp(this.zoom, lens.zoom, 1 - Math.exp(-delta * 14));
     // 처음 한 번은 바로 맞추고, 그 뒤로는 조금 늦게 따라간다
     const chase = t < 1 ? 1 : 1 - Math.exp(-delta * 5);
     this.target.set(
@@ -235,16 +246,19 @@ class PocketPipeline {
     // 세로로 좁은 화면에서는 침대가 잘리므로, 치와와가 화낼 때 잠깐 그쪽을 비춘다. 움직임을 줄이라는 설정이면 하지 않는다
     const narrow = 1 - MathUtils.smoothstep(aspect, 0.8, 1.2);
     this.glance += ((glance.on && !reduced ? narrow : 0) - this.glance) * (1 - Math.exp(-delta * 4.5));
-    this.view.lerpVectors(this.target, this.dog, this.glance);
-    this.view.y -= this.lift * ease * MathUtils.lerp(MathUtils.lerp(1, 0.72, this.focus), GLANCE_ZOOM, this.glance);
-    const roomDistance = MathUtils.lerp(13, Math.max(12, 21 / aspect), wide) * MathUtils.lerp(MathUtils.lerp(1, 0.72, this.focus), GLANCE_ZOOM, this.glance);
+    this.view.copy(this.target);
+    this.view.lerp(this.dog, this.glance);
+    const reach = MathUtils.lerp(MathUtils.lerp(1, 0.72, this.focus) / this.zoom, GLANCE_ZOOM, this.glance);
+    this.view.y -= this.lift * ease * reach;
+    const roomDistance = MathUtils.lerp(13, Math.max(12, 21 / aspect), wide) * reach;
     const distance = MathUtils.lerp(Math.min(9, 3.6 / this.crop.y), roomDistance, ease);
-    const pitch = MathUtils.lerp(0.22, 0.58, ease);
+    const pitch = MathUtils.lerp(0.22, 0.58 + this.pitch, ease);
+    heading.yaw = CAMERA_YAW + this.yaw * ease;
     const flat = Math.cos(pitch) * distance;
     roomCamera.position.set(
-      this.view.x + Math.sin(CAMERA_YAW) * flat,
+      this.view.x + Math.sin(heading.yaw) * flat,
       this.view.y + Math.sin(pitch) * distance,
-      this.view.z + Math.cos(CAMERA_YAW) * flat,
+      this.view.z + Math.cos(heading.yaw) * flat,
     );
     roomCamera.lookAt(this.view);
     roomCamera.updateMatrixWorld();

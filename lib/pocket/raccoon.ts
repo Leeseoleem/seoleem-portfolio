@@ -147,7 +147,7 @@ export function makeSleepLetter() {
   return faces.build([0, 0, 0]);
 }
 
-export type RaccoonMood = 'awake' | 'glad' | 'asleep';
+export type RaccoonMood = 'awake' | 'glad' | 'sleepy' | 'asleep';
 
 /** 그림 원본을 네 배로 키워 잰 좌표의 눈금. 가운데가 432, 발바닥이 915다 */
 const RULER = 1 / 880;
@@ -174,7 +174,7 @@ function makeFace(mood: RaccoonMood) {
     for (const s of [1, -1]) {
       shape(c.mask, [[86, 252], [250, 342], [338, 482], [272, 560], [150, 588], [66, 520], [64, 285]], s);
       ctx.lineCap = 'round';
-      if (mood === 'awake') {
+      if (mood === 'awake' || mood === 'sleepy') {
         ctx.fillStyle = c.pupil;
         ctx.beginPath();
         ctx.ellipse(s * 160, 410, 38, 60, 0, 0, Math.PI * 2);
@@ -183,6 +183,16 @@ function makeFace(mood: RaccoonMood) {
         ctx.beginPath();
         ctx.roundRect(s * 181 - 21, 356, 42, 108, 10);
         ctx.fill();
+        if (mood === 'sleepy') {
+          // 눈꺼풀이 절반 넘게 내려온다
+          shape(c.mask, [[108, 340], [216, 340], [216, 424], [108, 418]], s);
+          ctx.strokeStyle = c.lid;
+          ctx.lineWidth = 15;
+          ctx.beginPath();
+          ctx.moveTo(s * 116, 418);
+          ctx.lineTo(s * 208, 426);
+          ctx.stroke();
+        }
       } else {
         ctx.strokeStyle = c.lid;
         ctx.lineWidth = 17;
@@ -205,5 +215,6 @@ function makeFace(mood: RaccoonMood) {
 export const makeRaccoonFaces = (): Record<RaccoonMood, CanvasTexture> => ({
   awake: makeFace('awake'),
   glad: makeFace('glad'),
+  sleepy: makeFace('sleepy'),
   asleep: makeFace('asleep'),
 });

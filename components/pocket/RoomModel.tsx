@@ -5,9 +5,10 @@ import { useFrame } from '@react-three/fiber';
 import { Vector2, type Mesh, type MeshLambertMaterial, type Texture } from 'three';
 import { pocketPalette as p } from '@/lib/pocket/palette';
 import { roomClock } from '@/lib/pocket/runtime';
-import { ROOM_D, ROOM_W, spots, WALL_H, type Spot } from '@/lib/pocket/layout';
+import { CUSHION_AT, RACCOON_AT, ROOM_D, ROOM_W, spots, WALL_H, type Spot } from '@/lib/pocket/layout';
 import { makeEasel, makeFloor, makePhone, makePoster, makeScreen, makeShade, makeSunPatch, makeWall } from '@/lib/pocket/textures';
 import { usePocketStore } from '@/stores/usePocketStore';
+import { Bubble } from './Bubble';
 import { Chihuahua } from './Chihuahua';
 import { Outlined } from './Outlined';
 import { Raccoon } from './Raccoon';
@@ -45,10 +46,10 @@ export function RoomModel() {
       <Bed />
       <Plant />
       <FloorLamp />
-      <Outlined id="raccoon">
-        <Raccoon />
-      </Outlined>
+      <Raccoon />
       <Chihuahua />
+      <Bubble id="raccoon" at={[RACCOON_AT[0], 1.3, RACCOON_AT[1]]} />
+      <Bubble id="chihuahua" at={[CUSHION_AT[0], 1.62, CUSHION_AT[2]]} />
       {spots.map((spot) => (
         <Marker key={spot.id} spot={spot} />
       ))}

@@ -4,9 +4,9 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { DoubleSide, MathUtils, type Group, type Mesh, type MeshLambertMaterial } from 'three';
 import { makeAvatar, makeAvatarTextures, pivots, type AvatarPart, type Mood } from '@/lib/pocket/avatar';
-import { canStand, nearestThing, WALK_SPEED } from '@/lib/pocket/layout';
+import { CUSHION_AT, canStand, nearestThing, WALK_SPEED } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
-import { CAMERA_YAW, input, player, raccoon, roomClock } from '@/lib/pocket/runtime';
+import { chihuahua, heading, input, player, raccoon, roomClock } from '@/lib/pocket/runtime';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { Sparks } from './Sparks';
 
@@ -22,7 +22,7 @@ function step(dt: number) {
   // 목적지를 받으면 화면을 보고 잠깐 놀란 뒤 출발한다
   if (feeling.shown === 'surprised' && store.heading) {
     player.moving = false;
-    player.yaw += shortestTurn(player.yaw, CAMERA_YAW) * Math.min(1, dt * 16);
+    player.yaw += shortestTurn(player.yaw, heading.yaw) * Math.min(1, dt * 16);
     return;
   }
   let dx = 0;
@@ -36,8 +36,8 @@ function step(dt: number) {
     const ix = input.x / length;
     const iy = input.y / length;
     // 화면에서 위가 방에서는 비스듬한 방향이라 카메라 각도만큼 돌린다
-    dx = ix * Math.cos(CAMERA_YAW) - iy * Math.sin(CAMERA_YAW);
-    dz = -ix * Math.sin(CAMERA_YAW) - iy * Math.cos(CAMERA_YAW);
+    dx = ix * Math.cos(heading.yaw) - iy * Math.sin(heading.yaw);
+    dz = -ix * Math.sin(heading.yaw) - iy * Math.cos(heading.yaw);
   } else {
     while (player.path.length && Math.hypot(player.path[0][0] - player.x, player.path[0][1] - player.z) < 0.04) player.path.shift();
     const next = player.path[0];
@@ -62,7 +62,8 @@ function step(dt: number) {
 
   // 표정을 지을 때는 화면 쪽으로 돌아본다. 그 밖에는 걷던 쪽을 그대로 본다
   const showing = feeling.shown !== 'plain' && !store.opened;
-  const target = player.moving ? Math.atan2(dx, dz) : showing ? CAMERA_YAW : player.yaw;
+  const petting = roomClock.now - chihuahua.pettedAt < PET_SECONDS;
+  const target = player.moving ? Math.atan2(dx, dz) : petting ? Math.atan2(CUSHION_AT[0] - player.x, CUSHION_AT[2] - player.z) : showing ? heading.yaw : player.yaw;
   player.yaw += shortestTurn(player.yaw, target) * Math.min(1, dt * 12);
 
   if (store.heading && !player.path.length) {
@@ -70,6 +71,9 @@ function step(dt: number) {
     else store.cancelWalk();
   }
 }
+
+/** 치와와를 쓰다듬는 시간(초). 이동안은 치와와 쪽을 보고 손을 뻗는다 */
+const PET_SECONDS = 2.2;
 
 type SparkKind = 'joy' | 'startle';
 
@@ -91,22 +95,24 @@ function feel(mood: Mood, now: number, seconds: number) {
  * 목적지를 받으면 놀람, 너구리에게 티켓을 받으면 활짝 웃음, 방에 들어오거나 내용을 보고 나면 눈웃음, 오래 두면 시큰둥, 나머지는 기본이다.
  */
 function pickMood(now: number, before: Snapshot): Mood {
-  const { arrived, opened, heading } = usePocketStore.getState();
+  const { arrived, opened, heading: goal } = usePocketStore.getState();
   if (arrived && !before.arrived) feel('smile', now, 2);
-  if (heading && heading !== before.heading) feel('surprised', now, 0.55);
+  if (goal && goal !== before.heading) feel('surprised', now, 0.55);
   if (raccoon.tickets !== before.tickets) feel('happy', now, 1.8);
+  if (chihuahua.pettedAt !== before.pettedAt) feel('smile', now, PET_SECONDS);
   if (!opened && before.opened) feel('smile', now, 2.2);
   before.arrived = arrived;
   before.tickets = raccoon.tickets;
+  before.pettedAt = chihuahua.pettedAt;
   before.opened = opened;
-  before.heading = heading;
+  before.heading = goal;
 
   if (player.moving || opened || !arrived) feeling.idleSince = now;
   if (now < feeling.until) return feeling.mood;
   return now - feeling.idleSince > BORED_AFTER ? 'bored' : 'plain';
 }
 
-type Snapshot = Pick<ReturnType<typeof usePocketStore.getState>, 'arrived' | 'opened' | 'heading'> & { tickets: number };
+type Snapshot = Pick<ReturnType<typeof usePocketStore.getState>, 'arrived' | 'opened' | 'heading'> & { tickets: number; pettedAt: number };
 
 const sparksOf: Partial<Record<Mood, SparkKind>> = { happy: 'joy', surprised: 'startle' };
 const parts = ['torso', 'armL', 'armR', 'legL', 'legR', 'head'] as const satisfies readonly AvatarPart[];
@@ -118,7 +124,7 @@ export function Player() {
   const limbs = useRef<Partial<Record<AvatarPart, Mesh | null>>>({});
   const face = useRef<MeshLambertMaterial>(null);
   const sparks = useRef<Partial<Record<SparkKind, Group | null>>>({});
-  const before = useRef<Snapshot>({ arrived: false, tickets: raccoon.tickets, opened: null, heading: null });
+  const before = useRef<Snapshot>({ arrived: false, tickets: raccoon.tickets, pettedAt: chihuahua.pettedAt, opened: null, heading: null });
 
   const geometry = useMemo(() => makeAvatar(), []);
   const maps = useMemo(() => makeAvatarTextures(), []);
@@ -142,7 +148,8 @@ export function Player() {
     legL.rotation.x = swing;
     legR.rotation.x = -swing;
     armL.rotation.x = -swing * 0.8;
-    armR.rotation.x = swing * 0.8;
+    const reach = !player.moving && t - chihuahua.pettedAt < PET_SECONDS ? -1.75 + Math.sin(t * 9) * 0.28 : swing * 0.8;
+    armR.rotation.x += (reach - armR.rotation.x) * Math.min(1, delta * 18);
     body.current.position.y = player.moving ? Math.abs(Math.sin(t * 11)) * 0.04 : 0;
 
     const mood = pickMood(t, before.current);

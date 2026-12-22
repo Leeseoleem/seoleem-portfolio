@@ -6,20 +6,20 @@ import { DoubleSide, MathUtils, type Group, type Mesh, type MeshLambertMaterial 
 import { RACCOON_AT } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
 import { makeRaccoonBody, makeRaccoonCurl, makeRaccoonFaces, makeRaccoonHead, makeRaccoonTail, makeSleepLetter, RACCOON_MOUTH, raccoonPivots } from '@/lib/pocket/raccoon';
-import { CAMERA_YAW, player, raccoon, roomClock } from '@/lib/pocket/runtime';
+import { CAMERA_YAW, heading, player, raccoon, roomClock } from '@/lib/pocket/runtime';
 import { makeTicket } from '@/lib/pocket/textures';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { Sparks } from './Sparks';
 
 const SIZE = 0.82;
-/** 이 거리 안에서 캐릭터가 움직이면 깨고, 이만큼 멀어지면 졸기 시작한다 */
-const WAKE = 1.25;
+/** 캐릭터가 이만큼 멀어지면 졸기 시작한다. 깨는 것은 말풍선이 뜨는 거리와 같다 */
 const FAR = 2.1;
 /** 가까이 있어도 이만큼 가만히 있으면 졸기 시작한다(초) */
 const QUIET_SECONDS = 8;
-/** 꾸벅꾸벅 조는 시간과 고개를 한 번 떨구는 시간(초) */
-const DROWSY_SECONDS = 3.6;
-const NOD_SECONDS = 1.2;
+/** 하품하는 시간, 그 뒤로 스르르 주저앉기까지 합친 시간, 몸을 말고 자리 잡는 시간(초) */
+const YAWN_SECONDS = 1.7;
+const DROWSY_SECONDS = 4.6;
+const SETTLE_SECONDS = 0.9;
 /** 깨거나 티켓을 줄 때 웃는 시간(초) */
 const GLAD_SECONDS = 1.8;
 
@@ -43,6 +43,7 @@ export function Raccoon() {
   const zs = useRef<Group>(null);
   const joy = useRef<Group>(null);
   const ticket = useRef<Mesh>(null);
+  const yawn = useRef<Mesh>(null);
   const state = useRef({ phase: 'asleep' as Phase, since: -10, stirred: 0, tickets: raccoon.tickets, gladFrom: -10 });
 
   const geometry = useMemo(
@@ -62,7 +63,7 @@ export function Raccoon() {
   );
 
   useFrame((_, delta) => {
-    if (!root.current || !standing.current || !curled.current || !head.current || !face.current || !tail.current || !curl.current || !zs.current || !joy.current || !ticket.current) return;
+    if (!root.current || !standing.current || !curled.current || !head.current || !face.current || !tail.current || !curl.current || !zs.current || !joy.current || !ticket.current || !yawn.current) return;
     const t = roomClock.now;
     const s = state.current;
     const dx = player.x - RACCOON_AT[0];
@@ -86,7 +87,7 @@ export function Raccoon() {
         raccoon.playing = false;
         store.dropTicket();
       }
-    } else if (distance < WAKE && player.moving) {
+    } else if (store.near === 'raccoon' && player.moving) {
       if (s.phase === 'asleep') s.gladFrom = t;
       turn('awake');
     } else if (s.phase === 'drowsy' && t - s.since > DROWSY_SECONDS) {
@@ -96,23 +97,33 @@ export function Raccoon() {
     const up = s.phase !== 'asleep';
     standing.current.visible = up;
     curled.current.visible = !up;
-    // 자세를 바꾸는 순간 한 번 눌렸다 튀어 오른다
-    const bounce = age < 0.5 && s.phase !== 'drowsy' ? Math.sin((age / 0.5) * Math.PI * 2) * 0.16 * (1 - age / 0.5) : 0;
+    // 잠에서 깨는 순간 한 번 눌렸다 튀어 오른다
+    const bounce = age < 0.5 && s.phase === 'awake' ? Math.sin((age / 0.5) * Math.PI * 2) * 0.16 * (1 - age / 0.5) : 0;
     root.current.scale.set(SIZE * (1 + bounce), SIZE * (1 - bounce), SIZE * (1 + bounce));
 
     if (s.phase === 'drowsy') {
-      // 고개를 천천히 떨구다 번쩍 드는 것을 되풀이한다. 떨굴수록 눈이 감긴다
-      const nod = (age % NOD_SECONDS) / NOD_SECONDS;
-      face.current.map = nod > 0.2 ? faces.asleep : faces.awake;
+      // 고개를 젖혀 크게 하품하고, 눈이 풀린 채 몸을 스르르 낮춘다. 끝까지 한 번에 이어지고 되돌아가지 않는다
+      const gape = Math.sin(MathUtils.clamp(age / YAWN_SECONDS, 0, 1) * Math.PI) ** 0.7;
+      const sink = MathUtils.smootherstep(age, YAWN_SECONDS * 0.8, DROWSY_SECONDS);
+      const blinking = age > YAWN_SECONDS + 0.7 && age < YAWN_SECONDS + 1;
+      face.current.map = gape > 0.35 || blinking || sink > 0.72 ? faces.asleep : faces.sleepy;
+      // 말고 누울 방향으로 미리 돌아서, 누울 때 얼굴이 튀지 않는다
+      standing.current.rotation.y += (CAMERA_YAW - standing.current.rotation.y) * Math.min(1, delta * 4);
+      yawn.current.visible = gape > 0.05;
+      yawn.current.scale.set(0.6 + gape * 0.4, gape, 1);
       joy.current.visible = false;
       ticket.current.visible = false;
-      head.current.rotation.x = -0.16 + nod * nod * 0.5;
-      head.current.rotation.z = 0.08;
-      tail.current.rotation.y = 0;
+      standing.current.scale.set(1 + sink * 0.1, 1 - sink * 0.34 + gape * 0.04, 1 + sink * 0.06);
+      head.current.rotation.x = -0.16 - gape * 0.26 + sink * 0.06;
+      head.current.rotation.z = sink * 0.2;
+      tail.current.rotation.y = Math.sin(t * 1.6) * 0.16 * (1 - sink) + sink * 0.7;
     } else if (up) {
       // 화면 쪽과 캐릭터 쪽 사이를 본다. 얼굴이 가려지지 않을 만큼만 돌린다
-      const aim = MathUtils.clamp(Math.atan2(dx, dz) - CAMERA_YAW, -0.75, 0.75);
-      standing.current.rotation.y += (CAMERA_YAW + aim - standing.current.rotation.y) * Math.min(1, delta * 6);
+      const toward = Math.atan2(dx, dz) - heading.yaw;
+      const aim = MathUtils.clamp(Math.atan2(Math.sin(toward), Math.cos(toward)), -0.75, 0.75);
+      standing.current.rotation.y += (heading.yaw + aim - standing.current.rotation.y) * Math.min(1, delta * 6);
+      standing.current.scale.setScalar(1);
+      yawn.current.visible = false;
       const glad = t - s.gladFrom < GLAD_SECONDS;
       // 티켓은 입에서 쏙 나와 물린 채로 살랑거린다
       const out = MathUtils.smoothstep(t - s.gladFrom, 0.15, 0.55);
@@ -125,10 +136,13 @@ export function Raccoon() {
       head.current.rotation.z = glad ? 0.12 : 0;
       tail.current.rotation.y = Math.sin(t * (glad ? 12 : 3)) * (glad ? 0.4 : 0.22);
     } else {
+      // 주저앉은 높이에서 이어받아 천천히 자리를 잡는다
+      const settle = MathUtils.smoothstep(age, 0, SETTLE_SECONDS);
+      curled.current.scale.set(0.9 + settle * 0.1, 1.12 - settle * 0.12, 0.9 + settle * 0.1);
       curl.current.scale.y = 1 + Math.sin(t * 1.8) * 0.025;
       zs.current.children.forEach((z, i) => {
         z.position.y = letters[i].y + Math.sin(t * 1.4 - i * 0.8) * 0.03;
-        z.visible = (t * 0.7) % 4 > i * 0.8;
+        z.visible = age > SETTLE_SECONDS && (t * 0.7) % 4 > i * 0.8;
       });
     }
   });
@@ -150,6 +164,10 @@ export function Raccoon() {
           <mesh ref={ticket} position={[RACCOON_MOUTH[0], RACCOON_MOUTH[1] - 0.13, RACCOON_MOUTH[2] + 0.06]} visible={false}>
             <planeGeometry args={[0.6, 0.3]} />
             <meshBasicMaterial map={ticketMap} alphaTest={0.5} side={DoubleSide} />
+          </mesh>
+          <mesh ref={yawn} position={[RACCOON_MOUTH[0], RACCOON_MOUTH[1] - 0.045, RACCOON_MOUTH[2] + 0.015]} visible={false}>
+            <circleGeometry args={[0.062, 8]} />
+            <meshBasicMaterial color={pocketPalette.chihuahua.mouth} side={DoubleSide} />
           </mesh>
           <Sparks ref={joy} at={[-0.28, 0.62, 0.1]} color={pocketPalette.me.joy} />
         </mesh>

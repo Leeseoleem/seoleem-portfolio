@@ -100,6 +100,7 @@ export const pocketPalette = {
     mouth: '#8c4348',
     gum: '#bd6a70',
     anger: '#ee6a63',
+    heart: '#f0788a',
     cushion: '#c08a4c',
     cushionTop: '#d9ab68',
   },
@@ -110,6 +111,7 @@ export const pocketPalette = {
 
 /** 2D 캔버스 텍스처용 색 */
 export const pocketTexture = {
+  bubble: { paper: '#fffaec', edge: '#6b4f3f', paw: '#f0788a', go: '#4c8fd6' },
   ticket: { paper: '#ffe7a3', edge: '#e2674f', ink: '#573d3e' },
   floor: { planks: ['#be9673', '#b58c67', '#c29b79', '#af8763'], seam: '#94704f' },
   wall: ['#a3b5aa', '#99aca1', '#a8b9af', '#9db0a5'],

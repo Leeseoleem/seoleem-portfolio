@@ -123,6 +123,58 @@ export const makeTicket = () =>
     }
   });
 
+/** 동물 머리 위의 말풍선 하나. 가운데 그림은 32×32 모눈에 그린다 */
+const makeBubble = (icon: (ctx: CanvasRenderingContext2D) => void) =>
+  make(32, 32, (ctx) => {
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.roundRect(3, 2, 26, 21, 8);
+    ctx.moveTo(12, 22.5);
+    ctx.lineTo(16, 29);
+    ctx.lineTo(20, 22.5);
+    ctx.strokeStyle = c.bubble.edge;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = c.bubble.paper;
+    ctx.fill();
+    icon(ctx);
+  });
+
+const oval = (ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number) => {
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+};
+
+/** 발바닥은 쓰다듬기, 티켓은 티켓 받기, 화살표는 티켓에 적힌 곳으로 가기 */
+export const makeBubbles = () => ({
+  paw: makeBubble((ctx) => {
+    ctx.fillStyle = c.bubble.paw;
+    oval(ctx, 16, 15.5, 4.6, 3.8);
+    for (const [x, y] of [[9.6, 11.6], [13.6, 8], [18.4, 8], [22.4, 11.6]]) oval(ctx, x, y, 1.9, 2.4);
+  }),
+  ticket: makeBubble((ctx) => {
+    rect(ctx, c.ticket.edge, 7, 7.5, 18, 10);
+    rect(ctx, c.ticket.paper, 8.5, 9, 15, 7);
+    for (const y of [9.5, 12, 14.5]) rect(ctx, c.ticket.edge, 19, y, 1.2, 1.4);
+    ctx.fillStyle = c.bubble.paper;
+    oval(ctx, 7, 12.5, 1.9, 1.9);
+    oval(ctx, 25, 12.5, 1.9, 1.9);
+  }),
+  go: makeBubble((ctx) => {
+    ctx.strokeStyle = c.bubble.go;
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(11.5, 17);
+    ctx.lineTo(20.5, 8);
+    ctx.moveTo(13.5, 8);
+    ctx.lineTo(20.5, 8);
+    ctx.lineTo(20.5, 15);
+    ctx.stroke();
+  }),
+});
+
 export const makePoster = () =>
   make(24, 32, (ctx) => {
     rect(ctx, c.poster.bg, 0, 0, 24, 32);

@@ -8,9 +8,9 @@ export const WALL_H = 3;
 export type Point = readonly [x: number, z: number];
 
 /** 말을 걸 수 있는 것. 볼 것의 id는 기존 책상의 확대 대상과 같다 */
-export type ThingId = ZoomTarget | 'raccoon';
+export type ThingId = ZoomTarget | 'raccoon' | 'chihuahua';
 
-/** 앞에 서면 테두리가 켜지고, 누르면 반응하는 것 */
+/** 앞에 서면 표시가 켜지고(물건은 테두리, 동물은 말풍선), 누르면 반응하는 것 */
 interface Thing<Id extends ThingId> {
   id: Id;
   /** 메뉴와 안내에 쓰는 이름 */
@@ -68,9 +68,13 @@ export const WALK_SPEED = 2.6;
 /** 너구리가 자는 자리 */
 export const RACCOON_AT: Point = [1.8, 1.7];
 
+/** 침대 위 방석의 자리. [x, 이불 윗면의 높이, z] */
+export const CUSHION_AT = [-2.95, 0.58, 1.95] as const;
+
 export const things: readonly Thing<ThingId>[] = [
   ...spots,
   { id: 'raccoon', label: '너구리에게', action: '티켓 받기', stand: [1.1, 1.45], center: [RACCOON_AT[0], 0.35, RACCOON_AT[1]], size: [0.8, 0.8, 0.7] },
+  { id: 'chihuahua', label: '치와와', action: '쓰다듬기', stand: [-2.0, 1.95], center: [CUSHION_AT[0], 0.95, CUSHION_AT[2]], size: [0.75, 0.8, 0.75] },
 ];
 
 export const findThing = (id: ThingId) => things.find((thing) => thing.id === id);
@@ -93,9 +97,6 @@ export function nearestThing(x: number, z: number): ThingId | null {
   }
   return found;
 }
-
-/** 침대 위 방석의 자리. [x, 이불 윗면의 높이, z] */
-export const CUSHION_AT = [-2.95, 0.58, 1.95] as const;
 
 /** 못 지나가는 자리. 가운데와 반폭이다 */
 interface Block {

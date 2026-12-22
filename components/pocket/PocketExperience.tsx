@@ -17,6 +17,7 @@ import { usePocketStore } from '@/stores/usePocketStore';
 import { GamePad } from './GamePad';
 import { MenuIcon } from './MenuIcon';
 import { PocketPanel } from './PocketPanel';
+import { useRoomGestures } from './use-room-gestures';
 import './pocket.css';
 
 // three와 WebGL은 브라우저에서만 돈다
@@ -70,6 +71,9 @@ export function PocketExperience() {
   const mobile = useIsMobile();
   const touch = useIsTouch();
   const held = useRef(new Set<string>());
+  const area = useRef<HTMLDivElement>(null);
+  const inRoom = stage === 'room' && arrived;
+  useRoomGestures(area, inRoom && !opened, walkToPointer);
 
   const press = useCallback((action: () => void) => {
     getSound().play('click');
@@ -168,18 +172,16 @@ export function PocketExperience() {
 
   // 너구리가 티켓을 물고 있으면 다음에 누를 때 할 일이 바뀐다
   const nearThing = near === 'raccoon' && ticket ? TICKET : near ? findThing(near) : undefined;
-  const inRoom = stage === 'room' && arrived;
 
   return (
     <main className="pk">
       <div
+        ref={area}
         className={`pk__canvas${stage === 'device' ? ' is-device' : ''}`}
         aria-hidden="true"
         onPointerDown={(e) => {
-          if (e.button !== 0) return;
           // 기기는 어디를 눌러도 켜진다. 같은 일을 하는 단추가 따로 있어 키보드로도 들어갈 수 있다
-          if (stage === 'device') press(enter);
-          else if (inRoom && !opened) walkToPointer(e.clientX, e.clientY);
+          if (e.button === 0 && stage === 'device') press(enter);
         }}
       >
         <PocketCanvas />

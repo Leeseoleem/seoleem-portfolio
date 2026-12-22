@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { findPath } from '@/lib/pocket/path';
 import { findThing, type ThingId } from '@/lib/pocket/layout';
 import { links } from '@/lib/desk/links';
-import { player, raccoon } from '@/lib/pocket/runtime';
+import { chihuahua, lens, player, raccoon, roomClock } from '@/lib/pocket/runtime';
 import type { ZoomTarget } from '@/stores/useDeskStore';
 
 /** device: 기기를 밖에서 봄, room: 액정 안의 방. 오가는 중에도 가려는 쪽 값을 갖는다 */
@@ -26,7 +26,7 @@ interface PocketState {
   dropTicket: () => void;
   /** 앞에 있으면 바로, 멀면 걸어간 뒤 반응하게 한다 */
   approach: (id: ThingId) => void;
-  /** 물건은 열고, 너구리에게는 티켓을 받는다 */
+  /** 물건은 열고, 너구리에게는 티켓을 받고, 치와와는 쓰다듬는다 */
   interact: (id: ThingId) => void;
   cancelWalk: () => void;
   open: (id: ZoomTarget) => void;
@@ -43,6 +43,7 @@ export const usePocketStore = create<PocketState>((set, get) => ({
   enter: () => set({ stage: 'room' }),
   leave: () => {
     player.path = [];
+    Object.assign(lens, { zoom: 1, yaw: 0, pitch: 0 });
     set({ stage: 'device', arrived: false, opened: null, heading: null });
   },
   setArrived: (arrived) => set({ arrived }),
@@ -64,6 +65,9 @@ export const usePocketStore = create<PocketState>((set, get) => ({
       if (get().ticket) window.open(links.github, '_blank', 'noopener,noreferrer');
       else raccoon.tickets += 1;
       set({ heading: null, ticket: true });
+    } else if (id === 'chihuahua') {
+      chihuahua.pettedAt = roomClock.now;
+      set({ heading: null });
     } else {
       set({ opened: id, heading: null });
     }
