@@ -5,45 +5,68 @@ import { useFrame } from '@react-three/fiber';
 import { DoubleSide, type Group, type Mesh, type MeshLambertMaterial } from 'three';
 import {
   chihuahuaPivots,
-  makeChihuahuaBody,
   makeChihuahuaEar,
   makeChihuahuaFaces,
   makeChihuahuaHead,
+  makeChihuahuaSitting,
+  makeChihuahuaStanding,
   makeChihuahuaTail,
   makeChihuahuaTongue,
   makeCushion,
+  type ChihuahuaMood,
 } from '@/lib/pocket/chihuahua';
 import { CUSHION_AT } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
 import { CAMERA_YAW, raccoon, roomClock } from '@/lib/pocket/runtime';
+import { AngerMark } from './AngerMark';
 import { Sparks } from './Sparks';
 
-const SIZE = 1.02;
+const SIZE = 0.98;
 /** 화낼 때 너구리 쪽으로 트는 각도. 얼굴이 화면에서 사라지지 않을 만큼만 돈다 */
-const GLARE = 0.6;
-/** 짖는 간격과, 처음에 크게 짖는 시간(초) */
-const BARK_EVERY = 0.55;
-const BARK_SECONDS = 5;
+const GLARE = 0.45;
+/** 너구리가 깬 것을 보고 놀라는 시간, 그 뒤 짖어 대는 시간, 너구리가 다시 잔 뒤 뚱해 있는 시간(초) */
+const STARTLED_SECONDS = 0.7;
+const BARKING_SECONDS = 5.6;
+const SULK_SECONDS = 4;
+/** 두 번 짖고 한 번 으르렁거리는 것이 한 묶음이다(초) */
+const ROUND = 1.6;
+const BARK = 0.4;
 
-/** 침대 위 방석에 앉은 치와와. 캐릭터가 너구리와 어울리면 샘이 나서 짖고, 그 뒤로도 노려본다 */
+/** 화내기 시작한 뒤 지난 시간으로 지금 할 짓을 정한다 */
+function rage(age: number): { mood: ChihuahuaMood; beat: number } {
+  if (age < STARTLED_SECONDS) return { mood: 'startled', beat: Math.max(0, Math.sin((age / 0.35) * Math.PI)) * (age < 0.35 ? 1 : 0) };
+  const inRound = (age - STARTLED_SECONDS) % ROUND;
+  if (age < STARTLED_SECONDS + BARKING_SECONDS && inRound < BARK * 2) {
+    const phase = (inRound % BARK) / BARK;
+    return phase < 0.7 ? { mood: 'bark', beat: Math.sin((phase / 0.7) * Math.PI) } : { mood: 'growl', beat: 0 };
+  }
+  return { mood: 'growl', beat: 0 };
+}
+
+/** 침대 위 방석에 앉은 치와와. 캐릭터가 너구리와 어울리면 벌떡 일어나 짖고, 너구리가 다시 자면 앉아서 뚱해 있다 */
 export function Chihuahua() {
   const dog = useRef<Group>(null);
+  const sitting = useRef<Mesh>(null);
+  const standing = useRef<Mesh>(null);
   const head = useRef<Mesh>(null);
   const face = useRef<MeshLambertMaterial>(null);
   const earL = useRef<Mesh>(null);
   const earR = useRef<Mesh>(null);
   const tongue = useRef<Mesh>(null);
   const tail = useRef<Mesh>(null);
+  const bolts = useRef<Group>(null);
   const anger = useRef<Group>(null);
-  const since = useRef(-1);
+  const state = useRef({ angry: false, since: -SULK_SECONDS });
 
   const geometry = useMemo(
     () => ({
-      head: makeChihuahuaHead(),
+      headShut: makeChihuahuaHead('shut'),
+      headOpen: makeChihuahuaHead('open'),
       earL: makeChihuahuaEar(1),
       earR: makeChihuahuaEar(-1),
       tongue: makeChihuahuaTongue(),
-      body: makeChihuahuaBody(),
+      sitting: makeChihuahuaSitting(),
+      standing: makeChihuahuaStanding(),
       tail: makeChihuahuaTail(),
       cushion: makeCushion(),
     }),
@@ -59,31 +82,48 @@ export function Chihuahua() {
   );
 
   useFrame((_, delta) => {
-    if (!dog.current || !head.current || !face.current || !earL.current || !earR.current || !tongue.current || !tail.current || !anger.current) return;
+    if (!dog.current || !sitting.current || !standing.current || !head.current || !face.current || !earL.current || !earR.current || !tongue.current || !tail.current || !bolts.current || !anger.current) return;
     const t = roomClock.now;
-    const angry = raccoon.awake;
-    if (!angry) since.current = -1;
-    else if (since.current < 0) since.current = t;
-    const age = t - since.current;
-    const barking = angry && age < BARK_SECONDS;
-    // 짖을 때마다 짧게 튀어 오른다
-    const beat = barking ? Math.max(0, Math.sin(((age % BARK_EVERY) / BARK_EVERY) * Math.PI * 2)) : 0;
-    const ease = Math.min(1, delta * 9);
+    const s = state.current;
+    if (raccoon.awake !== s.angry) {
+      s.angry = raccoon.awake;
+      s.since = t;
+    }
+    const age = t - s.since;
+    const { mood, beat } = s.angry ? rage(age) : { mood: age < SULK_SECONDS ? ('sulk' as const) : ('calm' as const), beat: 0 };
+    const calm = mood === 'calm';
+    const growling = mood === 'growl';
 
-    face.current.map = angry ? faces.angry : faces.calm;
-    tongue.current.visible = !angry;
+    sitting.current.visible = !s.angry;
+    standing.current.visible = s.angry;
+    head.current.geometry = mood === 'bark' ? geometry.headOpen : geometry.headShut;
+    face.current.map = faces[mood];
+    tongue.current.visible = calm;
     tongue.current.rotation.x = Math.sin(t * 5) * 0.08;
-    anger.current.visible = barking;
-    anger.current.scale.setScalar(0.9 + beat * 0.25);
+    bolts.current.visible = mood === 'startled' || mood === 'bark';
+    bolts.current.scale.setScalar(1 + beat * 0.2);
+    anger.current.visible = growling;
+    anger.current.scale.setScalar(1 + Math.sin(t * 9) * 0.1);
 
-    dog.current.position.y = 0.11 + beat * 0.07;
-    dog.current.rotation.y += (CAMERA_YAW + (angry ? GLARE : 0) - dog.current.rotation.y) * ease;
-    head.current.rotation.x += ((angry ? -0.06 - beat * 0.16 : -0.14 + Math.sin(t * 1.6) * 0.03) - head.current.rotation.x) * Math.min(1, delta * 20);
-    head.current.rotation.z += ((angry ? 0 : Math.sin(t * 0.7) * 0.1) - head.current.rotation.z) * ease;
-    const fold = angry ? 0.5 : Math.max(0, Math.sin(t * 2.3) - 0.92) * 3;
+    const ease = Math.min(1, delta * 10);
+    const snap = Math.min(1, delta * 22);
+    dog.current.position.y = 0.11 + beat * 0.09;
+    // 으르렁거릴 때는 몸을 부르르 떤다
+    dog.current.position.x = growling ? Math.sin(t * 46) * 0.006 : 0;
+    dog.current.rotation.y += (CAMERA_YAW + (s.angry ? GLARE : 0) - dog.current.rotation.y) * ease;
+    const [, headY] = s.angry ? chihuahuaPivots.headStanding : chihuahuaPivots.headSitting;
+    head.current.position.y += (headY - head.current.position.y) * snap;
+    // 카메라가 위에서 내려다보므로 얼굴을 늘 조금 든다. 짖을 때는 더 치켜든다
+    const nod = mood === 'bark' ? -0.3 - beat * 0.2 : growling ? -0.36 : mood === 'startled' ? -0.3 : mood === 'sulk' ? -0.2 : -0.16 + Math.sin(t * 1.6) * 0.03;
+    head.current.rotation.x += (nod - head.current.rotation.x) * snap;
+    head.current.rotation.z += ((calm ? Math.sin(t * 0.7) * 0.1 : 0) - head.current.rotation.z) * ease;
+    // 귀는 가끔 쫑긋하고, 뚱할 때만 살짝 처진다
+    const fold = calm ? Math.max(0, Math.sin(t * 2.3) - 0.92) * 3 : mood === 'sulk' ? 0.16 : 0;
     earL.current.rotation.z += (-fold - earL.current.rotation.z) * ease;
     earR.current.rotation.z += (fold - earR.current.rotation.z) * ease;
-    tail.current.rotation.z = angry ? 0 : Math.sin(t * 7) * 0.45;
+    const [tx, ty, tz] = s.angry ? chihuahuaPivots.tailStanding : chihuahuaPivots.tailSitting;
+    tail.current.position.set(tx, ty, tz);
+    tail.current.rotation.z = calm ? Math.sin(t * 7) * 0.45 : 0;
   });
 
   const material = <meshLambertMaterial map={faces.calm} vertexColors flatShading side={DoubleSide} />;
@@ -92,24 +132,32 @@ export function Chihuahua() {
       <mesh geometry={geometry.cushion} rotation={[0, CAMERA_YAW, 0]}>
         {material}
       </mesh>
-      <group ref={dog} position={[0, 0.11, 0.06]} rotation={[0, CAMERA_YAW, 0]}>
-        <mesh geometry={geometry.body}>{material}</mesh>
-        <mesh ref={tail} geometry={geometry.tail} position={chihuahuaPivots.tail}>
-          {material}
-        </mesh>
-        <mesh ref={head} geometry={geometry.head} position={chihuahuaPivots.head}>
-          <meshLambertMaterial ref={face} map={faces.calm} vertexColors flatShading side={DoubleSide} />
-          <mesh ref={earL} geometry={geometry.earL} position={chihuahuaPivots.earL}>
+      <group ref={dog} position={[0, 0.11, 0]} rotation={[0, CAMERA_YAW, 0]}>
+        <group position={[0, 0, 0.09]}>
+          <mesh ref={sitting} geometry={geometry.sitting}>
             {material}
           </mesh>
-          <mesh ref={earR} geometry={geometry.earR} position={chihuahuaPivots.earR}>
+          <mesh ref={standing} geometry={geometry.standing} visible={false}>
             {material}
           </mesh>
-          <mesh ref={tongue} geometry={geometry.tongue} position={chihuahuaPivots.tongue}>
+          <mesh ref={tail} geometry={geometry.tail} position={chihuahuaPivots.tailSitting}>
             {material}
           </mesh>
-          <Sparks ref={anger} at={[-0.25, 0.52, 0.1]} color={pocketPalette.chihuahua.anger} />
-        </mesh>
+          <mesh ref={head} geometry={geometry.headShut} position={chihuahuaPivots.headSitting}>
+            <meshLambertMaterial ref={face} map={faces.calm} vertexColors flatShading side={DoubleSide} />
+            <mesh ref={earL} geometry={geometry.earL} position={chihuahuaPivots.earL}>
+              {material}
+            </mesh>
+            <mesh ref={earR} geometry={geometry.earR} position={chihuahuaPivots.earR}>
+              {material}
+            </mesh>
+            <mesh ref={tongue} geometry={geometry.tongue} position={chihuahuaPivots.tongue}>
+              {material}
+            </mesh>
+            <Sparks ref={bolts} at={[-0.34, 0.62, 0.1]} color={pocketPalette.me.joy} />
+            <AngerMark ref={anger} at={[-0.46, 0.66, 0.12]} color={pocketPalette.chihuahua.anger} />
+          </mesh>
+        </group>
       </group>
     </group>
   );

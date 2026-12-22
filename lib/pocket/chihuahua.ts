@@ -2,107 +2,172 @@ import { CanvasTexture, SRGBColorSpace } from 'three';
 import { Faces, mirror, ring, tube, uvAt, type V } from './faces';
 import { pocketPalette } from './palette';
 
-// 치와와의 면. 앞은 +z, 바닥이 y=0, 앉았을 때 귀 끝까지의 키가 1이다. 방에 놓을 때 줄인다.
+// 치와와의 면. 앞은 +z, 바닥이 y=0, 네 발로 섰을 때 귀 끝까지의 키가 1이다. 방에 놓을 때 줄인다.
 
 const c = pocketPalette.chihuahua;
-const ATLAS = 256;
-const DOTS = 400;
+const ATLAS = 512;
+const DOTS = 800;
 const FACE_TOP = 0.84;
 const uv = uvAt(ATLAS);
-const faceUv = ([x, y]: V) => uv(128 + x * DOTS, (FACE_TOP - y) * DOTS);
+const faceUv = ([x, y]: V) => uv(ATLAS / 2 + x * DOTS, (FACE_TOP - y) * DOTS);
 
-const neck: V = [0, 0.36, -0.02];
+const neck: V = [0, 0.34, -0.03];
 /** 귀와 혀의 위치는 머리 관절에서 잰다 */
 export const chihuahuaPivots = {
-  head: neck,
-  earL: [0.18, 0.4, -0.06],
-  earR: [-0.18, 0.4, -0.06],
-  tongue: [-0.035, 0.095, 0.35],
-  tail: [0, 0.09, -0.32],
+  headStanding: neck,
+  headSitting: [0, 0.49, -0.03],
+  earL: [0.2, 0.36, 0],
+  earR: [-0.2, 0.36, 0],
+  tongue: [-0.035, 0.085, 0.395],
+  tailStanding: [0, 0.27, -0.31],
+  tailSitting: [0, 0.09, -0.33],
 } as const satisfies Record<string, V>;
 
 const fromNeck = ([x, y, z]: V): V => [x + neck[0], y + neck[1], z + neck[2]];
 
-export function makeChihuahuaHead() {
+/**
+ * 머리의 가로 단면. 정면의 좁은 면, 눈이 놓이는 비스듬한 면, 뺨, 뒤통수 순서다.
+ * 눈이 한 면 위에 온전히 놓여야 옆에서 봐도 찌그러지지 않는다.
+ */
+const slice = (y: number, w: number, front: number, back: number): V[] => {
+  const half: V[] = [
+    [w * 0.26, y, front],
+    [w * 0.86, y, front * 0.52],
+    [w, y, -back * 0.1],
+    [w * 0.86, y, -back * 0.62],
+    [w * 0.42, y, -back],
+  ];
+  return [...half, ...half.map((p) => mirror(p, -1)).reverse()];
+};
+
+/** 짖을 때는 턱을 내린 머리를 쓴다. 입을 그릴 자리가 정면을 향하게 된다 */
+export function makeChihuahuaHead(jaw: 'shut' | 'open' = 'shut') {
   const faces = new Faces();
   const rings = [
-    ring(12, 0.825, 0.11, 0.1, 0.1),
-    ring(12, 0.77, 0.19, 0.22, 0.17),
-    ring(12, 0.68, 0.262, 0.305, 0.21),
-    ring(12, 0.6, 0.293, 0.338, 0.223),
-    ring(12, 0.515, 0.3, 0.372, 0.223),
-    ring(12, 0.43, 0.238, 0.33, 0.17),
-    ring(12, 0.36, 0.14, 0.2, 0.1),
+    slice(0.812, 0.13, 0.1, 0.1),
+    slice(0.768, 0.215, 0.225, 0.165),
+    slice(0.68, 0.27, 0.318, 0.205),
+    slice(0.475, 0.293, 0.385, 0.2),
+    ...(jaw === 'shut'
+      ? [slice(0.385, 0.236, 0.352, 0.135), slice(0.33, 0.14, 0.235, 0.07), slice(0.305, 0.07, 0.12, 0.03)]
+      : [slice(0.32, 0.225, 0.37, 0.12), slice(0.272, 0.14, 0.26, 0.07), slice(0.26, 0.07, 0.12, 0.03)]),
   ];
-  const front = (r: V[]) => [...r.slice(9), ...r.slice(0, 4)];
-  const back = (r: V[]) => r.slice(3, 10);
+  // 단면의 점은 오른쪽 앞에서 시작해 뒤로 돌아 왼쪽 앞에서 끝난다
+  const front = (r: V[]) => [...r.slice(7), ...r.slice(0, 3)];
+  const back = (r: V[]) => r.slice(2, 8);
   faces.poly(c.fur, rings[0]);
   for (let i = 0; i < rings.length - 1; i++) {
     faces.band('#ffffff', front(rings[i]), front(rings[i + 1]), false, faceUv);
-    faces.band(i < 4 ? c.fur : i === 4 ? c.furMid : c.furDark, back(rings[i]), back(rings[i + 1]), false);
+    faces.band(i < 3 ? c.fur : c.furMid, back(rings[i]), back(rings[i + 1]), false);
   }
-  faces.poly(c.furDark, rings[6]);
+  faces.poly(c.furMid, rings[6]);
 
   // 위가 넓은 코
   const nose = (z: number, k: number): V[] =>
-    [[-0.04, 0.034], [0.04, 0.034], [0.052, 0.016], [0.045, -0.012], [0.014, -0.036], [-0.014, -0.036], [-0.045, -0.012], [-0.052, 0.016]].map(([x, y]) => [x * k, 0.549 + y * k, z] as const);
-  faces.band(c.dark, nose(0.34, 1), nose(0.405, 0.88)).poly(c.dark, nose(0.405, 0.88));
+    [[-0.034, 0.028], [0.034, 0.028], [0.047, 0.012], [0.042, -0.01], [0.014, -0.03], [-0.014, -0.03], [-0.042, -0.01], [-0.047, 0.012]].map(([x, y]) => [x * k, 0.52 + y * k, z] as const);
+  faces.band(c.dark, nose(0.34, 1.12), nose(0.402, 0.8)).poly(c.dark, nose(0.402, 0.8));
   return faces.build(neck);
 }
 
-/** 크고 뾰족한 귀 한 짝. 화날 때 뒤로 젖히려고 머리와 따로 둔다 */
+/** 크고 뾰족한 귀 한 짝. 옆에서 봐도 납작하지 않게 뒤로 두툼하다 */
 export function makeChihuahuaEar(s: number) {
   const faces = new Faces();
-  const m = (p: V) => mirror(p, s);
-  const rim = [m([0.075, 0.81, 0.02]), m([0.149, 0.945, -0.01]), m([0.355, 1, -0.05]), m([0.386, 0.777, -0.06]), m([0.28, 0.635, 0])];
-  const inside = [m([0.15, 0.79, 0.06]), m([0.204, 0.892, 0.005]), m([0.326, 0.938, -0.035]), m([0.347, 0.782, -0.035]), m([0.262, 0.68, 0.03])];
-  faces.band(c.fur, rim, inside);
-  faces.poly(c.ear, inside);
-  const spine = [m([0.09, 0.78, -0.12]), m([0.19, 0.88, -0.13]), m([0.31, 0.87, -0.13]), m([0.32, 0.75, -0.14]), m([0.26, 0.64, -0.12])];
-  faces.band(c.fur, rim, spine);
-  faces.poly(c.furMid, spine);
+  const loop = (points: V[]) => points.map((p) => mirror(p, s));
+  const rim = loop([[0.08, 0.8, 0.05], [0.164, 0.92, 0.03], [0.385, 1, -0.08], [0.407, 0.779, -0.02], [0.34, 0.656, 0.035], [0.25, 0.6, 0.07]]);
+  const inside = loop([[0.165, 0.77, 0.055], [0.23, 0.862, 0.02], [0.354, 0.93, -0.045], [0.369, 0.781, -0.015], [0.316, 0.69, 0.03], [0.25, 0.64, 0.068]]);
+  const back = loop([[0.09, 0.77, -0.11], [0.17, 0.87, -0.14], [0.345, 0.94, -0.14], [0.375, 0.77, -0.18], [0.32, 0.64, -0.15], [0.23, 0.58, -0.11]]);
+  faces.band(c.fur, rim, inside).poly(c.ear, inside);
+  faces.band(c.fur, rim, back).poly(c.furMid, back);
   return faces.build(fromNeck(s > 0 ? chihuahuaPivots.earL : chihuahuaPivots.earR));
 }
 
 export function makeChihuahuaTongue() {
   const faces = new Faces();
-  const slab = (z: number): V[] => [[-0.058, 0, z], [0.058, 0, z], [0.058, -0.055, z + 0.03], [0.034, -0.09, z + 0.035], [-0.034, -0.09, z + 0.035], [-0.058, -0.055, z + 0.03]];
-  faces.band(c.tongueDark, slab(0.022), slab(-0.01)).poly(c.tongue, slab(0.022));
+  const slab = (z: number): V[] => [[-0.05, 0, z], [0.05, 0, z], [0.05, -0.05, z + 0.03], [0.03, -0.085, z + 0.035], [-0.03, -0.085, z + 0.035], [-0.05, -0.05, z + 0.03]];
+  faces.band(c.tongueDark, slab(0.022), slab(-0.02)).poly(c.tongue, slab(0.022));
   faces.poly(c.tongueDark, [[-0.004, 0, 0.024], [0.004, 0, 0.024], [0.004, -0.045, 0.049], [-0.004, -0.045, 0.049]]);
   return faces.build([0, 0, 0]);
 }
 
-/** 엉덩이를 대고 앉은 몸. 앞다리는 곧게 세우고 뒷다리는 옆으로 접었다 */
-export function makeChihuahuaBody() {
+/** 모서리를 깎은 네모 단면. 다리와 발이 각목처럼 보이지 않게 한다 */
+const pad = (s: number, y: number, x0: number, x1: number, z0: number, z1: number): V[] => {
+  const cx = (x1 - x0) * 0.3;
+  const cz = (z1 - z0) * 0.3;
+  return [[x0 + cx, z1], [x1 - cx, z1], [x1, z1 - cz], [x1, z0 + cz], [x1 - cx, z0], [x0 + cx, z0], [x0, z0 + cz], [x0, z1 - cz]].map(([x, z]) => mirror([x, y, z], s));
+};
+
+/** 위에서 받은 단면들에 발목, 앞으로 부푼 발, 오므린 발바닥을 이어 다리 하나를 만든다 */
+function leg(faces: Faces, s: number, upper: V[][], x0: number, x1: number, z0: number, z1: number) {
+  const loops = [
+    ...upper,
+    pad(s, 0.085, x0 + 0.008, x1 - 0.008, z0 + 0.006, z1 - 0.012),
+    pad(s, 0.048, x0 - 0.002, x1 + 0.006, z0, z1 + 0.022),
+    pad(s, 0.018, x0, x1 + 0.004, z0 + 0.002, z1 + 0.02),
+    pad(s, 0, x0 + 0.018, x1 - 0.016, z0 + 0.02, z1 - 0.004),
+  ];
+  faces.poly(c.fur, loops[0]);
+  for (let i = 0; i < loops.length - 1; i++) faces.band(c.fur, loops[i], loops[i + 1]);
+}
+
+/** 네 발로 선 몸. 화났을 때 쓴다 */
+export function makeChihuahuaStanding() {
   const faces = new Faces();
-  const rings = [ring(10, 0.4, 0.115, 0.08, 0.1), ring(10, 0.27, 0.155, 0.1, 0.2), ring(10, 0.13, 0.175, 0.085, 0.31), ring(10, 0, 0.155, 0.06, 0.32)];
-  faces.band(c.furDark, rings[0], rings[1]).band(c.fur, rings[1], rings[2]).band(c.furMid, rings[2], rings[3]);
+  /** 몸통의 세로 단면. 등, 옆구리, 배 순서로 한 바퀴 돈다 */
+  const rib = (z: number, back: number, backW: number, side: number, belly: number): V[] => [
+    [backW, back, z],
+    [side, 0.235, z],
+    [side * 0.92, belly, z],
+    [-side * 0.92, belly, z],
+    [-side, 0.235, z],
+    [-backW, back, z],
+  ];
+  const ribs = [rib(0.13, 0.35, 0.085, 0.125, 0.15), rib(0.06, 0.385, 0.1, 0.168, 0.12), rib(-0.1, 0.385, 0.1, 0.166, 0.12), rib(-0.24, 0.355, 0.092, 0.17, 0.12), rib(-0.34, 0.27, 0.06, 0.125, 0.15)];
+  faces.poly(c.furMid, ribs[0]);
+  for (let i = 0; i < ribs.length - 1; i++) faces.band(c.fur, ribs[i], ribs[i + 1]);
+  faces.poly(c.fur, ribs[4]);
   for (const s of [1, -1]) {
-    const box = (y: number, x0: number, x1: number, z0: number, z1: number): V[] => [[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]].map(([x, py, z]) => mirror([x, py, z], s));
-    const shoulder = box(0.27, 0.05, 0.158, -0.02, 0.095);
-    const paw = box(0, 0.05, 0.152, 0.01, 0.125);
-    faces.band(c.fur, shoulder, paw).poly(c.fur, shoulder);
-    // 접은 뒷다리와 앞으로 나온 발
-    const thigh = (x: number, k: number): V[] =>
-      [[0, 0.02], [0, 0.12], [-0.08, 0.2], [-0.19, 0.19], [-0.26, 0.1], [-0.25, 0]].map(([z, y]) => mirror([x, y * k, -0.04 + z * k], s));
-    faces.band(c.furMid, thigh(0.12, 1), thigh(0.205, 0.88)).poly(c.fur, thigh(0.205, 0.88));
-    const toe = (y: number, k: number) => box(y, 0.13, 0.13 + 0.09 * k, -0.2, 0.03 * k);
-    faces.band(c.fur, toe(0.05, 0.8), toe(0, 1)).poly(c.fur, toe(0.05, 0.8));
+    for (const [z0, z1, f0, f1] of [[-0.035, 0.122, 0, 0.128], [-0.352, -0.2, -0.345, -0.225]] as const) {
+      leg(faces, s, [pad(s, 0.32, 0.05, 0.118, z0 + 0.02, z1 - 0.02), pad(s, 0.2, 0.046, 0.18, z0, z1)], 0.052, 0.164, f0, f1);
+    }
   }
   return faces.build([0, 0, 0]);
 }
 
+/** 엉덩이를 대고 앉은 몸. 앞다리는 곧게 세우고 뒷다리는 옆으로 접었다 */
+export function makeChihuahuaSitting() {
+  const faces = new Faces();
+  const loop = (y: number, w: number, front: number, back: number): V[] => {
+    const half: V[] = [[w * 0.55, y, front], [w, y, front - 0.06], [w, y, back + 0.09], [w * 0.5, y, back]];
+    return [...half, ...half.map((p) => mirror(p, -1)).reverse()];
+  };
+  const loops = [loop(0.53, 0.105, 0.09, -0.11), loop(0.4, 0.14, 0.125, -0.19), loop(0.25, 0.16, 0.115, -0.3), loop(0.12, 0.165, 0.07, -0.365), loop(0, 0.145, 0.02, -0.34)];
+  faces.poly(c.fur, loops[0]).band(c.furMid, loops[0], loops[1]);
+  for (let i = 1; i < loops.length - 1; i++) faces.band(c.fur, loops[i], loops[i + 1]);
+  for (const s of [1, -1]) {
+    leg(faces, s, [pad(s, 0.38, 0.04, 0.125, -0.02, 0.118), pad(s, 0.24, 0.034, 0.152, -0.01, 0.136)], 0.036, 0.146, 0.004, 0.132);
+    // 접은 뒷다리와 앞으로 나온 발
+    const thigh = (x: number, k: number): V[] =>
+      [[0.1, 0], [0.1, 0.1], [0.05, 0.21], [-0.04, 0.26], [-0.13, 0.22], [-0.17, 0.1], [-0.15, 0]].map(([z, y]) => mirror([x, y * k, -0.2 + z * k], s));
+    faces.band(c.furMid, thigh(0.12, 1), thigh(0.205, 0.86)).poly(c.fur, thigh(0.205, 0.86));
+    const toe = [pad(s, 0.085, 0.135, 0.2, -0.22, 0.01), pad(s, 0.05, 0.122, 0.226, -0.24, 0.045), pad(s, 0.018, 0.122, 0.224, -0.24, 0.043), pad(s, 0, 0.138, 0.206, -0.22, 0.02)];
+    faces.poly(c.fur, toe[0]);
+    for (let i = 0; i < toe.length - 1; i++) faces.band(c.fur, toe[i], toe[i + 1]);
+  }
+  return faces.build([0, 0, 0]);
+}
+
+/** 두툼하게 말려 올라간 꼬리 */
 export function makeChihuahuaTail() {
   const faces = new Faces();
   tube(
     faces,
     [
-      { at: [0, 0, 0], r: 0.04 },
-      { at: [0, 0.03, -0.09], r: 0.055 },
-      { at: [0, 0.12, -0.16], r: 0.05 },
-      { at: [0, 0.24, -0.17], r: 0.012 },
+      { at: [0, 0, 0.03], r: 0.045 },
+      { at: [0, 0.02, -0.08], r: 0.062 },
+      { at: [0, 0.1, -0.13], r: 0.055 },
+      { at: [0, 0.2, -0.12], r: 0.012 },
     ],
-    [c.furMid, c.fur, c.fur, c.fur],
+    [c.fur, c.fur, c.fur, c.fur],
   );
   return faces.build([0, 0, 0]);
 }
@@ -116,7 +181,25 @@ export function makeCushion() {
   return faces.build([0, 0, 0]);
 }
 
-export type ChihuahuaMood = 'calm' | 'angry';
+export type ChihuahuaMood = 'calm' | 'startled' | 'bark' | 'growl' | 'sulk';
+
+type P = readonly [number, number];
+interface Look {
+  /** 흰자의 반지름과 눈동자의 자리, 반지름 */
+  white: P;
+  pupil: P;
+  pupilSize: P;
+  /** 눈꺼풀 선의 바깥 끝과 안쪽 끝. 선 위쪽은 털로 덮인다 */
+  lid?: readonly [P, P];
+}
+
+const looks: Record<ChihuahuaMood, Look> = {
+  calm: { white: [80, 90], pupil: [152, 592], pupilSize: [50, 58] },
+  startled: { white: [84, 94], pupil: [152, 580], pupilSize: [44, 52] },
+  bark: { white: [80, 90], pupil: [142, 578], pupilSize: [50, 60], lid: [[238, 672], [78, 598]] },
+  growl: { white: [80, 90], pupil: [142, 576], pupilSize: [50, 60], lid: [[232, 690], [76, 582]] },
+  sulk: { white: [80, 90], pupil: [148, 556], pupilSize: [50, 56], lid: [[250, 622], [72, 572]] },
+};
 
 function makeFace(mood: ChihuahuaMood) {
   const canvas = document.createElement('canvas');
@@ -128,15 +211,16 @@ function makeFace(mood: ChihuahuaMood) {
     const scale = DOTS / 1000;
     ctx.fillStyle = c.fur;
     ctx.fillRect(0, 0, ATLAS, ATLAS);
-    ctx.setTransform(scale, 0, 0, -scale, 128, FACE_TOP * DOTS);
-    ctx.fillStyle = c.furMid;
-    ctx.fillRect(-400, 0, 800, 515);
-    ctx.fillStyle = c.furDark;
-    ctx.fillRect(-400, 0, 800, 425);
-    const shape = (color: string, points: [number, number][], s = 1) => {
-      ctx.fillStyle = color;
+    ctx.setTransform(scale, 0, 0, -scale, ATLAS / 2, FACE_TOP * DOTS);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    const trace = (points: readonly P[], s = 1) => {
       ctx.beginPath();
       for (const [x, y] of points) ctx.lineTo(x * s, y);
+    };
+    const shape = (color: string, points: readonly P[], s = 1) => {
+      ctx.fillStyle = color;
+      trace(points, s);
       ctx.fill();
     };
     const oval = (color: string, x: number, y: number, rx: number, ry: number) => {
@@ -145,30 +229,57 @@ function makeFace(mood: ChihuahuaMood) {
       ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
       ctx.fill();
     };
+
+    const { white, pupil, pupilSize, lid } = looks[mood];
     for (const s of [1, -1]) {
-      oval(c.white, s * 177, 590, 82, 82);
-      if (mood === 'calm') {
-        oval(c.dark, s * 177, 607, 51, 57);
-      } else {
-        // 안쪽으로 처진 눈꺼풀이 눈을 반쯤 덮는다
-        oval(c.dark, s * 160, 575, 38, 42);
-        shape(c.fur, [[70, 590], [270, 662], [270, 720], [70, 720]], s);
-        shape(c.dark, [[72, 604], [262, 676], [268, 648], [78, 574]], s);
+      oval(c.white, s * 160, 575, ...white);
+      oval(c.dark, s * pupil[0], pupil[1], ...pupilSize);
+      if (lid) {
+        const [outer, inner] = lid;
+        shape(c.fur, [outer, inner, [40, inner[1]], [40, 760], [290, 760], [290, outer[1]]], s);
+        ctx.strokeStyle = c.dark;
+        ctx.lineWidth = 17;
+        ctx.lineCap = 'butt';
+        trace(lid, s);
+        ctx.stroke();
       }
     }
+
     if (mood === 'calm') {
       ctx.fillStyle = c.dark;
-      ctx.fillRect(-11, 445, 22, 80);
-    } else {
-      // 이를 드러낸 입
-      shape(c.mouth, [[-100, 415], [-78, 472], [0, 490], [78, 472], [100, 415], [0, 432]]);
-      shape(c.white, [[-86, 455], [-74, 473], [-40, 482], [-58, 440]]);
-      shape(c.white, [[86, 455], [74, 473], [40, 482], [58, 440]]);
-      shape(c.white, [[-34, 483], [0, 490], [34, 483], [16, 462], [0, 474], [-16, 462]]);
+      ctx.fillRect(-8, 420, 16, 85);
+    } else if (mood === 'startled') {
+      oval(c.mouth, 0, 425, 25, 34);
+      oval(c.tongue, 0, 409, 17, 14);
+    } else if (mood === 'growl') {
+      // 앙다문 톱니
+      ctx.fillStyle = c.white;
+      ctx.beginPath();
+      ctx.roundRect(-98, 372, 196, 86, 20);
+      ctx.fill();
+      const teeth = 6;
+      const zig = Array.from({ length: teeth * 2 + 1 }, (_, i): P => [-96 + (i * 192) / (teeth * 2), i % 2 ? 398 : 432]);
+      ctx.strokeStyle = c.gum;
+      ctx.lineWidth = 15;
+      ctx.lineJoin = 'miter';
+      trace(zig);
+      ctx.stroke();
+    } else if (mood === 'bark') {
+      // 활짝 벌린 입. 위에는 톱니, 아래에는 송곳니 두 개
+      const mouth: P[] = [[-76, 456], [76, 456], [88, 400], [80, 336], [58, 322], [-58, 322], [-80, 336], [-88, 400]];
+      shape(c.mouth, mouth);
+      ctx.save();
+      trace(mouth);
+      ctx.clip();
+      oval(c.tongue, 0, 330, 64, 40);
+      ctx.restore();
+      const teeth = 5;
+      shape(c.white, [[-78, 454], ...Array.from({ length: teeth * 2 + 1 }, (_, i): P => [-78 + (i * 156) / (teeth * 2), i % 2 ? (i === 1 || i === teeth * 2 - 1 ? 402 : 418) : 446]), [78, 454]]);
+      for (const s of [1, -1]) shape(c.white, [[76, 326], [44, 320], [60, 366]], s);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(240, 240, 16, 16);
+    ctx.fillRect(ATLAS - 32, ATLAS - 32, 32, 32);
   }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
@@ -176,4 +287,10 @@ function makeFace(mood: ChihuahuaMood) {
   return texture;
 }
 
-export const makeChihuahuaFaces = (): Record<ChihuahuaMood, CanvasTexture> => ({ calm: makeFace('calm'), angry: makeFace('angry') });
+export const makeChihuahuaFaces = (): Record<ChihuahuaMood, CanvasTexture> => ({
+  calm: makeFace('calm'),
+  startled: makeFace('startled'),
+  bark: makeFace('bark'),
+  growl: makeFace('growl'),
+  sulk: makeFace('sulk'),
+});
