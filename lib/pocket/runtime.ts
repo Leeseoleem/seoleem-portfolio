@@ -1,0 +1,23 @@
+import { PerspectiveCamera } from 'three';
+import { PLAYER_START, type Point } from './layout';
+
+/** 프레임마다 바뀌는 값. 리액트 상태로 두면 매 프레임 다시 그리게 되므로 여기 둔다 */
+export const player = {
+  x: PLAYER_START[0],
+  z: PLAYER_START[1],
+  yaw: 0,
+  moving: false,
+  path: [] as Point[],
+};
+
+/** 누르고 있는 이동 키. -1, 0, 1 */
+export const input = { x: 0, y: 0 };
+
+/** 기기 바깥이 0, 방 안이 1 */
+export const dive = { t: 0 };
+
+/** 방을 찍는 카메라. 화면을 눌렀을 때 바닥 위치를 구하는 쪽도 같은 것을 쓴다 */
+export const roomCamera = new PerspectiveCamera(32, 1, 1, 60);
+
+/** 방 카메라가 바라보는 방향(y축). 이동 키를 화면 기준으로 맞출 때 쓴다 */
+export const CAMERA_YAW = 0.36;

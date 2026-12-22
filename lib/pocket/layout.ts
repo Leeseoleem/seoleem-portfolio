@@ -1,0 +1,93 @@
+import type { ZoomTarget } from '@/stores/useDeskStore';
+
+/** 방의 치수와 배치. 그리는 쪽과 부딪힘, 길 찾기가 같은 숫자를 본다 */
+export const ROOM_W = 8;
+export const ROOM_D = 6;
+export const WALL_H = 3;
+
+export type Point = readonly [x: number, z: number];
+
+/** 다가가면 볼 수 있는 자리. id는 기존 책상의 확대 대상과 같다 */
+export interface Spot {
+  id: ZoomTarget;
+  /** 메뉴와 안내 문구 */
+  label: string;
+  /** 앞에 섰을 때 뜨는 한 줄 */
+  line: string;
+  /** 캐릭터가 서는 자리와 바라보는 방향(y축 회전) */
+  stand: Point;
+  face: number;
+  /** 물건을 감싸는 상자. 누르면 이 자리로 걸어간다 */
+  center: readonly [number, number, number];
+  size: readonly [number, number, number];
+}
+
+export const spots: readonly Spot[] = [
+  {
+    id: 'monitor',
+    label: '프로젝트',
+    line: '컴퓨터가 켜져 있다. 만든 것들을 볼까?',
+    stand: [-1.35, -0.95],
+    face: Math.PI,
+    center: [-1.35, 0.95, -2.35],
+    size: [2.1, 1.9, 1.2],
+  },
+  {
+    id: 'notebook',
+    label: '디자인',
+    line: '그리다 만 화면 시안이 이젤에 놓여 있다.',
+    stand: [1.15, -1.05],
+    face: Math.PI,
+    center: [1.15, 0.95, -2.3],
+    size: [1.2, 1.9, 1],
+  },
+  {
+    id: 'docs',
+    label: '이력서',
+    line: '서류함 위에 이력서가 올려져 있다.',
+    stand: [3.0, -1.35],
+    face: Math.PI,
+    center: [3.0, 0.75, -2.5],
+    size: [1.1, 1.6, 0.9],
+  },
+  {
+    id: 'phone',
+    label: '연락',
+    line: '충전 중인 핸드폰이다. 연락처와 링크가 있다.',
+    stand: [-2.45, -0.75],
+    face: -Math.PI / 2,
+    center: [-3.55, 0.6, -0.75],
+    size: [0.9, 1.3, 0.9],
+  },
+];
+
+export const findSpot = (id: ZoomTarget) => spots.find((s) => s.id === id);
+
+/** 이 거리 안에 들어오면 앞에 선 것으로 본다 */
+export const NEAR_DISTANCE = 0.75;
+export const PLAYER_RADIUS = 0.24;
+export const PLAYER_START: Point = [0.4, 1.1];
+export const WALK_SPEED = 2.6;
+
+/** 못 지나가는 자리. 가운데와 반폭이다 */
+interface Block {
+  x: number;
+  z: number;
+  halfW: number;
+  halfD: number;
+}
+
+const blocks: readonly Block[] = [
+  { x: -1.35, z: -2.4, halfW: 1.05, halfD: 0.55 }, // 책상
+  { x: -0.4, z: -1.35, halfW: 0.28, halfD: 0.28 }, // 의자
+  { x: 1.15, z: -2.3, halfW: 0.55, halfD: 0.45 }, // 이젤
+  { x: 3.0, z: -2.55, halfW: 0.55, halfD: 0.4 }, // 서류함
+  { x: -3.55, z: -0.75, halfW: 0.4, halfD: 0.4 }, // 협탁
+  { x: -3.15, z: 1.35, halfW: 0.8, halfD: 1.4 }, // 침대
+  { x: 3.5, z: 2.3, halfW: 0.35, halfD: 0.35 }, // 화분
+];
+
+export function canStand(x: number, z: number): boolean {
+  if (Math.abs(x) > ROOM_W / 2 - PLAYER_RADIUS || Math.abs(z) > ROOM_D / 2 - PLAYER_RADIUS) return false;
+  return !blocks.some((b) => Math.abs(x - b.x) < b.halfW + PLAYER_RADIUS && Math.abs(z - b.z) < b.halfD + PLAYER_RADIUS);
+}

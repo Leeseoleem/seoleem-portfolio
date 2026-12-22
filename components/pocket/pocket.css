@@ -1,0 +1,195 @@
+/* 포켓 씬의 DOM. 색은 --pk-* 변수로만 쓴다. 간격과 글자 크기는 globals.css의 공통 토큰이다 */
+.pk {
+  --pk-ink: #26301f;
+  --pk-paper: #f4ecd6;
+  --pk-line: #26301f;
+  --pk-main: #f2b83a;
+  --pk-main-lit: #ffd05f;
+  --pk-focus: #1c47a9;
+  --pk-scrim: rgba(24, 30, 18, 0.72);
+  --pk-border: 3px;
+  --pk-tap: 44px;
+
+  position: fixed;
+  inset: 0;
+  color: var(--pk-ink);
+}
+
+.pk__canvas {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+
+/* 낮은 해상도로 그린 그림을 번지지 않게 키운다 */
+.pk__canvas canvas {
+  image-rendering: pixelated;
+}
+
+.pk-btn,
+.pk-menu__item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--pk-tap);
+  padding: 0 var(--space-4);
+  border: var(--pk-border) solid var(--pk-line);
+  background: var(--pk-paper);
+  color: var(--pk-ink);
+  font: inherit;
+  font-size: var(--text-md);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pk-btn--main,
+.pk-menu__item[aria-current='true'] {
+  background: var(--pk-main);
+  font-weight: 700;
+}
+
+.pk-btn:hover,
+.pk-menu__item:hover {
+  background: var(--pk-main-lit);
+}
+
+.pk-btn:focus-visible,
+.pk-menu__item:focus-visible {
+  outline: var(--pk-border) solid var(--pk-focus);
+  outline-offset: 2px;
+}
+
+/* ---------- 기기 화면 ---------- */
+.pk-intro {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(var(--space-5), env(safe-area-inset-top)) var(--space-4) max(var(--space-5), env(safe-area-inset-bottom));
+  text-align: center;
+  pointer-events: none;
+}
+
+.pk-intro h1 {
+  margin: 0;
+  font-size: calc(var(--text-lg) * 1.6);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.pk-intro p {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.pk-intro__actions {
+  display: flex;
+  gap: var(--space-2);
+  pointer-events: auto;
+}
+
+/* 가로로 넓은 화면. 기기가 오른쪽으로 비켜서므로 제목과 단추를 왼쪽에 모은다 */
+@media (min-aspect-ratio: 5 / 4) {
+  .pk-intro {
+    right: 50%;
+    align-items: flex-start;
+    justify-content: center;
+    gap: var(--space-5);
+    padding-left: 12vw;
+    text-align: left;
+  }
+
+  .pk-intro h1 {
+    font-size: calc(var(--text-lg) * 2.6);
+  }
+}
+
+/* ---------- 방 ---------- */
+.pk-exit {
+  position: absolute;
+  top: max(var(--space-4), env(safe-area-inset-top));
+  left: var(--space-4);
+}
+
+.pk-hud {
+  position: absolute;
+  left: 50%;
+  bottom: max(var(--space-4), env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - var(--space-4) * 2));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.pk-hud button {
+  pointer-events: auto;
+}
+
+.pk-talk {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border: var(--pk-border) solid var(--pk-line);
+  background: var(--pk-paper);
+}
+
+.pk-talk p {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.pk-tip {
+  align-self: center;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  background: var(--pk-paper);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.pk-menu {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-1);
+}
+
+.pk-menu__item {
+  padding: 0 var(--space-1);
+}
+
+/* ---------- 내용 화면 ---------- */
+.pk-panel {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--pk-scrim);
+}
+
+.pk-panel__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-2);
+  color: var(--pk-paper);
+}
+
+.pk-panel__bar h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.pk-panel__surface {
+  transform-origin: 0 0;
+}

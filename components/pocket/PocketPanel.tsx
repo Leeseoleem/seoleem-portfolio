@@ -1,0 +1,68 @@
+'use client';
+
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { DocumentSheets } from '@/components/desk/surfaces/DocumentSheets';
+import { MonitorScreen } from '@/components/desk/surfaces/MonitorScreen';
+import { NotebookPages } from '@/components/desk/surfaces/NotebookPages';
+import { PhoneScreen } from '@/components/desk/surfaces/PhoneScreen';
+import { SCREEN_H, SCREEN_W } from '@/components/desk/surfaces/window-state';
+import { DOC_SHEET_PX, PHONE_SCREEN_PX } from '@/lib/desk/layout';
+import { findSpot } from '@/lib/pocket/layout';
+import type { ZoomTarget } from '@/stores/useDeskStore';
+
+/** 자리마다 얹을 화면과 그 화면의 기준 크기. 화면은 3D 책상에서 쓰던 것을 그대로 가져온다 */
+const surfaces: Record<ZoomTarget, { size: readonly [number, number]; body: ReactNode }> = {
+  monitor: { size: [SCREEN_W, SCREEN_H], body: <MonitorScreen /> },
+  notebook: { size: [720, 940], body: <NotebookPages /> },
+  docs: { size: DOC_SHEET_PX, body: <DocumentSheets /> },
+  phone: { size: PHONE_SCREEN_PX, body: <PhoneScreen /> },
+};
+
+/** 창틀과 화면 가장자리에 남기는 자리(px). 공책의 인덱스 탭이 옆으로 튀어나온다 */
+const MARGIN_X = 28;
+const MARGIN_Y = 96;
+/** 작은 화면을 지나치게 늘리지 않는다 */
+const MAX_SCALE = 1.25;
+
+function subscribe(onChange: () => void) {
+  window.addEventListener('resize', onChange);
+  return () => window.removeEventListener('resize', onChange);
+}
+
+export function PocketPanel({ id, onClose }: { id: ZoomTarget; onClose: () => void }) {
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const { size, body } = surfaces[id];
+  const [w, h] = size;
+  const scale = useSyncExternalStore(
+    subscribe,
+    () => Math.min(MAX_SCALE, (window.innerWidth - MARGIN_X) / w, (window.innerHeight - MARGIN_Y) / h),
+    () => 1,
+  );
+
+  useEffect(() => {
+    const before = document.activeElement;
+    closeButton.current?.focus();
+    return () => {
+      if (before instanceof HTMLElement) before.focus();
+    };
+  }, []);
+
+  const label = findSpot(id)?.label ?? '';
+  return (
+    <div className="pk-panel" role="dialog" aria-modal="true" aria-label={label}>
+      <section className="pk-panel__frame" style={{ width: w * scale }}>
+        <header className="pk-panel__bar">
+          <h2>{label}</h2>
+          <button ref={closeButton} type="button" className="pk-btn" onClick={onClose}>
+            방으로
+          </button>
+        </header>
+        <div className="pk-panel__view" style={{ height: h * scale }}>
+          <div className="pk-panel__surface" style={{ width: w, height: h, transform: `scale(${scale})` }}>
+            {body}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
