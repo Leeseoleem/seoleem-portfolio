@@ -21,7 +21,7 @@ import { CAMERA_YAW, glance, player, raccoon, roomClock } from '@/lib/pocket/run
 import { AngerMark } from './AngerMark';
 import { Sparks } from './Sparks';
 
-const SIZE = 0.98;
+const SIZE = 0.62;
 /** 화낼 때 너구리 쪽으로 트는 각도. 얼굴이 화면에서 사라지지 않을 만큼만 돈다 */
 const GLARE = 0.45;
 /** 너구리가 티켓을 준 것을 보고 놀라는 시간, 그 뒤 짖어 대는 시간, 너구리와 헤어진 뒤 뚱해 있는 시간(초) */

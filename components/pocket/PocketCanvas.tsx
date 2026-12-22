@@ -30,6 +30,8 @@ import { RoomModel } from './RoomModel';
 
 /** 방을 그리는 해상도의 상한(짧은 변). 화면 그대로 또렷하게 그리되 휴대폰이 버거워하지 않게 막아 둔다 */
 const SHORT_SIDE_MAX = 900;
+/** 치와와를 비출 때 카메라가 다가가는 정도. 작을수록 가깝다 */
+const GLANCE_ZOOM = 0.46;
 /** 화면 픽셀 밀도의 상한 */
 const DPR_MAX = 2;
 /** 한 프레임이 평균 이보다 오래 걸리는 채로 SLOW_SECONDS가 지나면 해상도를 한 단계 낮춘다(초) */
@@ -138,7 +140,7 @@ class PocketPipeline {
   /** 아래쪽 조작부에 가리지 않게 방을 화면 위로 올리는 정도 */
   private lift = 0;
   private readonly view = new Vector3();
-  private readonly dog = new Vector3(CUSHION_AT[0], CUSHION_AT[1] + 0.45, CUSHION_AT[2]);
+  private readonly dog = new Vector3(CUSHION_AT[0], CUSHION_AT[1] + 0.3, CUSHION_AT[2]);
   private readonly roomTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
   private readonly deviceTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
   private readonly glowA = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
@@ -234,8 +236,8 @@ class PocketPipeline {
     const narrow = 1 - MathUtils.smoothstep(aspect, 0.8, 1.2);
     this.glance += ((glance.on && !reduced ? narrow : 0) - this.glance) * (1 - Math.exp(-delta * 4.5));
     this.view.lerpVectors(this.target, this.dog, this.glance);
-    this.view.y -= this.lift * ease * MathUtils.lerp(MathUtils.lerp(1, 0.72, this.focus), 0.6, this.glance);
-    const roomDistance = MathUtils.lerp(13, Math.max(12, 21 / aspect), wide) * MathUtils.lerp(MathUtils.lerp(1, 0.72, this.focus), 0.6, this.glance);
+    this.view.y -= this.lift * ease * MathUtils.lerp(MathUtils.lerp(1, 0.72, this.focus), GLANCE_ZOOM, this.glance);
+    const roomDistance = MathUtils.lerp(13, Math.max(12, 21 / aspect), wide) * MathUtils.lerp(MathUtils.lerp(1, 0.72, this.focus), GLANCE_ZOOM, this.glance);
     const distance = MathUtils.lerp(Math.min(9, 3.6 / this.crop.y), roomDistance, ease);
     const pitch = MathUtils.lerp(0.22, 0.58, ease);
     const flat = Math.cos(pitch) * distance;
