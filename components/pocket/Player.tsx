@@ -4,9 +4,9 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { DoubleSide, MathUtils, type Group, type Mesh, type MeshLambertMaterial } from 'three';
 import { makeAvatar, makeAvatarTextures, pivots, type AvatarPart, type Mood } from '@/lib/pocket/avatar';
-import { canStand, findSpot, NEAR_DISTANCE, spots, WALK_SPEED } from '@/lib/pocket/layout';
+import { canStand, nearestThing, WALK_SPEED } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
-import { CAMERA_YAW, input, player, roomClock } from '@/lib/pocket/runtime';
+import { CAMERA_YAW, input, player, raccoon, roomClock } from '@/lib/pocket/runtime';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { Sparks } from './Sparks';
 
@@ -57,17 +57,16 @@ function step(dt: number) {
   // 길을 따라가다 걸리면 제자리걸음을 하지 않고 그만둔다
   if (!player.moving && player.path.length) player.path = [];
 
-  const near = spots.find((s) => Math.hypot(s.stand[0] - player.x, s.stand[1] - player.z) < NEAR_DISTANCE)?.id ?? null;
+  const near = nearestThing(player.x, player.z);
   if (near !== store.near) store.setNear(near);
 
-  // 표정을 지을 때는 화면 쪽으로 돌아본다. 물건을 보고 서면 얼굴이 가려진다
+  // 표정을 지을 때는 화면 쪽으로 돌아본다. 그 밖에는 걷던 쪽을 그대로 본다
   const showing = feeling.shown !== 'plain' && !store.opened;
-  const facing = showing ? CAMERA_YAW : near ? findSpot(near)?.face : undefined;
-  const target = player.moving ? Math.atan2(dx, dz) : (facing ?? player.yaw);
+  const target = player.moving ? Math.atan2(dx, dz) : showing ? CAMERA_YAW : player.yaw;
   player.yaw += shortestTurn(player.yaw, target) * Math.min(1, dt * 12);
 
   if (store.heading && !player.path.length) {
-    if (near === store.heading) store.open(store.heading);
+    if (near === store.heading) store.interact(store.heading);
     else store.cancelWalk();
   }
 }
@@ -89,16 +88,16 @@ function feel(mood: Mood, now: number, seconds: number) {
 
 /**
  * 지금 지을 표정을 고른다.
- * 목적지를 받으면 놀람, 볼 것 앞에 서면 활짝 웃음, 방에 들어오거나 내용을 보고 나면 눈웃음, 오래 두면 시큰둥, 나머지는 기본이다.
+ * 목적지를 받으면 놀람, 너구리에게 티켓을 받으면 활짝 웃음, 방에 들어오거나 내용을 보고 나면 눈웃음, 오래 두면 시큰둥, 나머지는 기본이다.
  */
 function pickMood(now: number, before: Snapshot): Mood {
-  const { arrived, near, opened, heading } = usePocketStore.getState();
+  const { arrived, opened, heading } = usePocketStore.getState();
   if (arrived && !before.arrived) feel('smile', now, 2);
   if (heading && heading !== before.heading) feel('surprised', now, 0.55);
-  if (near && near !== before.near) feel('happy', now, 1.8);
+  if (raccoon.tickets !== before.tickets) feel('happy', now, 1.8);
   if (!opened && before.opened) feel('smile', now, 2.2);
   before.arrived = arrived;
-  before.near = near;
+  before.tickets = raccoon.tickets;
   before.opened = opened;
   before.heading = heading;
 
@@ -107,7 +106,7 @@ function pickMood(now: number, before: Snapshot): Mood {
   return now - feeling.idleSince > BORED_AFTER ? 'bored' : 'plain';
 }
 
-type Snapshot = Pick<ReturnType<typeof usePocketStore.getState>, 'arrived' | 'near' | 'opened' | 'heading'>;
+type Snapshot = Pick<ReturnType<typeof usePocketStore.getState>, 'arrived' | 'opened' | 'heading'> & { tickets: number };
 
 const sparksOf: Partial<Record<Mood, SparkKind>> = { happy: 'joy', surprised: 'startle' };
 const parts = ['torso', 'armL', 'armR', 'legL', 'legR', 'head'] as const satisfies readonly AvatarPart[];
@@ -119,7 +118,7 @@ export function Player() {
   const limbs = useRef<Partial<Record<AvatarPart, Mesh | null>>>({});
   const face = useRef<MeshLambertMaterial>(null);
   const sparks = useRef<Partial<Record<SparkKind, Group | null>>>({});
-  const before = useRef<Snapshot>({ arrived: false, near: null, opened: null, heading: null });
+  const before = useRef<Snapshot>({ arrived: false, tickets: raccoon.tickets, opened: null, heading: null });
 
   const geometry = useMemo(() => makeAvatar(), []);
   const maps = useMemo(() => makeAvatarTextures(), []);
@@ -149,7 +148,7 @@ export function Player() {
     const mood = pickMood(t, before.current);
     feeling.shown = mood;
     face.current.map = maps[mood];
-    player.focus = !player.moving && (mood !== 'plain' || usePocketStore.getState().near !== null);
+    player.focus = !player.moving && mood !== 'plain';
     // 눈웃음은 고개를 갸웃하고, 시큰둥은 고개를 떨군다
     const ease = Math.min(1, delta * 10);
     head.rotation.z += ((mood === 'smile' ? 0.12 : 0) - head.rotation.z) * ease;

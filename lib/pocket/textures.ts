@@ -96,6 +96,27 @@ export const makePhone = () =>
     [c.phone.a, c.phone.b, c.phone.c].forEach((color, i) => rect(ctx, color, 1 + i * 4, 13, 2, 2));
   });
 
+/** 양옆이 동그랗게 파인 입장권. 가운데 별을 찍고 오른쪽에 절취선을 둔다 */
+export const makeTicket = () =>
+  make(64, 32, (ctx) => {
+    rect(ctx, c.ticket.edge, 0, 0, 64, 32);
+    rect(ctx, c.ticket.paper, 4, 4, 56, 24);
+    for (let y = 5; y < 28; y += 5) rect(ctx, c.ticket.edge, 46, y, 2, 3);
+    ctx.fillStyle = c.ticket.ink;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? 4 : 9;
+      ctx.lineTo(25 + Math.sin((i * Math.PI) / 5) * r, 16 - Math.cos((i * Math.PI) / 5) * r);
+    }
+    ctx.fill();
+    ctx.globalCompositeOperation = 'destination-out';
+    for (const x of [0, 64]) {
+      ctx.beginPath();
+      ctx.arc(x, 16, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+
 export const makePoster = () =>
   make(24, 32, (ctx) => {
     rect(ctx, c.poster.bg, 0, 0, 24, 32);

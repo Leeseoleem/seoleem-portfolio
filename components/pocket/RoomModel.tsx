@@ -9,6 +9,7 @@ import { ROOM_D, ROOM_W, spots, WALL_H, type Spot } from '@/lib/pocket/layout';
 import { makeEasel, makeFloor, makePhone, makePoster, makeScreen, makeShade, makeSunPatch, makeWall } from '@/lib/pocket/textures';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { Chihuahua } from './Chihuahua';
+import { Outlined } from './Outlined';
 import { Raccoon } from './Raccoon';
 import { Box, Soft } from './Soft';
 
@@ -29,14 +30,24 @@ export function RoomModel() {
   return (
     <group>
       <Shell />
-      <ComputerDesk />
-      <Easel />
-      <Cabinet />
-      <Nightstand />
+      <Outlined id="monitor">
+        <ComputerDesk />
+      </Outlined>
+      <Outlined id="notebook">
+        <Easel />
+      </Outlined>
+      <Outlined id="docs">
+        <Cabinet />
+      </Outlined>
+      <Outlined id="phone">
+        <Nightstand />
+      </Outlined>
       <Bed />
       <Plant />
       <FloorLamp />
-      <Raccoon />
+      <Outlined id="raccoon">
+        <Raccoon />
+      </Outlined>
       <Chihuahua />
       {spots.map((spot) => (
         <Marker key={spot.id} spot={spot} />

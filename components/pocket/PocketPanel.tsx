@@ -7,7 +7,7 @@ import { NotebookPages } from '@/components/desk/surfaces/NotebookPages';
 import { PhoneScreen } from '@/components/desk/surfaces/PhoneScreen';
 import { SCREEN_H, SCREEN_W } from '@/components/desk/surfaces/window-state';
 import { DOC_SHEET_PX, PHONE_SCREEN_PX } from '@/lib/desk/layout';
-import { findSpot } from '@/lib/pocket/layout';
+import { findThing } from '@/lib/pocket/layout';
 import type { ZoomTarget } from '@/stores/useDeskStore';
 
 /** 자리마다 얹을 화면과 그 화면의 기준 크기. 화면은 3D 책상에서 쓰던 것을 그대로 가져온다 */
@@ -49,7 +49,7 @@ export function PocketPanel({ id, onClose }: { id: ZoomTarget; onClose: () => vo
     };
   }, []);
 
-  const label = findSpot(id)?.label ?? '';
+  const label = findThing(id)?.label ?? '';
   return (
     <div className="pk-panel" role="dialog" aria-modal="true" aria-label={label}>
       <section className="pk-panel__frame" style={{ width: w * scale + RIM * 2 }}>

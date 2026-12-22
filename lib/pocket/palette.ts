@@ -103,13 +103,14 @@ export const pocketPalette = {
     cushion: '#c08a4c',
     cushionTop: '#d9ab68',
   },
-  marker: { idle: '#ffd94f', near: '#ff8f70', glow: '#40300a' },
+  marker: { outline: '#fff3b8', idle: '#ffd94f', near: '#ff8f70', glow: '#40300a' },
   shadow: '#2a1c16',
   light: { sun: '#fff0d2', sky: '#cfe0ff', ground: '#e8c4a0', screen: '#8fc4ff', lamp: '#ffb27a' },
 } as const;
 
 /** 2D 캔버스 텍스처용 색 */
 export const pocketTexture = {
+  ticket: { paper: '#ffe7a3', edge: '#e2674f', ink: '#573d3e' },
   floor: { planks: ['#be9673', '#b58c67', '#c29b79', '#af8763'], seam: '#94704f' },
   wall: ['#a3b5aa', '#99aca1', '#a8b9af', '#9db0a5'],
   screen: { sky: '#4a90e8', cloud: '#f4f8ff', hill: '#58a83c', hillDark: '#3f8a30', bar: '#245edb', start: '#3fa63d', icon: '#ffe28a' },

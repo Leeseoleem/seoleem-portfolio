@@ -168,38 +168,6 @@
   pointer-events: auto;
 }
 
-/* 말풍선. 왼쪽 위에 이름표가 걸친다 */
-.pk-talk {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  margin-top: var(--space-4);
-  padding: calc(var(--space-5) + var(--space-1)) var(--space-5) var(--space-5) calc(var(--space-5) + var(--space-2));
-  border-radius: 32px;
-  background: var(--pk-paper-lit);
-  box-shadow: 0 var(--space-2) var(--space-5) var(--pk-shade);
-}
-
-.pk-talk__name {
-  position: absolute;
-  top: calc(var(--space-3) * -1);
-  left: var(--space-5);
-  padding: var(--space-1) var(--space-4);
-  border-radius: var(--radius-pill);
-  background: var(--pk-main);
-  font-size: var(--text-md);
-  transform: rotate(-3deg);
-}
-
-.pk-talk p {
-  margin: 0;
-  font-size: calc(var(--text-md) + 2px);
-  line-height: 1.45;
-  word-break: keep-all;
-}
-
 .pk-tip {
   align-self: center;
   margin: 0;
@@ -208,6 +176,16 @@
   background: var(--pk-tip);
   font-size: var(--text-sm);
   text-align: center;
+}
+
+/* 누를 키 이름 */
+.pk-tip__key {
+  display: inline-block;
+  margin-right: var(--space-2);
+  padding: 0 var(--space-2);
+  border-radius: var(--space-2);
+  background: var(--pk-main);
+  font: inherit;
 }
 
 .pk-menu {
@@ -290,17 +268,9 @@
   -webkit-touch-callout: none;
 }
 
-.pk-hud--touch .pk-talk,
 .pk-hud--touch .pk-tip {
   grid-area: talk;
   justify-self: center;
-}
-
-.pk-hud--touch .pk-talk {
-  width: 100%;
-  box-sizing: border-box;
-  padding: var(--space-5) var(--space-5) var(--space-4);
-  border-radius: 24px;
 }
 
 /* 바로 가기는 게임기의 L, R 자리에 납작한 단추로 눕힌다. 아래쪽 두께의 색으로 구분한다 */
@@ -440,6 +410,7 @@
 }
 
 .pk-key {
+  width: 64px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -476,6 +447,7 @@
 }
 
 .pk-key__label {
+  white-space: nowrap;
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--pk-tip);

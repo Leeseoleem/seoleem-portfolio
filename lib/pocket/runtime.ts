@@ -7,7 +7,7 @@ export const player = {
   z: PLAYER_START[1],
   yaw: 0,
   moving: false,
-  /** 물건 앞에 서거나 표정을 짓는 중. 카메라가 조금 다가간다 */
+  /** 멈춰서 표정을 짓는 중. 카메라가 조금 다가간다 */
   focus: false,
   path: [] as Point[],
 };
@@ -18,8 +18,8 @@ export const player = {
  */
 export const roomClock = { now: 0 };
 
-/** 너구리가 깨어 캐릭터와 어울리는 중인지. 치와와가 이것을 보고 샘낸다 */
-export const raccoon = { awake: false };
+/** 너구리가 티켓을 준 횟수와, 그 뒤로 아직 함께 놀고 있는지. 치와와가 이것을 보고 샘낸다 */
+export const raccoon = { tickets: 0, playing: false };
 
 /** 화난 치와와를 비출 때인지. 침대가 화면에 들어오지 않는 좁은 화면에서만 카메라가 따른다 */
 export const glance = { on: false };

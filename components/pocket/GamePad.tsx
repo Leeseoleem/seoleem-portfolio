@@ -75,14 +75,14 @@ function CrossKey() {
 }
 
 interface GamePadProps {
-  /** 지금 볼 수 있는 물건의 이름. 없으면 A가 꺼진다 */
-  target?: string;
-  onOpen: () => void;
+  /** 지금 손이 닿는 것. 없으면 A가 꺼진다 */
+  target?: { label: string; action: string };
+  onAct: () => void;
   onLeave: () => void;
 }
 
-/** 휴대폰에서 쓰는 게임기 조작부. 왼손으로 걷고 오른손으로 본다 */
-export function GamePad({ target, onOpen, onLeave }: GamePadProps) {
+/** 휴대폰에서 쓰는 게임기 조작부. 왼손으로 걷고 오른손으로 반응한다 */
+export function GamePad({ target, onAct, onLeave }: GamePadProps) {
   return (
     <>
       <CrossKey />
@@ -91,9 +91,9 @@ export function GamePad({ target, onOpen, onLeave }: GamePadProps) {
           <span className="pk-key__cap">B</span>
           <span className="pk-key__label">나가기</span>
         </button>
-        <button type="button" className="pk-key pk-key--a" onClick={onOpen} disabled={!target} aria-label={target ? `${target} 보기` : '보기'}>
+        <button type="button" className="pk-key pk-key--a" onClick={onAct} disabled={!target} aria-label={target ? `${target.label} ${target.action}` : '보기'}>
           <span className="pk-key__cap">A</span>
-          <span className="pk-key__label">보기</span>
+          <span className="pk-key__label">{target?.action ?? '보기'}</span>
         </button>
       </div>
     </>

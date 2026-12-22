@@ -16,7 +16,7 @@ export const raccoonPivots = {
   tail: [0, 0.3, -0.42],
 } as const satisfies Record<string, V>;
 
-/** 나중에 무언가를 꺼낼 입의 위치. 머리 관절에서 잰 값이다 */
+/** 티켓을 꺼내 무는 입의 위치. 머리 관절에서 잰 값이다 */
 export const RACCOON_MOUTH: V = [0, 0.13, 0.46];
 
 /** 얼굴 무늬는 앞에서 비춘 그림으로 입히고, 귀와 주둥이는 면으로 세운다 */

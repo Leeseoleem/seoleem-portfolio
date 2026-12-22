@@ -24,12 +24,12 @@ import { Sparks } from './Sparks';
 const SIZE = 0.98;
 /** 화낼 때 너구리 쪽으로 트는 각도. 얼굴이 화면에서 사라지지 않을 만큼만 돈다 */
 const GLARE = 0.45;
-/** 너구리가 깬 것을 보고 놀라는 시간, 그 뒤 짖어 대는 시간, 너구리가 다시 잔 뒤 뚱해 있는 시간(초) */
+/** 너구리가 티켓을 준 것을 보고 놀라는 시간, 그 뒤 짖어 대는 시간, 너구리와 헤어진 뒤 뚱해 있는 시간(초) */
 const STARTLED_SECONDS = 0.7;
 const BARKING_SECONDS = 5.6;
 const SULK_SECONDS = 4;
-/** 너구리가 반기는 것을 먼저 보여 준 뒤 카메라를 부르고, 이만큼 붙잡아 둔다(초) */
-const GLANCE_AFTER = 1.1;
+/** 너구리가 티켓을 꺼내는 것을 먼저 보여 준 뒤 카메라를 부르고, 이만큼 붙잡아 둔다(초) */
+const GLANCE_AFTER = 1.9;
 const GLANCE_SECONDS = 3.2;
 /** 두 번 짖고 한 번 으르렁거리는 것이 한 묶음이다(초) */
 const ROUND = 1.6;
@@ -46,7 +46,7 @@ function rage(age: number): { mood: ChihuahuaMood; beat: number } {
   return { mood: 'growl', beat: 0 };
 }
 
-/** 침대 위 방석에 앉은 치와와. 캐릭터가 너구리와 어울리면 벌떡 일어나 짖고, 너구리가 다시 자면 앉아서 뚱해 있다 */
+/** 침대 위 방석에 앉은 치와와. 캐릭터가 너구리에게 티켓을 받으면 벌떡 일어나 짖고, 너구리가 졸기 시작하면 앉아서 뚱해 있다 */
 export function Chihuahua() {
   const dog = useRef<Group>(null);
   const sitting = useRef<Mesh>(null);
@@ -89,8 +89,8 @@ export function Chihuahua() {
     if (!dog.current || !sitting.current || !standing.current || !head.current || !face.current || !earL.current || !earR.current || !tongue.current || !tail.current || !bolts.current || !anger.current) return;
     const t = roomClock.now;
     const s = state.current;
-    if (raccoon.awake !== s.angry) {
-      s.angry = raccoon.awake;
+    if (raccoon.playing !== s.angry) {
+      s.angry = raccoon.playing;
       s.since = t;
       s.glanceFrom = null;
     }
