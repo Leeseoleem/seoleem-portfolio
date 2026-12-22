@@ -37,8 +37,8 @@ function makeHead() {
     return [...half.slice(1).reverse().map((p) => mirror(p, -1)), ...half];
   };
   const face = [
-    faceRing(1.005, 0.225, 0.236),
-    faceRing(0.89, 0.236, 0.25),
+    faceRing(1.005, 0.19, 0.215),
+    faceRing(0.89, 0.226, 0.246),
     faceRing(0.757, 0.24, 0.262),
     faceRing(0.695, 0.212, 0.246),
     faceRing(0.646, 0.12, 0.2),
@@ -55,7 +55,7 @@ function makeHead() {
   const apex: V = [0, 1.2, 0.02];
   const crown = [ring(12, 1.168, 0.161, 0.15, 0.135), ring(12, 1.095, 0.236, 0.25, 0.228), ring(12, 0.997, 0.304, 0.28, 0.276)];
   for (let i = 0; i < 12; i++) faces.poly(c.hair, [apex, crown[0][i], crown[0][(i + 1) % 12]]);
-  faces.band(c.hair, crown[0], crown[1]).band(c.hair, crown[1], crown[2]);
+  faces.band(c.hair, crown[0], crown[1]).band(c.hair, crown[1].slice(1), crown[2].slice(1), false);
 
   const brow = crown[2];
   const low = ring(12, 0.758, 0.357, 0.3, 0.311);
@@ -70,6 +70,8 @@ function makeHead() {
     const notch = m([0.093, 0.997, 0.257]);
     faces.poly(c.hair, [brow[0], [0, 0.915, 0.298], m([0.0905, 0.915, 0.277]), notch]);
     // 옆 앞머리
+    // 앞머리가 갈라지는 점까지 이어 붙여 살색이 비치는 틈을 없앤다
+    faces.poly(c.hair, [crown[1][0], brow[0], notch, at(brow, 1), at(crown[1], 1)]);
     const inner = m([0.12, 0.927, 0.262]);
     const middle = m([0.177, 0.918, 0.236]);
     const outer = m([0.226, 0.9, 0.182]);
@@ -231,6 +233,12 @@ export function makeAvatarTexture(mood: Mood) {
     ctx.fillRect(0, 0, ATLAS, ATLAS);
     ctx.fillStyle = c.skin;
     ctx.fillRect(0, 0, ATLAS, HOODIE_ROW - 1);
+    // 앞머리에 덮이는 이마. 면 이음매로 살색이 비치지 않게 머리색으로 칠한다
+    ctx.fillStyle = c.hair;
+    const hidden = (FACE_TOP - 0.935) * DOTS;
+    ctx.fillRect(0, 0, 128 - 0.13 * DOTS, hidden);
+    ctx.fillRect(128 + 0.13 * DOTS, 0, 128, hidden);
+    ctx.fillRect(128 - 0.075 * DOTS, 0, 0.15 * DOTS, hidden);
     const scale = RULER * DOTS;
     ctx.setTransform(scale, 0, 0, scale, 128 - 580 * scale, (FACE_TOP / RULER - 1945) * scale);
     ctx.lineCap = 'round';
