@@ -7,6 +7,8 @@ export const player = {
   z: PLAYER_START[1],
   yaw: 0,
   moving: false,
+  /** 물건 앞에 서거나 표정을 짓는 중. 카메라가 조금 다가간다 */
+  focus: false,
   path: [] as Point[],
 };
 

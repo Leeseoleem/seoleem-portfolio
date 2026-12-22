@@ -27,7 +27,7 @@ import { Player } from './Player';
 import { RoomModel } from './RoomModel';
 
 /** 짧은 변의 렌더 해상도. 옛날 게임기처럼 낮게 그리고 화면에서 부드럽게 늘린다 */
-const SHORT_SIDE = 260;
+const SHORT_SIDE = 300;
 /** 번짐은 이만큼 줄인 그림에서 만든다 */
 const GLOW_SCALE = 0.25;
 /** 들어가고 나오는 데 걸리는 시간(초) */
@@ -117,7 +117,8 @@ class PocketPipeline {
   readonly device = new Scene();
   readonly deviceCamera = new PerspectiveCamera(35, 1, 0.01, 50);
   private readonly target = new Vector3();
-  private readonly roomTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
+  private focus = 0;
+  private readonly roomTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
   private readonly deviceTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
   private readonly glowA = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
   private readonly glowB = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
@@ -192,7 +193,8 @@ class PocketPipeline {
     // 방 카메라. 액정으로 볼 때는 캐릭터를 크게 잡고, 들어오면서 방 전체로 물러난다
     const aspect = roomCamera.aspect;
     const wide = MathUtils.clamp((aspect - 0.6) / 0.9, 0, 1);
-    const follow = MathUtils.lerp(0.95, 0.18, wide);
+    this.focus += ((player.focus ? 1 : 0) - this.focus) * (1 - Math.exp(-delta * 2.5));
+    const follow = MathUtils.lerp(0.95, MathUtils.lerp(0.35, 0.8, this.focus), wide);
     const roomX = player.x * follow;
     const roomZ = player.z * follow - 0.1 * wide;
     const goalX = MathUtils.lerp(player.x, roomX, ease);
@@ -205,7 +207,7 @@ class PocketPipeline {
       MathUtils.lerp(this.target.y, goalY, chase),
       MathUtils.lerp(this.target.z, goalZ, chase),
     );
-    const roomDistance = MathUtils.lerp(15, Math.max(13, 22 / aspect), wide);
+    const roomDistance = MathUtils.lerp(13, Math.max(12, 21 / aspect), wide) * MathUtils.lerp(1, 0.72, this.focus);
     const distance = MathUtils.lerp(Math.min(9, 3.6 / this.crop.y), roomDistance, ease);
     const pitch = MathUtils.lerp(0.22, 0.58, ease);
     const flat = Math.cos(pitch) * distance;
