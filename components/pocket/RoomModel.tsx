@@ -8,6 +8,7 @@ import { roomClock } from '@/lib/pocket/runtime';
 import { CUSHION_AT, RACCOON_AT, ROOM_D, ROOM_W, spots, WALL_H, type Spot } from '@/lib/pocket/layout';
 import { makeEasel, makeFloor, makePhone, makePoster, makeScreen, makeShade, makeSunPatch, makeWall } from '@/lib/pocket/textures';
 import { usePocketStore } from '@/stores/usePocketStore';
+import { Bedding } from './Bedding';
 import { Bubble } from './Bubble';
 import { Chihuahua } from './Chihuahua';
 import { Outlined } from './Outlined';
@@ -44,6 +45,7 @@ export function RoomModel() {
         <Nightstand />
       </Outlined>
       <Bed />
+      <Bedding />
       <Plant />
       <FloorLamp />
       <Raccoon />

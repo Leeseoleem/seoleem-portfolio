@@ -10,7 +10,8 @@ import { useIsMobile } from '@/lib/desk/use-mobile';
 import { RESUME } from '@/lib/desk/xp-apps';
 import { findThing, spots, things } from '@/lib/pocket/layout';
 import { findPath } from '@/lib/pocket/path';
-import { input, player, roomCamera } from '@/lib/pocket/runtime';
+import { dive, input, player, roomCamera } from '@/lib/pocket/runtime';
+import { WAKE_SECONDS, waking } from '@/lib/pocket/waking';
 import { useIsTouch } from '@/lib/pocket/use-touch';
 import { useDeskStore } from '@/stores/useDeskStore';
 import { usePocketStore } from '@/stores/usePocketStore';
@@ -91,6 +92,20 @@ export function PocketExperience() {
       window.removeEventListener('keydown', unlock);
     };
   }, []);
+
+  // 일어나는 장면은 아무 데나 누르면 건너뛴다. 방에 들어오려고 누른 것은 치지 않는다
+  useEffect(() => {
+    if (stage !== 'room' || arrived) return;
+    const skip = () => {
+      if (dive.t === 1) waking.t = WAKE_SECONDS;
+    };
+    window.addEventListener('keydown', skip);
+    window.addEventListener('pointerdown', skip);
+    return () => {
+      window.removeEventListener('keydown', skip);
+      window.removeEventListener('pointerdown', skip);
+    };
+  }, [stage, arrived]);
 
   // 가져온 화면들은 3D 책상의 스토어로 말한다. 폰이 "모니터로"라고 하면 컴퓨터를 열고, 컴퓨터를 끄면 기기 밖으로 나간다
   useEffect(

@@ -63,7 +63,8 @@ export const spots: readonly Spot[] = [
 ];
 
 export const PLAYER_RADIUS = 0.24;
-export const PLAYER_START: Point = [0.4, 1.1];
+/** 침대에서 내려와 서는 자리. 치와와에게 바로 손이 닿지 않을 만큼 떨어져 있다 */
+export const PLAYER_START: Point = [-1.7, 1.06];
 export const WALK_SPEED = 2.6;
 /** 너구리가 자는 자리 */
 export const RACCOON_AT: Point = [1.8, 1.7];

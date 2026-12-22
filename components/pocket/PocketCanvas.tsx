@@ -22,6 +22,7 @@ import { useDeskStore } from '@/stores/useDeskStore';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { lcdShades, pocketPalette } from '@/lib/pocket/palette';
 import { CUSHION_AT } from '@/lib/pocket/layout';
+import { sideViewAt, waking } from '@/lib/pocket/waking';
 import { TOUCH_QUERY } from '@/lib/pocket/use-touch';
 import { CAMERA_YAW, dive, glance, heading, lens, player, roomCamera, roomClock } from '@/lib/pocket/runtime';
 import { Confetti, DeviceModel, LCD } from './DeviceModel';
@@ -251,9 +252,9 @@ class PocketPipeline {
     const reach = MathUtils.lerp(MathUtils.lerp(1, 0.72, this.focus) / this.zoom, GLANCE_ZOOM, this.glance);
     this.view.y -= this.lift * ease * reach;
     const roomDistance = MathUtils.lerp(13, Math.max(12, 21 / aspect), wide) * reach;
-    const distance = MathUtils.lerp(Math.min(9, 3.6 / this.crop.y), roomDistance, ease);
-    const pitch = MathUtils.lerp(0.22, 0.58 + this.pitch, ease);
-    heading.yaw = CAMERA_YAW + this.yaw * ease;
+    const distance = MathUtils.lerp(Math.min(9, (waking.done ? 3.6 : 3) / this.crop.y), roomDistance, ease);
+    const pitch = MathUtils.lerp(waking.done ? 0.22 : 0.5, 0.58 + this.pitch, ease);
+    heading.yaw = CAMERA_YAW + this.yaw * ease + sideViewAt(waking.t);
     const flat = Math.cos(pitch) * distance;
     roomCamera.position.set(
       this.view.x + Math.sin(heading.yaw) * flat,
@@ -327,7 +328,7 @@ function Stage() {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const step = reduced ? 1 : Math.min(delta, 0.05) / DIVE_SECONDS;
     dive.t = goal > dive.t ? Math.min(goal, dive.t + step) : Math.max(goal, dive.t - step);
-    if (stage === 'room' && dive.t === 1 && !arrived) setArrived(true);
+    if (stage === 'room' && dive.t === 1 && waking.done && !arrived) setArrived(true);
     pipeline.aim(dive.t, delta, reduced);
     pipeline.render(gl, dive.t);
   }, 1);

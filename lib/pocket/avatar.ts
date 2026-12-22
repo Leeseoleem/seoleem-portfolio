@@ -207,8 +207,8 @@ export const makeAvatar = (): Record<AvatarPart, BufferGeometry> => ({
   legR: makeLeg(-1),
 });
 
-/** 기본, 활짝 웃음, 놀람, 시큰둥, 눈웃음 */
-export type Mood = 'plain' | 'happy' | 'surprised' | 'bored' | 'smile';
+/** 기본, 활짝 웃음, 놀람, 시큰둥, 눈웃음, 잠 */
+export type Mood = 'plain' | 'happy' | 'surprised' | 'bored' | 'smile' | 'asleep';
 
 /** 표정마다 한 장씩 그린다 */
 export const makeAvatarTextures = (): Record<Mood, CanvasTexture> => ({
@@ -217,6 +217,7 @@ export const makeAvatarTextures = (): Record<Mood, CanvasTexture> => ({
   surprised: makeAvatarTexture('surprised'),
   bored: makeAvatarTexture('bored'),
   smile: makeAvatarTexture('smile'),
+  asleep: makeAvatarTexture('asleep'),
 });
 
 /** 얼굴 좌표의 눈금. 그림 원본을 네 배로 키워 잰 값이라 숫자가 크다 */
@@ -276,6 +277,15 @@ function drawEye(ctx: CanvasRenderingContext2D, mood: Mood, dx: number) {
     ctx.beginPath();
     ctx.moveTo(middle + (right ? 90 : -90), 658);
     ctx.lineTo(middle + (right ? 104 : -104), 622);
+    ctx.stroke();
+    return;
+  }
+
+  if (mood === 'asleep') {
+    ctx.lineWidth = 24;
+    ctx.beginPath();
+    ctx.moveTo(middle - 92, 628);
+    ctx.quadraticCurveTo(middle, 712, middle + 92, 628);
     ctx.stroke();
     return;
   }

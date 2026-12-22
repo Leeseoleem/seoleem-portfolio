@@ -6,12 +6,29 @@ import { DoubleSide, MathUtils, type Group, type Mesh, type MeshLambertMaterial 
 import { makeAvatar, makeAvatarTextures, pivots, type AvatarPart, type Mood } from '@/lib/pocket/avatar';
 import { CUSHION_AT, canStand, nearestThing, WALK_SPEED } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
-import { chihuahua, heading, input, player, raccoon, roomClock } from '@/lib/pocket/runtime';
+import { chihuahua, dive, heading, input, player, raccoon, roomClock } from '@/lib/pocket/runtime';
+import { focusZ, poseAt, WAKE_SECONDS, waking, wakePose } from '@/lib/pocket/waking';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { Sparks } from './Sparks';
 
 /** a에서 b로 도는 가장 짧은 각도 */
 const shortestTurn = (a: number, b: number) => MathUtils.euclideanModulo(b - a + Math.PI, Math.PI * 2) - Math.PI;
+
+/** 방 안이 거의 보일 때부터 깨어난다 */
+const WAKE_FROM = 0.86;
+
+/** 처음 한 번, 침대에서 자다가 일어나 내려온다. 끝나면 true다 */
+function wake(dt: number) {
+  if (waking.done) return true;
+  const inRoom = usePocketStore.getState().stage === 'room' && dive.t > WAKE_FROM;
+  if (inRoom) waking.t = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? WAKE_SECONDS : waking.t + dt;
+  const pose = poseAt(waking.t);
+  player.x = pose.x;
+  player.z = focusZ(pose);
+  player.yaw = pose.yaw;
+  waking.done = waking.t >= WAKE_SECONDS;
+  return waking.done;
+}
 
 /**
  * 한 프레임만큼 옮긴다. 이동 키가 눌려 있으면 그쪽이 먼저고, 아니면 찾아 둔 길을 따라간다.
@@ -81,7 +98,7 @@ type SparkKind = 'joy' | 'startle';
 /** 방의 가구에 비해 캐릭터를 크게 세워 표정이 읽히게 한다 */
 const SIZE = 1.4;
 
-const feeling = { mood: 'plain' as Mood, until: 0, idleSince: 0, shown: 'plain' as Mood };
+const feeling = { mood: 'plain' as Mood, until: 0, idleSince: 0, shown: 'plain' as Mood, greeted: false };
 /** 이만큼 가만히 두면 시큰둥해진다(초) */
 const BORED_AFTER = 9;
 
@@ -96,7 +113,11 @@ function feel(mood: Mood, now: number, seconds: number) {
  */
 function pickMood(now: number, before: Snapshot): Mood {
   const { arrived, opened, heading: goal } = usePocketStore.getState();
-  if (arrived && !before.arrived) feel('smile', now, 2);
+  // 자고 일어나 처음 볼 때는 활짝, 나갔다 돌아왔을 때는 눈웃음으로 반긴다
+  if (arrived && !before.arrived) {
+    feel(feeling.greeted ? 'smile' : 'happy', now, 2.2);
+    feeling.greeted = true;
+  }
   if (goal && goal !== before.heading) feel('surprised', now, 0.55);
   if (raccoon.tickets !== before.tickets) feel('happy', now, 1.8);
   if (chihuahua.pettedAt !== before.pettedAt) feel('smile', now, PET_SECONDS);
@@ -121,6 +142,7 @@ const parts = ['torso', 'armL', 'armR', 'legL', 'legR', 'head'] as const satisfi
 export function Player() {
   const root = useRef<Group>(null);
   const body = useRef<Group>(null);
+  const shadow = useRef<Mesh>(null);
   const limbs = useRef<Partial<Record<AvatarPart, Mesh | null>>>({});
   const face = useRef<MeshLambertMaterial>(null);
   const sparks = useRef<Partial<Record<SparkKind, Group | null>>>({});
@@ -138,12 +160,33 @@ export function Player() {
 
   useFrame((_, delta) => {
     // 탭을 떠났다 돌아오면 한 프레임이 길어져 벽을 뚫는다
-    step(Math.min(delta, 0.05));
+    const dt = Math.min(delta, 0.05);
+    const awake = wake(dt);
+    if (awake) step(dt);
     const { head, armL, armR, legL, legR } = limbs.current;
-    if (!root.current || !body.current || !face.current || !head || !armL || !armR || !legL || !legR) return;
+    if (!root.current || !body.current || !face.current || !head || !armL || !armR || !legL || !legR || !shadow.current) return;
     const t = roomClock.now;
     root.current.position.set(player.x, 0, player.z);
     root.current.rotation.y = player.yaw;
+    if (!awake) {
+      const p = wakePose;
+      root.current.position.set(p.x, p.y, p.z);
+      root.current.rotation.x = p.pitch;
+      body.current.scale.set(1 + p.squash * 0.6, 1 - p.squash, 1 + p.squash * 0.6);
+      legL.rotation.x = legR.rotation.x = p.legs;
+      // 이불 속에서는 다리가 삐져나오지 않게 감춘다
+      legL.visible = legR.visible = p.pitch > -0.9;
+      armL.rotation.x = armR.rotation.x = p.arms;
+      head.rotation.set(p.nod - 0.1 * (1 + p.pitch / (Math.PI / 2)), 0, 0);
+      face.current.map = maps[p.mood];
+      shadow.current.visible = p.y < 0.4 && p.x > -2.3;
+      player.moving = false;
+      player.focus = true;
+      return;
+    }
+    root.current.rotation.x = 0;
+    body.current.scale.setScalar(1);
+    legL.visible = legR.visible = shadow.current.visible = true;
     const swing = player.moving ? Math.sin(t * 11) * 0.6 : 0;
     legL.rotation.x = swing;
     legR.rotation.x = -swing;
@@ -172,7 +215,7 @@ export function Player() {
 
   return (
     <group ref={root} scale={SIZE}>
-      <mesh position={[0, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh ref={shadow} position={[0, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.27, 10]} />
         <meshBasicMaterial color={pocketPalette.shadow} transparent opacity={0.35} depthWrite={false} />
       </mesh>
