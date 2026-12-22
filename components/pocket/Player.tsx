@@ -7,7 +7,7 @@ import { canStand, findSpot, NEAR_DISTANCE, spots, WALK_SPEED } from '@/lib/pock
 import { pocketPalette } from '@/lib/pocket/palette';
 import { CAMERA_YAW, input, player } from '@/lib/pocket/runtime';
 import { usePocketStore } from '@/stores/usePocketStore';
-import { Box, Psx } from './Psx';
+import { Blob, Soft } from './Soft';
 
 const c = pocketPalette.me;
 
@@ -65,7 +65,7 @@ function step(dt: number) {
   }
 }
 
-/** 방 안을 돌아다니는 캐릭터. 머리가 큰 2.5등신이다 */
+/** 방 안을 돌아다니는 캐릭터. 머리가 몸만큼 큰 2등신이다 */
 export function Player() {
   const root = useRef<Group>(null);
   const body = useRef<Group>(null);
@@ -92,45 +92,61 @@ export function Player() {
   return (
     <group ref={root}>
       <mesh position={[0, 0.065, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.27, 8]} />
+        <circleGeometry args={[0.27, 10]} />
         <meshBasicMaterial color={pocketPalette.shadow} transparent opacity={0.35} depthWrite={false} />
       </mesh>
-      <group ref={legL} position={[0.09, 0.36, 0]}>
-        <Box at={[0, -0.14, 0]} size={[0.14, 0.28, 0.16]} color={c.bottom} />
-        <Box at={[0, -0.31, 0.03]} size={[0.15, 0.09, 0.24]} color={c.shoes} />
+      <group ref={legL} position={[0.085, 0.3, 0]}>
+        <mesh position={[0, -0.11, 0]}>
+          <cylinderGeometry args={[0.07, 0.085, 0.24, 5]} />
+          <Soft color={c.bottom} />
+        </mesh>
+        <Blob at={[0, -0.24, 0.03]} size={[0.17, 0.13, 0.24]} color={c.shoes} />
       </group>
-      <group ref={legR} position={[-0.09, 0.36, 0]}>
-        <Box at={[0, -0.14, 0]} size={[0.14, 0.28, 0.16]} color={c.bottom} />
-        <Box at={[0, -0.31, 0.03]} size={[0.15, 0.09, 0.24]} color={c.shoes} />
+      <group ref={legR} position={[-0.085, 0.3, 0]}>
+        <mesh position={[0, -0.11, 0]}>
+          <cylinderGeometry args={[0.07, 0.085, 0.24, 5]} />
+          <Soft color={c.bottom} />
+        </mesh>
+        <Blob at={[0, -0.24, 0.03]} size={[0.17, 0.13, 0.24]} color={c.shoes} />
       </group>
       <group ref={body}>
-        <mesh position={[0, 0.54, 0]}>
-          <cylinderGeometry args={[0.17, 0.23, 0.4, 6]} />
-          <Psx color={c.top} />
+        {/* 어깨가 좁고 아래로 퍼지는 몸통 */}
+        <mesh position={[0, 0.46, 0]}>
+          <cylinderGeometry args={[0.12, 0.215, 0.36, 7]} />
+          <Soft color={c.top} />
         </mesh>
-        <group ref={armL} position={[0.22, 0.7, 0]} rotation={[0, 0, 0.1]}>
-          <Box at={[0, -0.13, 0]} size={[0.11, 0.28, 0.13]} color={c.top} />
-          <Box at={[0, -0.3, 0]} size={[0.09, 0.08, 0.1]} color={c.skin} />
+        <Blob at={[0, 0.3, 0]} size={[0.43, 0.16, 0.43]} color={c.top} />
+        <Blob at={[0, 0.63, -0.02]} size={[0.32, 0.13, 0.3]} color={c.pocket} />
+        <Blob at={[0, 0.4, 0.16]} size={[0.2, 0.12, 0.1]} color={c.pocket} />
+        {/* 손가락 없이 끝이 둥근 팔 */}
+        <group ref={armL} position={[0.13, 0.59, 0]}>
+          <Blob at={[0.07, -0.1, 0]} size={[0.13, 0.3, 0.14]} turn={[0, 0, 0.5]} color={c.top} />
+          <Blob at={[0.135, -0.22, 0]} size={[0.11, 0.11, 0.11]} color={c.skin} />
         </group>
-        <group ref={armR} position={[-0.22, 0.7, 0]} rotation={[0, 0, -0.1]}>
-          <Box at={[0, -0.13, 0]} size={[0.11, 0.28, 0.13]} color={c.top} />
-          <Box at={[0, -0.3, 0]} size={[0.09, 0.08, 0.1]} color={c.skin} />
+        <group ref={armR} position={[-0.13, 0.59, 0]}>
+          <Blob at={[-0.07, -0.1, 0]} size={[0.13, 0.3, 0.14]} turn={[0, 0, -0.5]} color={c.top} />
+          <Blob at={[-0.135, -0.22, 0]} size={[0.11, 0.11, 0.11]} color={c.skin} />
         </group>
-        {/* 머리. 앞은 +z */}
-        <Box at={[0, 0.98, 0]} size={[0.42, 0.42, 0.38]} color={c.skin} />
-        <Box at={[0, 1.2, -0.02]} size={[0.48, 0.14, 0.46]} color={c.hair} />
-        <Box at={[0, 1, -0.17]} size={[0.48, 0.46, 0.14]} color={c.hair} />
-        <Box at={[0.225, 1.02, -0.03]} size={[0.07, 0.4, 0.3]} color={c.hair} />
-        <Box at={[-0.225, 1.02, -0.03]} size={[0.07, 0.4, 0.3]} color={c.hair} />
-        <Box at={[0.04, 1.13, 0.2]} size={[0.38, 0.09, 0.05]} color={c.hair} />
-        <Box at={[0.1, 0.97, 0.195]} size={[0.055, 0.09, 0.02]} color={c.eye} />
-        <Box at={[-0.1, 0.97, 0.195]} size={[0.055, 0.09, 0.02]} color={c.eye} />
-        <Box at={[0.15, 0.89, 0.193]} size={[0.07, 0.04, 0.01]} color={c.cheek} />
-        <Box at={[-0.15, 0.89, 0.193]} size={[0.07, 0.04, 0.01]} color={c.cheek} />
-        <Box at={[0, 0.86, 0.193]} size={[0.07, 0.025, 0.01]} color={c.eye} />
-        {/* 후드와 앞주머니 */}
-        <Box at={[0, 0.75, -0.06]} size={[0.34, 0.12, 0.3]} color={c.pocket} />
-        <Box at={[0, 0.46, 0.17]} size={[0.24, 0.13, 0.06]} color={c.pocket} />
+        {/* 머리. 앞은 +z. 몸보다 훨씬 크고 옆으로 넓다 */}
+        <group position={[0, 0.92, 0]}>
+          <Blob at={[0, 0, 0]} size={[0.66, 0.56, 0.56]} color={c.skin} />
+          {/* 뒷머리와 윗머리는 얼굴을 비켜 뒤로 물린 덩어리, 앞머리는 이마를 덮는 덩어리다 */}
+          <Blob at={[0, 0.05, -0.07]} size={[0.72, 0.62, 0.56]} color={c.hair} />
+          <Blob at={[0.09, 0.2, 0.09]} size={[0.5, 0.24, 0.42]} turn={[0.25, 0, -0.3]} color={c.hair} />
+          <Blob at={[-0.17, 0.18, 0.09]} size={[0.32, 0.24, 0.4]} turn={[0.25, 0, 0.45]} color={c.hair} />
+          <Blob at={[0.31, -0.03, 0.03]} size={[0.12, 0.38, 0.28]} color={c.hair} />
+          <Blob at={[-0.31, -0.03, 0.03]} size={[0.12, 0.38, 0.28]} color={c.hair} />
+          {[0.12, -0.12].map((x) => (
+            <group key={x} position={[x, -0.02, 0.262]} rotation={[0, x * 1.7, 0]}>
+              <Blob at={[0, 0, 0]} size={[0.075, 0.12, 0.03]} color={c.eye} />
+              <Blob at={[0.014, 0.03, 0.013]} size={[0.026, 0.034, 0.012]} color={c.glint} glow />
+            </group>
+          ))}
+          {[0.2, -0.2].map((x) => (
+            <Blob key={x} at={[x, -0.105, 0.21]} size={[0.1, 0.055, 0.03]} turn={[0.2, x * 3, 0]} color={c.cheek} />
+          ))}
+          <Blob at={[0, -0.115, 0.258]} size={[0.06, 0.022, 0.02]} color={c.mouth} />
+        </group>
       </group>
     </group>
   );

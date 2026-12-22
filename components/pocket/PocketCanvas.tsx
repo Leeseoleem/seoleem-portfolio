@@ -7,7 +7,6 @@ import {
   HalfFloatType,
   MathUtils,
   Mesh,
-  NearestFilter,
   NoToneMapping,
   OrthographicCamera,
   PerspectiveCamera,
@@ -25,11 +24,12 @@ import { lcdShades, pocketPalette } from '@/lib/pocket/palette';
 import { CAMERA_YAW, dive, player, roomCamera } from '@/lib/pocket/runtime';
 import { Confetti, DeviceModel, LCD } from './DeviceModel';
 import { Player } from './Player';
-import { snapGrid } from './Psx';
 import { RoomModel } from './RoomModel';
 
-/** 짧은 변의 렌더 해상도. 이보다 낮추면 물건이 무엇인지 알아보기 어렵다 */
-const SHORT_SIDE = 270;
+/** 짧은 변의 렌더 해상도. 옛날 게임기처럼 낮게 그리고 화면에서 부드럽게 늘린다 */
+const SHORT_SIDE = 260;
+/** 번짐은 이만큼 줄인 그림에서 만든다 */
+const GLOW_SCALE = 0.25;
 /** 들어가고 나오는 데 걸리는 시간(초) */
 const DIVE_SECONDS = 2.4;
 
@@ -78,16 +78,36 @@ const LCD_FRAGMENT = /* glsl */ `
   }
 `;
 
-/** 마지막 단계. 색을 채널당 5비트로 줄이고 그 사이를 점묘로 메운다. PS1이 화면에 내보내던 방식이다 */
+/** 한 방향으로 번지게 한다. 가로와 세로로 한 번씩 돌린다 */
+const BLUR_FRAGMENT = /* glsl */ `
+  uniform sampler2D uImage;
+  uniform vec2 uStep;
+  varying vec2 vUv;
+  void main() {
+    vec3 sum = texture2D(uImage, vUv).rgb * 0.2;
+    sum += (texture2D(uImage, vUv + uStep).rgb + texture2D(uImage, vUv - uStep).rgb) * 0.17;
+    sum += (texture2D(uImage, vUv + uStep * 2.0).rgb + texture2D(uImage, vUv - uStep * 2.0).rgb) * 0.12;
+    sum += (texture2D(uImage, vUv + uStep * 3.0).rgb + texture2D(uImage, vUv - uStep * 3.0).rgb) * 0.075;
+    sum += (texture2D(uImage, vUv + uStep * 4.0).rgb + texture2D(uImage, vUv - uStep * 4.0).rgb) * 0.035;
+    gl_FragColor = vec4(sum, 1.0);
+  }
+`;
+
+/**
+ * 마지막 단계. 낮은 해상도 그림을 부드럽게 늘리고, 번진 그림을 밝은 쪽 위주로 덧씌워 뽀얗게 만든다.
+ * 어두운 색도 살짝 들어 올려 새까만 곳이 없게 한다.
+ */
 const OUTPUT_FRAGMENT = /* glsl */ `
   uniform sampler2D uImage;
-  uniform vec2 uResolution;
+  uniform sampler2D uGlow;
   varying vec2 vUv;
-  ${BAYER}
   void main() {
-    vec3 color = pow(clamp(texture2D(uImage, vUv).rgb, 0.0, 1.0), vec3(0.4545));
-    float dither = bayer(vUv * uResolution) - 0.5;
-    gl_FragColor = vec4(floor(color * 31.0 + dither + 0.5) / 31.0, 1.0);
+    vec3 sharp = pow(clamp(texture2D(uImage, vUv).rgb, 0.0, 1.0), vec3(0.4545));
+    vec3 glow = pow(clamp(texture2D(uGlow, vUv).rgb, 0.0, 1.0), vec3(0.4545));
+    vec3 color = mix(sharp, glow, 0.12);
+    vec3 screened = 1.0 - (1.0 - color) * (1.0 - glow * glow * 0.36);
+    color = mix(color, screened, 0.55);
+    gl_FragColor = vec4(mix(vec3(0.045, 0.035, 0.03), vec3(1.0), color), 1.0);
   }
 `;
 
@@ -97,8 +117,10 @@ class PocketPipeline {
   readonly device = new Scene();
   readonly deviceCamera = new PerspectiveCamera(35, 1, 0.01, 50);
   private readonly target = new Vector3();
-  private readonly roomTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter });
-  private readonly deviceTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter });
+  private readonly roomTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
+  private readonly deviceTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
+  private readonly glowA = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
+  private readonly glowB = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
   private readonly resolution = new Vector2(1, 1);
   private readonly crop = new Vector2(1, 1);
   private readonly outputScene = new Scene();
@@ -118,14 +140,21 @@ class PocketPipeline {
   private readonly outputMaterial = new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: OUTPUT_FRAGMENT,
-    uniforms: { uImage: { value: this.roomTarget.texture }, uResolution: { value: this.resolution } },
+    uniforms: { uImage: { value: this.roomTarget.texture }, uGlow: { value: this.glowB.texture } },
     depthTest: false,
   });
+  private readonly blurMaterial = new ShaderMaterial({
+    vertexShader: VERTEX,
+    fragmentShader: BLUR_FRAGMENT,
+    uniforms: { uImage: { value: this.roomTarget.texture }, uStep: { value: new Vector2() } },
+    depthTest: false,
+  });
+  private readonly screen: Mesh<PlaneGeometry, ShaderMaterial> = new Mesh(this.quad, this.outputMaterial);
 
   constructor() {
     this.room.background = new Color(pocketPalette.room.void);
     this.device.background = new Color(pocketPalette.device.background);
-    this.outputScene.add(new Mesh(this.quad, this.outputMaterial));
+    this.outputScene.add(this.screen);
   }
 
   resize(width: number, height: number) {
@@ -134,8 +163,8 @@ class PocketPipeline {
     const h = Math.max(1, Math.round(height * scale));
     this.roomTarget.setSize(w, h);
     this.deviceTarget.setSize(w, h);
+    for (const glow of [this.glowA, this.glowB]) glow.setSize(Math.round(w * GLOW_SCALE), Math.round(h * GLOW_SCALE));
     this.resolution.set(w, h);
-    snapGrid.value.set(w, h);
     const aspect = w / h;
     for (const camera of [roomCamera, this.deviceCamera]) {
       camera.aspect = aspect;
@@ -197,7 +226,20 @@ class PocketPipeline {
       gl.setRenderTarget(this.deviceTarget);
       gl.render(this.device, this.deviceCamera);
     }
-    this.outputMaterial.uniforms.uImage.value = t < 1 ? this.deviceTarget.texture : this.roomTarget.texture;
+    const picture = t < 1 ? this.deviceTarget.texture : this.roomTarget.texture;
+    const { uImage, uStep } = this.blurMaterial.uniforms;
+    this.screen.material = this.blurMaterial;
+    uImage.value = picture;
+    uStep.value.set(1 / this.glowA.width, 0);
+    gl.setRenderTarget(this.glowA);
+    gl.render(this.outputScene, this.outputCamera);
+    uImage.value = this.glowA.texture;
+    uStep.value.set(0, 1 / this.glowA.height);
+    gl.setRenderTarget(this.glowB);
+    gl.render(this.outputScene, this.outputCamera);
+
+    this.screen.material = this.outputMaterial;
+    this.outputMaterial.uniforms.uImage.value = picture;
     gl.setRenderTarget(null);
     gl.render(this.outputScene, this.outputCamera);
   }
@@ -205,6 +247,9 @@ class PocketPipeline {
   dispose() {
     this.roomTarget.dispose();
     this.deviceTarget.dispose();
+    this.glowA.dispose();
+    this.glowB.dispose();
+    this.blurMaterial.dispose();
     this.quad.dispose();
     this.lcdMaterial.dispose();
     this.outputMaterial.dispose();

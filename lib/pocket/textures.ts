@@ -1,11 +1,11 @@
-import { CanvasTexture, NearestFilter, RepeatWrapping, SRGBColorSpace } from 'three';
+import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace } from 'three';
 import { pocketPalette, pocketTexture as c } from './palette';
 
 const p = pocketPalette.room;
 
 type Draw = (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
 
-/** 저해상도 텍스처. 번지지 않게 가장 가까운 점을 그대로 쓴다 */
+/** 저해상도 텍스처. 일부러 작게 그려 늘릴 때 흐릿하게 번지게 둔다 */
 function make(w: number, h: number, draw: Draw, repeat?: [number, number]): CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -13,9 +13,9 @@ function make(w: number, h: number, draw: Draw, repeat?: [number, number]): Canv
   const ctx = canvas.getContext('2d');
   if (ctx) draw(ctx, w, h);
   const texture = new CanvasTexture(canvas);
-  texture.magFilter = NearestFilter;
-  texture.minFilter = NearestFilter;
-  texture.generateMipmaps = false;
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.anisotropy = 4;
   texture.colorSpace = SRGBColorSpace;
   if (repeat) {
     texture.wrapS = texture.wrapT = RepeatWrapping;
@@ -38,19 +38,32 @@ export const makeFloor = () =>
     }
   }, [4, 3]);
 
-/** 방 아래로 펼쳐진 액정 바탕의 점 */
-export const makeVoid = () =>
-  make(8, 8, (ctx) => {
-    rect(ctx, p.void, 0, 0, 8, 8);
-    rect(ctx, p.voidDot, 3, 3, 2, 2);
-  }, [90, 90]);
+const dot = (ctx: CanvasRenderingContext2D, color: string, x: number, y: number, r: number) => {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+};
+
+/** 가운데가 진하고 가장자리로 사라지는 그늘 */
+export const makeShade = () =>
+  make(32, 32, (ctx) => {
+    ctx.filter = 'blur(3px)';
+    rect(ctx, pocketPalette.shadow, 6, 6, 20, 20);
+  });
+
+export const makeSunPatch = () =>
+  make(32, 16, (ctx) => {
+    ctx.filter = 'blur(1.5px)';
+    rect(ctx, p.sunPatch, 3, 3, 26, 10);
+  });
 
 export const makeWall = (repeat: [number, number]) =>
-  make(16, 16, (ctx) => {
-    rect(ctx, c.wall.base, 0, 0, 16, 16);
-    rect(ctx, c.wall.stripe, 0, 0, 8, 16);
-    rect(ctx, c.wall.dot, 3, 5, 2, 2);
-    rect(ctx, c.wall.dot, 11, 13, 2, 2);
+  make(32, 32, (ctx) => {
+    rect(ctx, c.wall.base, 0, 0, 32, 32);
+    rect(ctx, c.wall.stripe, 0, 0, 16, 32);
+    dot(ctx, c.wall.dot, 8, 8, 2.6);
+    dot(ctx, c.wall.dot, 24, 24, 2.6);
   }, repeat);
 
 export const makeScreen = () =>

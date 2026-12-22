@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import type { Group, Mesh, MeshBasicMaterial, Texture } from 'three';
+import { Vector2, type Group, type Mesh, type MeshLambertMaterial, type Texture } from 'three';
 import { pocketPalette as p } from '@/lib/pocket/palette';
 import { ROOM_D, ROOM_W, spots, WALL_H, type Spot } from '@/lib/pocket/layout';
-import { makeEasel, makeFloor, makePhone, makePoster, makeScreen, makeVoid, makeWall } from '@/lib/pocket/textures';
+import { makeEasel, makeFloor, makePhone, makePoster, makeScreen, makeShade, makeSunPatch, makeWall } from '@/lib/pocket/textures';
 import { usePocketStore } from '@/stores/usePocketStore';
-import { Box, Psx } from './Psx';
+import { Blob, Box, Soft } from './Soft';
 
 /** 텍스처를 한 번 만들고, 사라질 때 함께 치운다 */
 function useTexture(create: () => Texture): Texture {
@@ -43,10 +43,11 @@ export function RoomModel() {
 
 function Shell() {
   const floor = useTexture(makeFloor);
-  const ground = useTexture(makeVoid);
   const back = useTexture(makeBackWall);
   const side = useTexture(makeSideWall);
   const poster = useTexture(makePoster);
+  const shade = useTexture(makeShade);
+  const sunPatch = useTexture(makeSunPatch);
   const halfW = ROOM_W / 2;
   const halfD = ROOM_D / 2;
   return (
@@ -54,38 +55,38 @@ function Shell() {
       <Box at={[0, -0.17, 0]} size={[ROOM_W + 0.3, 0.3, ROOM_D + 0.3]} color={p.room.base} />
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[ROOM_W, ROOM_D, 8, 6]} />
-        <Psx map={floor} />
+        <Soft map={floor} />
       </mesh>
       <mesh position={[0, WALL_H / 2, -halfD]}>
         <planeGeometry args={[ROOM_W, WALL_H, 8, 3]} />
-        <Psx map={back} />
+        <Soft map={back} />
       </mesh>
       <mesh position={[-halfW, WALL_H / 2, 0]} rotation={[0, Math.PI / 2, 0]}>
         <planeGeometry args={[ROOM_D, WALL_H, 6, 3]} />
-        <Psx map={side} />
+        <Soft map={side} />
       </mesh>
-      {/* 방 아래의 액정 바탕 */}
+      {/* 방 아래의 잔디. 무늬 없는 단색이다 */}
       <mesh position={[0, -3, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[110, 110]} />
-        <meshBasicMaterial map={ground} />
+        <meshBasicMaterial color={p.room.void} />
       </mesh>
       {/* 벽 아래쪽을 두른 판 */}
       <Box at={[0, 0.48, -halfD + 0.015]} size={[ROOM_W, 0.8, 0.03]} color={p.room.wallPanel} />
       <Box at={[-halfW + 0.015, 0.48, 0]} size={[0.03, 0.8, ROOM_D]} color={p.room.wallPanel} />
       <Box at={[0, 0.91, -halfD + 0.03]} size={[ROOM_W, 0.07, 0.06]} color={p.room.wallTrim} />
       <Box at={[-halfW + 0.03, 0.91, 0]} size={[0.06, 0.07, ROOM_D]} color={p.room.wallTrim} />
-      <Shade at={[-1.35, -2.3]} size={[2.3, 1.3]} />
-      <Shade at={[-0.4, -1.32]} size={[0.65, 0.65]} />
-      <Shade at={[1.15, -2.2]} size={[1, 0.9]} />
-      <Shade at={[3.02, -2.45]} size={[1.15, 1]} />
-      <Shade at={[-3.45, -0.72]} size={[0.95, 0.95]} />
-      <Shade at={[-3.05, 1.42]} size={[1.85, 2.95]} />
-      <Shade at={[3.52, 2.32]} size={[0.65, 0.65]} />
+      <Shade map={shade} at={[-1.35, -2.3]} size={[2.3, 1.3]} />
+      <Shade map={shade} at={[-0.4, -1.32]} size={[0.65, 0.65]} />
+      <Shade map={shade} at={[1.15, -2.2]} size={[1, 0.9]} />
+      <Shade map={shade} at={[3.02, -2.45]} size={[1.15, 1]} />
+      <Shade map={shade} at={[-3.45, -0.72]} size={[0.95, 0.95]} />
+      <Shade map={shade} at={[-3.05, 1.42]} size={[1.85, 2.95]} />
+      <Shade map={shade} at={[3.52, 2.32]} size={[0.65, 0.65]} />
       {/* 창으로 든 햇빛. 창살 자리만큼 갈라져 있다 */}
       {[0.55, 1.25].map((z) => (
         <mesh key={z} position={[-1.35, 0.018, z + 0.55]} rotation={[-Math.PI / 2, 0, 0.12]}>
           <planeGeometry args={[1.25, 0.58]} />
-          <meshBasicMaterial color={p.room.sunPatch} transparent opacity={0.4} depthWrite={false} />
+          <meshBasicMaterial map={sunPatch} transparent opacity={0.6} depthWrite={false} />
         </mesh>
       ))}
       {/* 벽의 두께와 걸레받이 */}
@@ -106,7 +107,7 @@ function Shell() {
       </group>
       <mesh position={[2.05, 2, -halfD + 0.02]} rotation={[0, 0, 0.03]}>
         <planeGeometry args={[0.66, 0.88]} />
-        <Psx map={poster} />
+        <Soft map={poster} />
       </mesh>
       {/* 벽 선반과 책 */}
       <Box at={[-2.95, 1.95, -halfD + 0.16]} size={[1.5, 0.07, 0.32]} color={f.woodDark} />
@@ -130,7 +131,7 @@ function ComputerDesk() {
       <Box at={[-0.15, 1.3, -0.28]} size={[0.74, 0.62, 0.36]} color={f.crtDark} />
       <mesh position={[-0.15, 1.36, 0.18]}>
         <planeGeometry args={[0.82, 0.62]} />
-        <Psx map={screen} glow />
+        <Soft map={screen} glow />
       </mesh>
       <Box at={[0.28, 0.96, 0.155]} size={[0.05, 0.03, 0.02]} color={p.device.buttonC} glow />
       <pointLight position={[-0.15, 1.3, 0.9]} color={p.light.screen} intensity={1.6} distance={2.6} />
@@ -164,7 +165,7 @@ function Easel() {
         <Box at={[0, 0, 0]} size={[0.9, 1.06, 0.05]} color={f.woodDark} />
         <mesh position={[0, 0, 0.055]}>
           <planeGeometry args={[0.8, 0.98]} />
-          <Psx map={drawing} />
+          <Soft map={drawing} />
         </mesh>
       </group>
     </group>
@@ -207,7 +208,7 @@ function Nightstand() {
         <Box at={[0, 0, 0]} size={[0.36, 0.66, 0.05]} color={f.phone} />
         <mesh position={[0, 0, 0.055]}>
           <planeGeometry args={[0.3, 0.58]} />
-          <Psx map={screen} glow />
+          <Soft map={screen} glow />
         </mesh>
       </group>
     </group>
@@ -231,13 +232,13 @@ function Plant() {
   return (
     <group position={[3.5, 0, 2.3]}>
       <mesh position={[0, 0.2, 0]}>
-        <cylinderGeometry args={[0.26, 0.19, 0.4, 6]} />
-        <Psx color={f.pot} />
+        <cylinderGeometry args={[0.26, 0.19, 0.4, 7]} />
+        <Soft color={f.pot} />
       </mesh>
       {[0, 1, 2, 3, 4].map((i) => (
-        <mesh key={i} position={[Math.cos(i * 1.26) * 0.17, 0.72, Math.sin(i * 1.26) * 0.17]} rotation={[Math.sin(i * 1.26) * 0.45, 0, -Math.cos(i * 1.26) * 0.45]}>
-          <coneGeometry args={[0.13, 0.85, 4]} />
-          <Psx color={f.leaf} />
+        <mesh key={i} position={[Math.cos(i * 1.26) * 0.17, 0.72, Math.sin(i * 1.26) * 0.17]} scale={[1, 2.7, 1]} rotation={[Math.sin(i * 1.26) * 0.45, 0, -Math.cos(i * 1.26) * 0.45]}>
+          <sphereGeometry args={[0.15, 5, 4]} />
+          <Soft color={f.leaf} />
         </mesh>
       ))}
     </group>
@@ -255,41 +256,38 @@ function Cat() {
   return (
     <group position={[1.35, 0.05, 1.6]} rotation={[0, 0.25, 0]}>
       <mesh ref={body} position={[-0.05, 0.19, 0]}>
-        <icosahedronGeometry args={[1, 1]} />
-        <Psx color={p.cat.fur} />
+        <sphereGeometry args={[1, 8, 5]} />
+        <Soft color={p.cat.fur} />
       </mesh>
-      {[-0.2, -0.06].map((x) => (
-        <Box key={x} at={[x, 0.36, 0]} size={[0.05, 0.1, 0.26]} color={p.cat.dark} />
-      ))}
-      <group position={[0.24, 0.21, 0.14]}>
-        <Box at={[0, 0, 0]} size={[0.28, 0.23, 0.22]} color={p.cat.fur} />
-        <Box at={[0, -0.05, 0.115]} size={[0.14, 0.09, 0.03]} color={p.cat.belly} />
-        <Box at={[0, -0.01, 0.135]} size={[0.04, 0.03, 0.02]} color={p.cat.pink} />
+      <group position={[0.25, 0.23, 0.14]}>
+        <Blob at={[0, 0, 0]} size={[0.36, 0.3, 0.3]} color={p.cat.fur} />
+        <Blob at={[0, -0.05, 0.11]} size={[0.18, 0.12, 0.1]} color={p.cat.belly} />
+        <Blob at={[0, -0.02, 0.16]} size={[0.045, 0.03, 0.03]} color={p.cat.pink} />
         {/* 감은 눈 */}
-        <Box at={[-0.075, 0.03, 0.115]} size={[0.06, 0.02, 0.02]} color={p.cat.eye} />
-        <Box at={[0.075, 0.03, 0.115]} size={[0.06, 0.02, 0.02]} color={p.cat.eye} />
-        {[-0.09, 0.09].map((x) => (
-          <mesh key={x} position={[x, 0.165, 0]} rotation={[0, Math.PI / 4, 0]}>
-            <coneGeometry args={[0.07, 0.13, 4]} />
-            <Psx color={p.cat.dark} />
+        <Blob at={[-0.09, 0.025, 0.135]} size={[0.075, 0.022, 0.03]} turn={[0, -0.5, 0]} color={p.cat.eye} />
+        <Blob at={[0.09, 0.025, 0.135]} size={[0.075, 0.022, 0.03]} turn={[0, 0.5, 0]} color={p.cat.eye} />
+        {[-0.1, 0.1].map((x) => (
+          <mesh key={x} position={[x, 0.16, 0]} rotation={[0, 0, -x * 2.5]}>
+            <coneGeometry args={[0.08, 0.18, 4]} />
+            <Soft color={p.cat.dark} />
           </mesh>
         ))}
       </group>
       {/* 몸 앞으로 감은 꼬리 */}
-      <Box at={[-0.18, 0.06, 0.27]} size={[0.3, 0.09, 0.09]} turn={[0, 0.25, 0]} color={p.cat.fur} />
-      <group ref={tail} position={[-0.04, 0.06, 0.31]}>
-        <Box at={[0.07, 0, 0]} size={[0.16, 0.08, 0.08]} color={p.cat.dark} />
+      <Blob at={[-0.2, 0.07, 0.25]} size={[0.36, 0.11, 0.12]} turn={[0, 0.25, 0]} color={p.cat.fur} />
+      <group ref={tail} position={[-0.06, 0.07, 0.29]}>
+        <Blob at={[0.06, 0, 0]} size={[0.2, 0.1, 0.1]} color={p.cat.dark} />
       </group>
     </group>
   );
 }
 
-/** 물건 밑에 깔리는 그늘. 실시간 그림자 대신 납작한 판을 쓴다. PS1도 이렇게 했다 */
-function Shade({ at, size }: { at: [number, number]; size: [number, number] }) {
+/** 물건 밑에 깔리는 그늘. 실시간 그림자 대신 가장자리가 번지는 판을 쓴다 */
+function Shade({ at, size, map }: { at: [number, number]; size: [number, number]; map: Texture }) {
   return (
     <mesh position={[at[0], 0.014, at[1]]} rotation={[-Math.PI / 2, 0, 0]}>
-      <planeGeometry args={size} />
-      <meshBasicMaterial color={p.shadow} transparent opacity={0.32} depthWrite={false} />
+      <planeGeometry args={[size[0] * 1.35, size[1] * 1.35]} />
+      <meshBasicMaterial map={map} transparent opacity={0.55} depthWrite={false} />
     </mesh>
   );
 }
@@ -302,17 +300,27 @@ function FloorLamp() {
       <Box at={[0, 0.85, 0]} size={[0.06, 1.6, 0.06]} color={f.woodDark} />
       <mesh position={[0, 1.65, 0]}>
         <cylinderGeometry args={[0.16, 0.29, 0.38, 6]} />
-        <Psx color={p.room.sunPatch} glow />
+        <Soft color={p.room.sunPatch} glow />
       </mesh>
-      <pointLight position={[0.4, 1.4, 0.4]} color={p.room.sunPatch} intensity={5} distance={4} />
+      <pointLight position={[0.4, 1.4, 0.4]} color={p.light.lamp} intensity={1.8} distance={4} />
     </group>
   );
 }
 
+/** 아래가 뾰족한 물방울 */
+const markerProfile = [
+  [0, -0.2],
+  [0.06, -0.09],
+  [0.12, 0.02],
+  [0.13, 0.09],
+  [0.09, 0.16],
+  [0, 0.19],
+].map(([x, y]) => new Vector2(x, y));
+
 /** 볼 수 있는 자리 위에 뜬 표식. 앞에 서면 색이 바뀐다 */
 function Marker({ spot }: { spot: Spot }) {
   const mesh = useRef<Mesh>(null);
-  const material = useRef<MeshBasicMaterial>(null);
+  const material = useRef<MeshLambertMaterial>(null);
   const [x, y, z] = spot.center;
   const top = y + spot.size[1] / 2 + 0.42;
   useFrame(({ clock }) => {
@@ -325,8 +333,8 @@ function Marker({ spot }: { spot: Spot }) {
   });
   return (
     <mesh ref={mesh} position={[x, top, z]}>
-      <octahedronGeometry args={[0.15, 0]} />
-      <meshBasicMaterial ref={material} />
+      <latheGeometry args={[markerProfile, 5]} />
+      <meshLambertMaterial ref={material} emissive={p.marker.glow} />
     </mesh>
   );
 }

@@ -1,31 +1,43 @@
 /* 포켓 씬의 DOM. 색은 --pk-* 변수로만 쓴다. 간격과 글자 크기는 globals.css의 공통 토큰이다 */
 .pk {
-  --pk-ink: #26301f;
-  --pk-paper: #f4ecd6;
-  --pk-line: #26301f;
-  --pk-main: #f2b83a;
-  --pk-main-lit: #ffd05f;
-  --pk-focus: #1c47a9;
-  --pk-scrim: rgba(24, 30, 18, 0.72);
+  --pk-ink: #6b4f3f;
+  --pk-paper: #fdf1d8;
+  --pk-paper-lit: #fffaec;
+  --pk-paper-edge: #e6cfa6;
+  --pk-main: #ffcf5c;
+  --pk-main-lit: #ffe28f;
+  --pk-main-edge: #e3a93a;
+  --pk-menu-on: #ffedc0;
+  --pk-tip: rgba(255, 250, 236, 0.86);
+  --pk-gloss: rgba(255, 255, 255, 0.75);
+  --pk-shade: rgba(107, 79, 63, 0.2);
+  --pk-icon-shade: rgba(107, 79, 63, 0.16);
+  --pk-sky: #6fb0e6;
+  --pk-coral: #f2907c;
+  --pk-leaf: #7cc07a;
+  --pk-grape: #a793dd;
+  --pk-focus: #3f7fc4;
+  --pk-scrim: rgba(94, 72, 60, 0.6);
   --pk-border: 3px;
   --pk-tap: 44px;
   --pk-drop: 4px;
   /* 내용 화면을 두르는 물건 테두리. PocketPanel.tsx의 RIM과 같다 */
   --pk-rim: 12px;
-  --pk-crt: #d8cdae;
-  --pk-crt-lit: #efe7cf;
-  --pk-crt-dark: #a3987b;
-  --pk-leather: #a86f42;
-  --pk-leather-dark: #74482c;
-  --pk-board: #cf9a62;
-  --pk-board-dark: #a86f42;
-  --pk-clip: #7f95a6;
+  --pk-crt: #f1e8d0;
+  --pk-crt-lit: #fffaec;
+  --pk-crt-dark: #d3c7a8;
+  --pk-leather: #d39a63;
+  --pk-leather-dark: #a56d42;
+  --pk-board: #eabd84;
+  --pk-board-dark: #d39a63;
+  --pk-clip: #a3c6d8;
   --pk-phone: #22242c;
   --pk-phone-dark: #101116;
 
   position: fixed;
   inset: 0;
   color: var(--pk-ink);
+  font-family: var(--font-round), var(--font-ui);
 }
 
 .pk__canvas {
@@ -38,45 +50,46 @@
   cursor: pointer;
 }
 
-/* 낮은 해상도로 그린 그림을 번지지 않게 키운다 */
-.pk__canvas canvas {
-  image-rendering: pixelated;
-}
-
-.pk-btn,
-.pk-menu__item {
+/* 말랑한 알약 단추. 테두리선 대신 아래쪽 두께와 위쪽 윤기로 모양을 낸다 */
+.pk-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: var(--pk-tap);
-  padding: 0 var(--space-4);
-  border: var(--pk-border) solid var(--pk-line);
-  background: var(--pk-paper);
+  min-height: calc(var(--pk-tap) + var(--space-1));
+  padding: 0 calc(var(--space-5) + var(--space-1));
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(var(--pk-paper-lit), var(--pk-paper));
+  box-shadow:
+    inset 0 2px 0 var(--pk-gloss),
+    0 var(--pk-drop) 0 var(--pk-paper-edge),
+    0 var(--space-2) var(--space-4) var(--pk-shade);
   color: var(--pk-ink);
   font: inherit;
-  font-size: var(--text-md);
+  font-size: calc(var(--text-md) + 2px);
   text-decoration: none;
   white-space: nowrap;
-  box-shadow: 0 var(--pk-drop) 0 var(--pk-line);
   cursor: pointer;
+  transition:
+    transform var(--duration-fast) ease-out,
+    filter var(--duration-fast);
 }
 
-/* 누르면 그림자만큼 내려앉는다 */
-.pk-btn:active,
-.pk-menu__item:active {
+.pk-btn--main {
+  background: linear-gradient(var(--pk-main-lit), var(--pk-main));
+  box-shadow:
+    inset 0 2px 0 var(--pk-gloss),
+    0 var(--pk-drop) 0 var(--pk-main-edge),
+    0 var(--space-2) var(--space-4) var(--pk-shade);
+}
+
+.pk-btn:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.04);
+}
+
+.pk-btn:active {
   transform: translateY(var(--pk-drop));
-  box-shadow: none;
-}
-
-.pk-btn--main,
-.pk-menu__item[aria-current='true'] {
-  background: var(--pk-main);
-  font-weight: 700;
-}
-
-.pk-btn:hover,
-.pk-menu__item:hover {
-  background: var(--pk-main-lit);
 }
 
 .pk-btn:focus-visible,
@@ -155,44 +168,116 @@
   pointer-events: auto;
 }
 
+/* 말풍선. 왼쪽 위에 이름표가 걸친다 */
 .pk-talk {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
-  border: var(--pk-border) solid var(--pk-line);
-  background: var(--pk-paper);
-  box-shadow: 0 var(--pk-drop) 0 var(--pk-line);
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+  padding: calc(var(--space-5) + var(--space-1)) var(--space-5) var(--space-5) calc(var(--space-5) + var(--space-2));
+  border-radius: 32px;
+  background: var(--pk-paper-lit);
+  box-shadow: 0 var(--space-2) var(--space-5) var(--pk-shade);
+}
+
+.pk-talk__name {
+  position: absolute;
+  top: calc(var(--space-3) * -1);
+  left: var(--space-5);
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--pk-main);
+  font-size: var(--text-md);
+  transform: rotate(-3deg);
 }
 
 .pk-talk p {
   margin: 0;
-  font-size: var(--text-md);
-  line-height: 1.5;
+  font-size: calc(var(--text-md) + 2px);
+  line-height: 1.45;
   word-break: keep-all;
 }
 
 .pk-tip {
   align-self: center;
   margin: 0;
-  padding: var(--space-1) var(--space-3);
-  background: var(--pk-paper);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--pk-tip);
   font-size: var(--text-sm);
   text-align: center;
 }
 
 .pk-menu {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-2);
+  align-self: center;
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border-radius: 36px;
+  background: var(--pk-paper-lit);
+  box-shadow: 0 var(--space-2) var(--space-5) var(--pk-shade);
 }
 
 .pk-menu__item {
+  display: flex;
   flex-direction: column;
+  align-items: center;
   gap: var(--space-1);
+  min-width: 76px;
   padding: var(--space-2) var(--space-1);
+  border: 0;
+  border-radius: 28px;
+  background: none;
+  color: var(--pk-ink);
+  font: inherit;
   font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pk-menu__icon {
+  display: grid;
+  place-items: center;
+  width: var(--pk-tap);
+  height: var(--pk-tap);
+  border-radius: 50%;
+  box-shadow: inset 0 -3px 0 var(--pk-icon-shade);
+  color: var(--pk-paper-lit);
+  transition: transform var(--duration-fast) ease-out;
+}
+
+.pk-menu__icon--monitor {
+  background: var(--pk-sky);
+}
+
+.pk-menu__icon--notebook {
+  background: var(--pk-coral);
+}
+
+.pk-menu__icon--docs {
+  background: var(--pk-leaf);
+}
+
+.pk-menu__icon--phone {
+  background: var(--pk-grape);
+}
+
+.pk-menu__item:hover .pk-menu__icon,
+.pk-menu__item[aria-current='true'] .pk-menu__icon {
+  transform: translateY(-3px) scale(1.08);
+}
+
+.pk-menu__item[aria-current='true'] {
+  background: var(--pk-menu-on);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-btn,
+  .pk-menu__icon {
+    transition: none;
+  }
 }
 
 /* ---------- 내용 화면 ---------- */
@@ -219,14 +304,15 @@
   font-weight: 700;
 }
 
-/* 물건이 눈앞으로 다가온 것처럼 몇 단계로 끊어 커진다 */
+/* 물건이 눈앞으로 폭 튀어나온다 */
 .pk-panel__frame {
-  animation: pk-pop 0.28s steps(5, end);
+  animation: pk-pop 0.32s cubic-bezier(0.3, 1.5, 0.6, 1);
 }
 
 @keyframes pk-pop {
   from {
-    transform: scale(0.4);
+    opacity: 0;
+    transform: scale(0.75);
   }
 }
 
@@ -241,7 +327,7 @@
   position: relative;
   box-sizing: border-box;
   padding: var(--pk-rim);
-  border-radius: var(--radius-sm);
+  border-radius: calc(var(--pk-rim) + var(--space-2));
 }
 
 .pk-panel__view--monitor {
@@ -270,7 +356,7 @@
   width: 96px;
   height: calc(var(--pk-rim) + var(--space-2) * 2);
   transform: translateX(-50%);
-  border: var(--pk-border) solid var(--pk-line);
+  border-radius: var(--space-3);
   background: var(--pk-clip);
 }
 
@@ -280,11 +366,12 @@
   box-shadow: inset 0 -4px 0 var(--pk-phone-dark);
 }
 
-.pk-panel__view--phone .pk-panel__surface {
-  overflow: hidden;
-  border-radius: var(--space-4);
-}
-
 .pk-panel__surface {
   transform-origin: 0 0;
+}
+
+/* 공책은 인덱스 탭이 밖으로 나와야 해서 자르지 않는다 */
+.pk-panel__view:not(.pk-panel__view--notebook) .pk-panel__surface {
+  overflow: hidden;
+  border-radius: var(--space-3);
 }

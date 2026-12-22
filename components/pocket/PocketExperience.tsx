@@ -13,7 +13,7 @@ import { findPath } from '@/lib/pocket/path';
 import { input, player, roomCamera } from '@/lib/pocket/runtime';
 import { useDeskStore } from '@/stores/useDeskStore';
 import { usePocketStore } from '@/stores/usePocketStore';
-import { PixelIcon } from './PixelIcon';
+import { MenuIcon } from './MenuIcon';
 import { PocketPanel } from './PocketPanel';
 import './pocket.css';
 
@@ -198,9 +198,10 @@ export function PocketExperience() {
           <div className="pk-hud">
             {nearSpot ? (
               <div className="pk-talk" role="status">
+                <span className="pk-talk__name">{nearSpot.label}</span>
                 <p>{nearSpot.line}</p>
                 <button type="button" className="pk-btn pk-btn--main" onClick={() => press(() => open(nearSpot.id))}>
-                  보기{!mobile && ' (Space)'}
+                  보기
                 </button>
               </div>
             ) : (
@@ -209,7 +210,9 @@ export function PocketExperience() {
             <nav className="pk-menu" aria-label="바로 가기">
               {spots.map((s) => (
                 <button key={s.id} type="button" className="pk-menu__item" onClick={() => press(() => walkTo(s.id))} aria-current={near === s.id}>
-                  <PixelIcon id={s.id} />
+                  <span className={`pk-menu__icon pk-menu__icon--${s.id}`}>
+                    <MenuIcon id={s.id} />
+                  </span>
                   {s.label}
                 </button>
               ))}
