@@ -29,21 +29,19 @@ const rect = (ctx: CanvasRenderingContext2D, color: string, x: number, y: number
   ctx.fillRect(x, y, w, h);
 };
 
+/** 널마다 농담이 조금씩 다른 마루 */
 export const makeFloor = () =>
-  make(32, 32, (ctx) => {
-    for (let i = 0; i < 4; i++) {
-      rect(ctx, i % 2 ? c.floor.alt : c.floor.base, 0, i * 8, 32, 8);
-      rect(ctx, c.floor.seam, 0, i * 8, 32, 1);
-      rect(ctx, c.floor.seam, (i * 13 + 5) % 32, i * 8, 1, 8);
+  make(64, 32, (ctx) => {
+    for (let row = 0; row < 4; row++) {
+      const start = (row * 13 + 5) % 32;
+      for (let i = -1; i < 2; i++) {
+        const x = start + i * 32;
+        rect(ctx, c.floor.planks[(row * 3 + (i + 2) % 2 * 2 + (row >> 1)) % 4], x, row * 8, 32, 8);
+        rect(ctx, c.floor.seam, x, row * 8, 1, 8);
+      }
+      rect(ctx, c.floor.seam, 0, row * 8, 64, 1);
     }
-  }, [4, 3]);
-
-const dot = (ctx: CanvasRenderingContext2D, color: string, x: number, y: number, r: number) => {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fill();
-};
+  }, [2, 3]);
 
 /** 가운데가 진하고 가장자리로 사라지는 그늘 */
 export const makeShade = () =>
@@ -58,12 +56,10 @@ export const makeSunPatch = () =>
     rect(ctx, p.sunPatch, 3, 3, 26, 10);
   });
 
+/** 무늬 없이 폭이 넓은 면이 이어진 벽. 면마다 농담만 다르다 */
 export const makeWall = (repeat: [number, number]) =>
-  make(32, 32, (ctx) => {
-    rect(ctx, c.wall.base, 0, 0, 32, 32);
-    rect(ctx, c.wall.stripe, 0, 0, 16, 32);
-    dot(ctx, c.wall.dot, 8, 8, 2.6);
-    dot(ctx, c.wall.dot, 24, 24, 2.6);
+  make(64, 4, (ctx) => {
+    c.wall.forEach((color, i) => rect(ctx, color, i * 16, 0, 16, 4));
   }, repeat);
 
 export const makeScreen = () =>

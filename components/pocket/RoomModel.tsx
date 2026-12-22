@@ -18,8 +18,8 @@ function useTexture(create: () => Texture): Texture {
   return texture;
 }
 
-const makeBackWall = () => makeWall([8, 3]);
-const makeSideWall = () => makeWall([6, 3]);
+const makeBackWall = () => makeWall([2, 1]);
+const makeSideWall = () => makeWall([1.5, 1]);
 const f = p.furniture;
 
 /** 방 한 칸. 앞과 오른쪽 벽을 잘라 낸 모형이라 카메라가 그쪽에서 들여다본다 */
@@ -56,15 +56,15 @@ function Shell() {
       <Box at={[0, -0.17, 0]} size={[ROOM_W + 0.3, 0.3, ROOM_D + 0.3]} color={p.room.base} />
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[ROOM_W, ROOM_D, 8, 6]} />
-        <Soft map={floor} />
+        <Soft map={floor} flat />
       </mesh>
       <mesh position={[0, WALL_H / 2, -halfD]}>
         <planeGeometry args={[ROOM_W, WALL_H, 8, 3]} />
-        <Soft map={back} />
+        <Soft map={back} flat />
       </mesh>
       <mesh position={[-halfW, WALL_H / 2, 0]} rotation={[0, Math.PI / 2, 0]}>
         <planeGeometry args={[ROOM_D, WALL_H, 6, 3]} />
-        <Soft map={side} />
+        <Soft map={side} flat />
       </mesh>
       {/* 방 아래의 잔디. 무늬 없는 단색이다 */}
       <mesh position={[0, -3, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -108,7 +108,7 @@ function Shell() {
       </group>
       <mesh position={[2.05, 2, -halfD + 0.02]} rotation={[0, 0, 0.03]}>
         <planeGeometry args={[0.66, 0.88]} />
-        <Soft map={poster} />
+        <Soft map={poster} flat />
       </mesh>
       {/* 벽 선반과 책 */}
       <Box at={[-2.95, 1.95, -halfD + 0.16]} size={[1.5, 0.07, 0.32]} color={f.woodDark} />
@@ -166,7 +166,7 @@ function Easel() {
         <Box at={[0, 0, 0]} size={[0.9, 1.06, 0.05]} color={f.woodDark} />
         <mesh position={[0, 0, 0.055]}>
           <planeGeometry args={[0.8, 0.98]} />
-          <Soft map={drawing} />
+          <Soft map={drawing} flat />
         </mesh>
       </group>
     </group>
@@ -234,12 +234,12 @@ function Plant() {
     <group position={[3.5, 0, 2.3]}>
       <mesh position={[0, 0.2, 0]}>
         <cylinderGeometry args={[0.26, 0.19, 0.4, 7]} />
-        <Soft color={f.pot} />
+        <Soft color={f.pot} flat />
       </mesh>
       {[0, 1, 2, 3, 4].map((i) => (
         <mesh key={i} position={[Math.cos(i * 1.26) * 0.17, 0.72, Math.sin(i * 1.26) * 0.17]} scale={[1, 2.7, 1]} rotation={[Math.sin(i * 1.26) * 0.45, 0, -Math.cos(i * 1.26) * 0.45]}>
           <sphereGeometry args={[0.15, 5, 4]} />
-          <Soft color={f.leaf} />
+          <Soft color={f.leaf} flat />
         </mesh>
       ))}
     </group>
@@ -298,7 +298,7 @@ function Marker({ spot }: { spot: Spot }) {
   return (
     <mesh ref={mesh} position={[x, top, z]}>
       <latheGeometry args={[markerProfile, 5]} />
-      <meshLambertMaterial ref={material} emissive={p.marker.glow} />
+      <meshLambertMaterial ref={material} flatShading emissive={p.marker.glow} />
     </mesh>
   );
 }
