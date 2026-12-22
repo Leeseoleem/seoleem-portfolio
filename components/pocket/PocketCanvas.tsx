@@ -22,6 +22,7 @@ import { useDeskStore } from '@/stores/useDeskStore';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { lcdShades, pocketPalette } from '@/lib/pocket/palette';
 import { CUSHION_AT } from '@/lib/pocket/layout';
+import { TOUCH_QUERY } from '@/lib/pocket/use-touch';
 import { CAMERA_YAW, dive, glance, player, roomCamera, roomClock } from '@/lib/pocket/runtime';
 import { Confetti, DeviceModel, LCD } from './DeviceModel';
 import { Player } from './Player';
@@ -113,6 +114,9 @@ const OUTPUT_FRAGMENT = /* glsl */ `
 `;
 
 /** 렌더 순서와 그림 버퍼를 한데 모은 것. 방 → 액정이 달린 기기 → 화면 순으로 그린다 */
+/** 세로 화면에서 조작부 높이의 절반쯤 되는 거리 */
+const PAD_LIFT = 1.05;
+
 class PocketPipeline {
   readonly room = new Scene();
   readonly device = new Scene();
@@ -120,6 +124,8 @@ class PocketPipeline {
   private readonly target = new Vector3();
   private focus = 0;
   private glance = 0;
+  /** 아래쪽 조작부에 가리지 않게 방을 화면 위로 올리는 정도 */
+  private lift = 0;
   private readonly view = new Vector3();
   private readonly dog = new Vector3(CUSHION_AT[0], CUSHION_AT[1] + 0.45, CUSHION_AT[2]);
   private readonly roomTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
@@ -171,6 +177,7 @@ class PocketPipeline {
     for (const glow of [this.glowA, this.glowB]) glow.setSize(Math.round(w * GLOW_SCALE), Math.round(h * GLOW_SCALE));
     this.resolution.set(w, h);
     const aspect = w / h;
+    this.lift = window.matchMedia(TOUCH_QUERY).matches ? PAD_LIFT * (1 - MathUtils.smoothstep(aspect, 0.8, 1.2)) : 0;
     for (const camera of [roomCamera, this.deviceCamera]) {
       camera.aspect = aspect;
       camera.updateProjectionMatrix();
@@ -215,6 +222,7 @@ class PocketPipeline {
     const narrow = 1 - MathUtils.smoothstep(aspect, 0.8, 1.2);
     this.glance += ((glance.on && !reduced ? narrow : 0) - this.glance) * (1 - Math.exp(-delta * 4.5));
     this.view.lerpVectors(this.target, this.dog, this.glance);
+    this.view.y -= this.lift * ease * MathUtils.lerp(MathUtils.lerp(1, 0.72, this.focus), 0.6, this.glance);
     const roomDistance = MathUtils.lerp(13, Math.max(12, 21 / aspect), wide) * MathUtils.lerp(MathUtils.lerp(1, 0.72, this.focus), 0.6, this.glance);
     const distance = MathUtils.lerp(Math.min(9, 3.6 / this.crop.y), roomDistance, ease);
     const pitch = MathUtils.lerp(0.22, 0.58, ease);

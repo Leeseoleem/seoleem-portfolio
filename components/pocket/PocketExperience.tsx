@@ -11,8 +11,10 @@ import { RESUME } from '@/lib/desk/xp-apps';
 import { findSpot, spots } from '@/lib/pocket/layout';
 import { findPath } from '@/lib/pocket/path';
 import { input, player, roomCamera } from '@/lib/pocket/runtime';
+import { useIsTouch } from '@/lib/pocket/use-touch';
 import { useDeskStore } from '@/stores/useDeskStore';
 import { usePocketStore } from '@/stores/usePocketStore';
+import { GamePad } from './GamePad';
 import { MenuIcon } from './MenuIcon';
 import { PocketPanel } from './PocketPanel';
 import './pocket.css';
@@ -60,6 +62,7 @@ export function PocketExperience() {
   const { stage, arrived, near, opened, enter, leave, walkTo, open, close } = usePocketStore();
   const crashed = useDeskStore((s) => s.crashed);
   const mobile = useIsMobile();
+  const touch = useIsTouch();
   const held = useRef(new Set<string>());
 
   const press = useCallback((action: () => void) => {
@@ -192,24 +195,28 @@ export function PocketExperience() {
 
       {inRoom && !opened && (
         <>
-          <button type="button" className="pk-btn pk-exit" onClick={() => press(leave)}>
-            나가기
-          </button>
-          <div className="pk-hud">
+          {!touch && (
+            <button type="button" className="pk-btn pk-exit" onClick={() => press(leave)}>
+              나가기
+            </button>
+          )}
+          <div className={`pk-hud${touch ? ' pk-hud--touch' : ''}`}>
             {nearSpot ? (
               <div className="pk-talk" role="status">
                 <span className="pk-talk__name">{nearSpot.label}</span>
                 <p>{nearSpot.line}</p>
-                <button type="button" className="pk-btn pk-btn--main" onClick={() => press(() => open(nearSpot.id))}>
-                  보기
-                </button>
+                {!touch && (
+                  <button type="button" className="pk-btn pk-btn--main" onClick={() => press(() => open(nearSpot.id))}>
+                    보기
+                  </button>
+                )}
               </div>
             ) : (
-              <p className="pk-tip">{mobile ? '바닥을 누르면 걸어갑니다' : '방향키나 WASD로 걷고, 바닥을 눌러도 됩니다'}</p>
+              <p className="pk-tip">{touch ? '십자 키로 걷고, 물건 앞에서 A를 누릅니다' : '방향키나 WASD로 걷고, 바닥을 눌러도 됩니다'}</p>
             )}
             <nav className="pk-menu" aria-label="바로 가기">
               {spots.map((s) => (
-                <button key={s.id} type="button" className="pk-menu__item" onClick={() => press(() => walkTo(s.id))} aria-current={near === s.id}>
+                <button key={s.id} type="button" className={`pk-menu__item pk-menu__item--${s.id}`} onClick={() => press(() => walkTo(s.id))} aria-current={near === s.id}>
                   <span className={`pk-menu__icon pk-menu__icon--${s.id}`}>
                     <MenuIcon id={s.id} />
                   </span>
@@ -217,6 +224,7 @@ export function PocketExperience() {
                 </button>
               ))}
             </nav>
+            {touch && <GamePad target={nearSpot?.label} onOpen={() => nearSpot && press(() => open(nearSpot.id))} onLeave={() => press(leave)} />}
           </div>
         </>
       )}

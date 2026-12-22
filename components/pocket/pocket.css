@@ -273,6 +273,258 @@
   background: var(--pk-menu-on);
 }
 
+/* ---------- 휴대폰의 게임기 조작부 ---------- */
+.pk-hud--touch {
+  left: 0;
+  width: auto;
+  right: 0;
+  transform: none;
+  bottom: max(var(--space-5), env(safe-area-inset-bottom));
+  padding: 0 var(--space-4);
+  display: grid;
+  grid-template: 'talk talk' auto 'menu menu' auto 'cross keys' auto / auto auto;
+  justify-content: space-between;
+  gap: var(--space-4) 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.pk-hud--touch .pk-talk,
+.pk-hud--touch .pk-tip {
+  grid-area: talk;
+  justify-self: center;
+}
+
+.pk-hud--touch .pk-talk {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--space-5) var(--space-5) var(--space-4);
+  border-radius: 24px;
+}
+
+/* 바로 가기는 게임기의 L, R 자리에 납작한 단추로 눕힌다. 아래쪽 두께의 색으로 구분한다 */
+.pk-hud--touch .pk-menu {
+  grid-area: menu;
+  justify-self: stretch;
+  align-self: auto;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.pk-hud--touch .pk-menu__item {
+  min-width: 0;
+  min-height: var(--pk-tap);
+  justify-content: center;
+  padding: 0;
+  border-radius: 14px;
+  background: linear-gradient(var(--pk-paper-lit), var(--pk-paper));
+  box-shadow:
+    inset 0 2px 0 var(--pk-gloss),
+    0 var(--pk-drop) 0 var(--pk-edge),
+    0 var(--space-2) var(--space-3) var(--pk-shade);
+}
+
+.pk-hud--touch .pk-menu__item[aria-current='true'] {
+  background: var(--pk-menu-on);
+}
+
+.pk-hud--touch .pk-menu__item:active,
+.pk-key:active:not(:disabled) .pk-key__cap {
+  transform: translateY(var(--pk-drop));
+}
+
+.pk-hud--touch .pk-menu__icon {
+  display: none;
+}
+
+.pk-menu__item--monitor {
+  --pk-edge: var(--pk-sky);
+}
+
+.pk-menu__item--notebook {
+  --pk-edge: var(--pk-coral);
+}
+
+.pk-menu__item--docs {
+  --pk-edge: var(--pk-leaf);
+}
+
+.pk-menu__item--phone {
+  --pk-edge: var(--pk-grape);
+}
+
+/* 십자 키. 막대 두 개를 겹치고 눌린 쪽만 색을 켠다 */
+.pk-cross {
+  --pk-arm: clamp(42px, 12.3vmin, 48px);
+  grid-area: cross;
+  position: relative;
+  width: calc(var(--pk-arm) * 3);
+  height: calc(var(--pk-arm) * 3);
+  pointer-events: auto;
+  touch-action: none;
+  filter: drop-shadow(0 var(--pk-drop) 0 var(--pk-paper-edge)) drop-shadow(0 var(--space-1) var(--space-2) var(--pk-shade));
+}
+
+.pk-cross__bar {
+  position: absolute;
+  border-radius: 14px;
+  background: var(--pk-paper-lit);
+}
+
+.pk-cross__bar--h {
+  inset: var(--pk-arm) 0;
+}
+
+.pk-cross__bar--v {
+  inset: 0 var(--pk-arm);
+}
+
+.pk-cross__way {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: var(--pk-arm);
+  height: var(--pk-arm);
+  border-radius: 14px;
+}
+
+.pk-cross__way::before {
+  content: '';
+  border: 9px solid transparent;
+  border-top-width: 0;
+  border-bottom: 13px solid var(--pk-ink);
+  opacity: 0.55;
+}
+
+.pk-cross__way--up {
+  top: 0;
+  left: var(--pk-arm);
+}
+
+.pk-cross__way--down {
+  bottom: 0;
+  left: var(--pk-arm);
+  transform: rotate(180deg);
+}
+
+.pk-cross__way--left {
+  left: 0;
+  top: var(--pk-arm);
+  transform: rotate(-90deg);
+}
+
+.pk-cross__way--right {
+  right: 0;
+  top: var(--pk-arm);
+  transform: rotate(90deg);
+}
+
+.pk-cross[data-y='1'] .pk-cross__way--up,
+.pk-cross[data-y='-1'] .pk-cross__way--down,
+.pk-cross[data-x='-1'] .pk-cross__way--left,
+.pk-cross[data-x='1'] .pk-cross__way--right {
+  background: var(--pk-main);
+}
+
+/* A와 B. A가 오른쪽 위에 온다 */
+.pk-ab {
+  grid-area: keys;
+  align-self: center;
+  display: flex;
+  gap: var(--space-3);
+}
+
+.pk-key {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pk-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  touch-action: manipulation;
+}
+
+.pk-key--b {
+  margin-top: calc(var(--space-4) * 2);
+}
+
+.pk-key--a {
+  margin-bottom: calc(var(--space-4) * 2);
+}
+
+.pk-key__cap {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: linear-gradient(var(--pk-paper-lit), var(--pk-paper));
+  box-shadow:
+    inset 0 2px 0 var(--pk-gloss),
+    0 var(--pk-drop) 0 var(--pk-paper-edge),
+    0 var(--space-2) var(--space-3) var(--pk-shade);
+  font-size: calc(var(--text-lg) * 1.2);
+}
+
+.pk-key__label {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--pk-tip);
+}
+
+/* 볼 것이 없으면 꺼져 있다가, 물건 앞에 서면 노랗게 켜져 숨을 쉰다 */
+.pk-key--a:disabled {
+  opacity: 0.55;
+}
+
+.pk-key--a:not(:disabled) .pk-key__cap {
+  background: linear-gradient(var(--pk-main-lit), var(--pk-main));
+  box-shadow:
+    inset 0 2px 0 var(--pk-gloss),
+    0 var(--pk-drop) 0 var(--pk-main-edge),
+    0 var(--space-2) var(--space-3) var(--pk-shade);
+  animation: pk-call 1.1s ease-in-out infinite;
+}
+
+@keyframes pk-call {
+  50% {
+    scale: 1.09;
+  }
+}
+
+.pk-key:focus-visible {
+  outline: none;
+}
+
+.pk-key:focus-visible .pk-key__cap {
+  outline: var(--pk-border) solid var(--pk-focus);
+  outline-offset: 2px;
+}
+
+/* 가로로 눕힌 휴대폰. 조작부는 양 끝에, 바로 가기는 가운데에 둔다 */
+@media (orientation: landscape) {
+  .pk-hud--touch {
+    grid-template: 'cross talk keys' 1fr 'cross menu keys' auto / auto minmax(0, 440px) auto;
+    gap: var(--space-3) var(--space-4);
+    align-items: end;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-key--a:not(:disabled) .pk-key__cap {
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pk-btn,
   .pk-menu__icon {
