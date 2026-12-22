@@ -28,10 +28,12 @@ import { Confetti, DeviceModel, LCD } from './DeviceModel';
 import { Player } from './Player';
 import { RoomModel } from './RoomModel';
 
-/** 짧은 변의 렌더 해상도. 옛날 게임기처럼 낮게 그리고 화면에서 부드럽게 늘린다 */
-const SHORT_SIDE = 300;
-/** 번짐은 이만큼 줄인 그림에서 만든다 */
-const GLOW_SCALE = 0.25;
+/** 방을 그리는 해상도의 상한(짧은 변). 화면 그대로 또렷하게 그리되 휴대폰이 버거워하지 않게 막아 둔다 */
+const SHORT_SIDE_MAX = 900;
+/** 화면 픽셀 밀도의 상한 */
+const DPR_MAX = 2;
+/** 번짐을 만드는 그림의 짧은 변. 해상도와 상관없이 번지는 폭이 같다 */
+const GLOW_SIDE = 150;
 /** 들어가고 나오는 데 걸리는 시간(초) */
 const DIVE_SECONDS = 2.4;
 
@@ -72,7 +74,11 @@ const LCD_FRAGMENT = /* glsl */ `
     vec2 cells = vec2(72.0, 60.0);
     vec2 lcdUv = (floor(vUv * cells) + 0.5) / cells;
     vec2 smoothUv = mix(lcdUv, vUv, smoothstep(0.1, 0.4, uDive));
-    vec3 color = texture2D(uRoom, mix((smoothUv - 0.5) * uCrop + 0.5, screenUv, unfold)).rgb;
+    vec2 at = mix((smoothUv - 0.5) * uCrop + 0.5, screenUv, unfold);
+    // 액정 한 칸에 들어가는 만큼을 고루 읽는다. 한 점만 읽으면 윤곽이 자글거린다
+    vec2 spread = uCrop / cells / 3.0 * (1.0 - smoothstep(0.1, 0.4, uDive));
+    vec3 color = vec3(0.0);
+    for (int i = 0; i < 9; i++) color += texture2D(uRoom, at + vec2(float(i % 3) - 1.0, float(i / 3) - 1.0) * spread).rgb / 9.0;
     float light = pow(clamp(dot(color, vec3(0.3, 0.6, 0.1)), 0.0, 1.0), 0.4545);
     float level = clamp(floor((light * 1.7 - 0.42) * 4.0 + (bayer(vUv * cells) - 0.5) * 0.25), 0.0, 3.0);
     vec3 shade = level < 0.5 ? uShades[0] : level < 1.5 ? uShades[1] : level < 2.5 ? uShades[2] : uShades[3];
@@ -96,8 +102,8 @@ const BLUR_FRAGMENT = /* glsl */ `
 `;
 
 /**
- * 마지막 단계. 낮은 해상도 그림을 부드럽게 늘리고, 번진 그림을 밝은 쪽 위주로 덧씌워 뽀얗게 만든다.
- * 어두운 색도 살짝 들어 올려 새까만 곳이 없게 한다.
+ * 마지막 단계. 그림은 또렷하게 두고, 화면이나 전등처럼 아주 밝은 곳만 살짝 번지게 한다.
+ * 뿌옇지 않게 대비와 채도를 조금 올린다.
  */
 const OUTPUT_FRAGMENT = /* glsl */ `
   uniform sampler2D uImage;
@@ -106,17 +112,17 @@ const OUTPUT_FRAGMENT = /* glsl */ `
   void main() {
     vec3 sharp = pow(clamp(texture2D(uImage, vUv).rgb, 0.0, 1.0), vec3(0.4545));
     vec3 glow = pow(clamp(texture2D(uGlow, vUv).rgb, 0.0, 1.0), vec3(0.4545));
-    vec3 color = mix(sharp, glow, 0.12);
-    vec3 screened = 1.0 - (1.0 - color) * (1.0 - glow * glow * 0.36);
-    color = mix(color, screened, 0.55);
-    gl_FragColor = vec4(mix(vec3(0.045, 0.035, 0.03), vec3(1.0), color), 1.0);
+    vec3 color = 1.0 - (1.0 - sharp) * (1.0 - smoothstep(0.7, 1.0, glow) * 0.14);
+    color = mix(color, color * color * (3.0 - 2.0 * color), 0.22);
+    float gray = dot(color, vec3(0.299, 0.587, 0.114));
+    gl_FragColor = vec4(mix(vec3(gray), color, 1.1), 1.0);
   }
 `;
 
-/** 렌더 순서와 그림 버퍼를 한데 모은 것. 방 → 액정이 달린 기기 → 화면 순으로 그린다 */
 /** 세로 화면에서 조작부 높이의 절반쯤 되는 거리 */
 const PAD_LIFT = 1.05;
 
+/** 렌더 순서와 그림 버퍼를 한데 모은 것. 방 → 액정이 달린 기기 → 화면 순으로 그린다 */
 class PocketPipeline {
   readonly room = new Scene();
   readonly device = new Scene();
@@ -129,7 +135,7 @@ class PocketPipeline {
   private readonly view = new Vector3();
   private readonly dog = new Vector3(CUSHION_AT[0], CUSHION_AT[1] + 0.45, CUSHION_AT[2]);
   private readonly roomTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
-  private readonly deviceTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
+  private readonly deviceTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
   private readonly glowA = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
   private readonly glowB = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
   private readonly resolution = new Vector2(1, 1);
@@ -169,12 +175,13 @@ class PocketPipeline {
   }
 
   resize(width: number, height: number) {
-    const scale = SHORT_SIDE / Math.min(width, height);
+    const short = Math.min(width, height);
+    const scale = Math.min(1, SHORT_SIDE_MAX / short);
     const w = Math.max(1, Math.round(width * scale));
     const h = Math.max(1, Math.round(height * scale));
     this.roomTarget.setSize(w, h);
     this.deviceTarget.setSize(w, h);
-    for (const glow of [this.glowA, this.glowB]) glow.setSize(Math.round(w * GLOW_SCALE), Math.round(h * GLOW_SCALE));
+    for (const glow of [this.glowA, this.glowB]) glow.setSize(Math.round((width / short) * GLOW_SIDE), Math.round((height / short) * GLOW_SIDE));
     this.resolution.set(w, h);
     const aspect = w / h;
     this.lift = window.matchMedia(TOUCH_QUERY).matches ? PAD_LIFT * (1 - MathUtils.smoothstep(aspect, 0.8, 1.2)) : 0;
@@ -276,9 +283,10 @@ class PocketPipeline {
 
 function Stage() {
   const size = useThree((s) => s.size);
+  const dpr = useThree((s) => s.viewport.dpr);
   const pipeline = useMemo(() => new PocketPipeline(), []);
   useEffect(() => () => pipeline.dispose(), [pipeline]);
-  useEffect(() => pipeline.resize(size.width, size.height), [pipeline, size]);
+  useEffect(() => pipeline.resize(size.width * dpr, size.height * dpr), [pipeline, size, dpr]);
 
   // 우선순위를 주면 R3F가 스스로 그리지 않는다. 버퍼를 거쳐 직접 그린다
   useFrame(({ gl }, delta) => {
@@ -333,7 +341,7 @@ export function PocketCanvas() {
   return (
     <Canvas
       frameloop={opened ? 'never' : 'always'}
-      dpr={1}
+      dpr={[1, DPR_MAX]}
       gl={{ antialias: false, toneMapping: NoToneMapping }}
       onCreated={({ gl }) => {
         gl.domElement.addEventListener('webglcontextlost', (e) => {

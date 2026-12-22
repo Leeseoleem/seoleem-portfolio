@@ -5,13 +5,19 @@ const p = pocketPalette.room;
 
 type Draw = (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
 
-/** 저해상도 텍스처. 일부러 작게 그려 늘릴 때 흐릿하게 번지게 둔다 */
-function make(w: number, h: number, draw: Draw, repeat?: [number, number]): CanvasTexture {
+/** 작은 모눈에 그린 그림을 이만큼 키워 굽는다. 가까이서 봐도 칸의 가장자리가 또렷하다 */
+const DETAIL = 8;
+
+/** w×h 모눈에 그린 그림. 번지게 그릴 것(그늘, 햇빛)은 detail을 1로 준다 */
+function make(w: number, h: number, draw: Draw, { repeat, detail = DETAIL }: { repeat?: [number, number]; detail?: number } = {}): CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = w * detail;
+  canvas.height = h * detail;
   const ctx = canvas.getContext('2d');
-  if (ctx) draw(ctx, w, h);
+  if (ctx) {
+    ctx.scale(detail, detail);
+    draw(ctx, w, h);
+  }
   const texture = new CanvasTexture(canvas);
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearMipmapLinearFilter;
@@ -41,26 +47,26 @@ export const makeFloor = () =>
       }
       rect(ctx, c.floor.seam, 0, row * 8, 64, 1);
     }
-  }, [2, 3]);
+  }, { repeat: [2, 3] });
 
 /** 가운데가 진하고 가장자리로 사라지는 그늘 */
 export const makeShade = () =>
   make(32, 32, (ctx) => {
     ctx.filter = 'blur(3px)';
     rect(ctx, pocketPalette.shadow, 6, 6, 20, 20);
-  });
+  }, { detail: 1 });
 
 export const makeSunPatch = () =>
   make(32, 16, (ctx) => {
     ctx.filter = 'blur(1.5px)';
     rect(ctx, p.sunPatch, 3, 3, 26, 10);
-  });
+  }, { detail: 1 });
 
 /** 무늬 없이 폭이 넓은 면이 이어진 벽. 면마다 농담만 다르다 */
 export const makeWall = (repeat: [number, number]) =>
   make(64, 4, (ctx) => {
     c.wall.forEach((color, i) => rect(ctx, color, i * 16, 0, 16, 4));
-  }, repeat);
+  }, { repeat });
 
 export const makeScreen = () =>
   make(48, 36, (ctx) => {

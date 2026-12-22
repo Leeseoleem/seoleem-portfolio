@@ -172,8 +172,8 @@ function Easel() {
   const drawing = useTexture(makeEasel);
   return (
     <group position={[1.15, 0, -2.3]}>
-      <Box at={[-0.34, 0.85, 0.05]} size={[0.07, 1.75, 0.07]} turn={[-0.12, 0, -0.1]} color={f.woodLight} />
-      <Box at={[0.34, 0.85, 0.05]} size={[0.07, 1.75, 0.07]} turn={[-0.12, 0, 0.1]} color={f.woodLight} />
+      <Box at={[-0.34, 0.8, 0.05]} size={[0.07, 1.62, 0.07]} turn={[-0.12, 0, -0.1]} color={f.woodLight} />
+      <Box at={[0.34, 0.8, 0.05]} size={[0.07, 1.62, 0.07]} turn={[-0.12, 0, 0.1]} color={f.woodLight} />
       <Box at={[0, 0.8, -0.25]} size={[0.07, 1.65, 0.07]} turn={[0.22, 0, 0]} color={f.woodDark} />
       <Box at={[0, 0.63, 0.17]} size={[0.9, 0.07, 0.16]} color={f.woodLight} />
       <group position={[0, 1.2, 0.1]} rotation={[-0.12, 0, 0]}>
@@ -236,7 +236,7 @@ function Bed() {
       <Box at={[0, 0.18, 0]} size={[1.55, 0.3, 2.7]} color={f.wood} />
       <Box at={[0, 0.42, 0]} size={[1.42, 0.22, 2.55]} color={f.pillow} />
       <Box at={[0, 0.48, 0.4]} size={[1.5, 0.2, 1.8]} color={f.sheet} />
-      <Box at={[0, 0.5, -0.5]} size={[1.5, 0.2, 0.22]} color={f.pillow} />
+      <Box at={[0, 0.505, -0.5]} size={[1.53, 0.21, 0.24]} color={f.pillow} />
       <Box at={[0, 0.6, -0.95]} size={[0.95, 0.18, 0.42]} turn={[0.12, 0.08, 0]} color={f.pillow} />
       <Box at={[0, 0.55, -1.36]} size={[1.55, 0.95, 0.09]} color={f.woodDark} />
     </group>
