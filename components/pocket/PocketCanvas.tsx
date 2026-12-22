@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, createPortal, useFrame, useThree } from '@react-three/fiber';
 import {
   Color,
@@ -32,6 +32,11 @@ import { RoomModel } from './RoomModel';
 const SHORT_SIDE_MAX = 900;
 /** 화면 픽셀 밀도의 상한 */
 const DPR_MAX = 2;
+/** 한 프레임이 평균 이보다 오래 걸리는 채로 SLOW_SECONDS가 지나면 해상도를 한 단계 낮춘다(초) */
+const SLOW_FRAME = 1 / 32;
+const SLOW_SECONDS = 1.5;
+/** 해상도의 단계. 뒤로 갈수록 흐리지만 가볍다 */
+const QUALITIES = [1, 0.75, 0.55] as const;
 /** 번짐을 만드는 그림의 짧은 변. 해상도와 상관없이 번지는 폭이 같다 */
 const GLOW_SIDE = 150;
 /** 들어가고 나오는 데 걸리는 시간(초) */
@@ -174,9 +179,9 @@ class PocketPipeline {
     this.outputScene.add(this.screen);
   }
 
-  resize(width: number, height: number) {
+  resize(width: number, height: number, quality: number) {
     const short = Math.min(width, height);
-    const scale = Math.min(1, SHORT_SIDE_MAX / short);
+    const scale = Math.min(1, SHORT_SIDE_MAX / short) * quality;
     const w = Math.max(1, Math.round(width * scale));
     const h = Math.max(1, Math.round(height * scale));
     this.roomTarget.setSize(w, h);
@@ -284,17 +289,28 @@ class PocketPipeline {
 function Stage() {
   const size = useThree((s) => s.size);
   const dpr = useThree((s) => s.viewport.dpr);
+  const [quality, setQuality] = useState(0);
+  const pace = useRef({ frame: 0, slowFor: 0 });
   const pipeline = useMemo(() => new PocketPipeline(), []);
   useEffect(() => () => pipeline.dispose(), [pipeline]);
-  useEffect(() => pipeline.resize(size.width * dpr, size.height * dpr), [pipeline, size, dpr]);
+  useEffect(() => pipeline.resize(size.width * dpr, size.height * dpr, QUALITIES[quality]), [pipeline, size, dpr, quality]);
 
   // 우선순위를 주면 R3F가 스스로 그리지 않는다. 버퍼를 거쳐 직접 그린다
   useFrame(({ gl }, delta) => {
+    // 멈췄다 돌아온 첫 프레임처럼 튀는 값은 0.1초로 눌러 평균을 낸다
+    const p = pace.current;
+    p.frame += (Math.min(delta, 0.1) - p.frame) * 0.1;
+    p.slowFor = p.frame > SLOW_FRAME ? p.slowFor + Math.min(delta, 0.1) : 0;
+    if (p.slowFor > SLOW_SECONDS && quality < QUALITIES.length - 1) {
+      p.slowFor = 0;
+      setQuality(quality + 1);
+    }
+
     const { stage, arrived, setArrived } = usePocketStore.getState();
     const goal = stage === 'room' ? 1 : 0;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const pace = reduced ? 1 : Math.min(delta, 0.05) / DIVE_SECONDS;
-    dive.t = goal > dive.t ? Math.min(goal, dive.t + pace) : Math.max(goal, dive.t - pace);
+    const step = reduced ? 1 : Math.min(delta, 0.05) / DIVE_SECONDS;
+    dive.t = goal > dive.t ? Math.min(goal, dive.t + step) : Math.max(goal, dive.t - step);
     if (stage === 'room' && dive.t === 1 && !arrived) setArrived(true);
     pipeline.aim(dive.t, delta, reduced);
     pipeline.render(gl, dive.t);
