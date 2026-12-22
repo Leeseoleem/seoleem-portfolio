@@ -37,13 +37,3 @@ export function Box({ at, size, turn, children, ...material }: BoxProps) {
     </mesh>
   );
 }
-
-/** 찌그러뜨린 공. 윤곽은 각지고 음영만 부드럽다. 몸, 머리처럼 말랑한 덩어리에 쓴다 */
-export function Blob({ at, size, turn, ...material }: Omit<BoxProps, 'children'>) {
-  return (
-    <mesh position={at} rotation={turn} scale={[size[0] / 2, size[1] / 2, size[2] / 2]}>
-      <sphereGeometry args={[1, 8, 5]} />
-      <Soft {...material} />
-    </mesh>
-  );
-}

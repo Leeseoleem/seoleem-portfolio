@@ -8,7 +8,7 @@ import { canStand, findSpot, NEAR_DISTANCE, spots, WALK_SPEED } from '@/lib/pock
 import { pocketPalette } from '@/lib/pocket/palette';
 import { CAMERA_YAW, input, player } from '@/lib/pocket/runtime';
 import { usePocketStore } from '@/stores/usePocketStore';
-import { Box } from './Soft';
+import { Sparks } from './Sparks';
 
 /** a에서 b로 도는 가장 짧은 각도 */
 const shortestTurn = (a: number, b: number) => MathUtils.euclideanModulo(b - a + Math.PI, Math.PI * 2) - Math.PI;
@@ -72,7 +72,7 @@ function step(dt: number) {
   }
 }
 
-type Sparks = 'joy' | 'startle';
+type SparkKind = 'joy' | 'startle';
 
 /** 상황이 바뀐 순간에 짓는 표정. 정한 시간이 지나면 평소 얼굴로 돌아온다 */
 /** 방의 가구에 비해 캐릭터를 크게 세워 표정이 읽히게 한다 */
@@ -109,7 +109,7 @@ function pickMood(now: number, before: Snapshot): Mood {
 
 type Snapshot = Pick<ReturnType<typeof usePocketStore.getState>, 'arrived' | 'near' | 'opened' | 'heading'>;
 
-const sparksOf: Partial<Record<Mood, Sparks>> = { happy: 'joy', surprised: 'startle' };
+const sparksOf: Partial<Record<Mood, SparkKind>> = { happy: 'joy', surprised: 'startle' };
 const parts = ['torso', 'armL', 'armR', 'legL', 'legR', 'head'] as const satisfies readonly AvatarPart[];
 
 /** 방 안을 돌아다니는 캐릭터. 짧은 단발에 둥근 안경, 회색 후드티 차림이다 */
@@ -118,7 +118,7 @@ export function Player() {
   const body = useRef<Group>(null);
   const limbs = useRef<Partial<Record<AvatarPart, Mesh | null>>>({});
   const face = useRef<MeshLambertMaterial>(null);
-  const sparks = useRef<Partial<Record<Sparks, Group | null>>>({});
+  const sparks = useRef<Partial<Record<SparkKind, Group | null>>>({});
   const before = useRef<Snapshot>({ arrived: false, near: null, opened: null, heading: null });
 
   const geometry = useMemo(() => makeAvatar(), []);
@@ -183,25 +183,14 @@ export function Player() {
             <meshLambertMaterial ref={part === 'head' ? face : undefined} map={maps.plain} vertexColors flatShading side={DoubleSide} />
             {part === 'head' &&
               (['joy', 'startle'] as const).map((kind) => (
-                <group
+                <Sparks
                   key={kind}
                   ref={(group) => {
                     sparks.current[kind] = group;
                   }}
-                  visible={false}
-                  position={[-0.2, 0.4, 0.1]}
-                >
-                  {[0.35, 0.8, 1.25].map((a) => (
-                    <Box
-                      key={a}
-                      at={[-Math.cos(a) * 0.22, Math.sin(a) * 0.22, 0]}
-                      size={[0.1, 0.032, 0.02]}
-                      turn={[0, 0, -a]}
-                      color={pocketPalette.me[kind]}
-                      glow
-                    />
-                  ))}
-                </group>
+                  at={[-0.2, 0.4, 0.1]}
+                  color={pocketPalette.me[kind]}
+                />
               ))}
           </mesh>
         ))}

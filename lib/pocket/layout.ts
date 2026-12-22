@@ -68,6 +68,8 @@ export const NEAR_DISTANCE = 0.75;
 export const PLAYER_RADIUS = 0.24;
 export const PLAYER_START: Point = [0.4, 1.1];
 export const WALK_SPEED = 2.6;
+/** 너구리가 자는 자리 */
+export const RACCOON_AT: Point = [1.8, 1.7];
 
 /** 못 지나가는 자리. 가운데와 반폭이다 */
 interface Block {
@@ -86,6 +88,7 @@ const blocks: readonly Block[] = [
   { x: -3.15, z: 1.35, halfW: 0.8, halfD: 1.4 }, // 침대
   { x: -3.5, z: -2.5, halfW: 0.25, halfD: 0.25 }, // 스탠드
   { x: 3.5, z: 2.3, halfW: 0.35, halfD: 0.35 }, // 화분
+  { x: RACCOON_AT[0], z: RACCOON_AT[1], halfW: 0.35, halfD: 0.3 }, // 너구리
 ];
 
 export function canStand(x: number, z: number): boolean {

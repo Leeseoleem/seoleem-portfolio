@@ -2,12 +2,13 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Vector2, type Group, type Mesh, type MeshLambertMaterial, type Texture } from 'three';
+import { Vector2, type Mesh, type MeshLambertMaterial, type Texture } from 'three';
 import { pocketPalette as p } from '@/lib/pocket/palette';
 import { ROOM_D, ROOM_W, spots, WALL_H, type Spot } from '@/lib/pocket/layout';
 import { makeEasel, makeFloor, makePhone, makePoster, makeScreen, makeShade, makeSunPatch, makeWall } from '@/lib/pocket/textures';
 import { usePocketStore } from '@/stores/usePocketStore';
-import { Blob, Box, Soft } from './Soft';
+import { Raccoon } from './Raccoon';
+import { Box, Soft } from './Soft';
 
 /** 텍스처를 한 번 만들고, 사라질 때 함께 치운다 */
 function useTexture(create: () => Texture): Texture {
@@ -33,7 +34,7 @@ export function RoomModel() {
       <Bed />
       <Plant />
       <FloorLamp />
-      <Cat />
+      <Raccoon />
       {spots.map((spot) => (
         <Marker key={spot.id} spot={spot} />
       ))}
@@ -241,43 +242,6 @@ function Plant() {
           <Soft color={f.leaf} />
         </mesh>
       ))}
-    </group>
-  );
-}
-
-/** 러그 위에 웅크려 자는 고양이. 숨을 쉬고 꼬리 끝만 까딱인다 */
-function Cat() {
-  const body = useRef<Mesh>(null);
-  const tail = useRef<Group>(null);
-  useFrame(({ clock }) => {
-    body.current?.scale.set(0.36, 0.23 + Math.sin(clock.elapsedTime * 2) * 0.01, 0.27);
-    if (tail.current) tail.current.rotation.y = Math.max(0, Math.sin(clock.elapsedTime * 1.3)) * 0.4;
-  });
-  return (
-    <group position={[1.35, 0.05, 1.6]} rotation={[0, 0.25, 0]}>
-      <mesh ref={body} position={[-0.05, 0.19, 0]}>
-        <sphereGeometry args={[1, 8, 5]} />
-        <Soft color={p.cat.fur} />
-      </mesh>
-      <group position={[0.25, 0.23, 0.14]}>
-        <Blob at={[0, 0, 0]} size={[0.36, 0.3, 0.3]} color={p.cat.fur} />
-        <Blob at={[0, -0.05, 0.11]} size={[0.18, 0.12, 0.1]} color={p.cat.belly} />
-        <Blob at={[0, -0.02, 0.16]} size={[0.045, 0.03, 0.03]} color={p.cat.pink} />
-        {/* 감은 눈 */}
-        <Blob at={[-0.09, 0.025, 0.135]} size={[0.075, 0.022, 0.03]} turn={[0, -0.5, 0]} color={p.cat.eye} />
-        <Blob at={[0.09, 0.025, 0.135]} size={[0.075, 0.022, 0.03]} turn={[0, 0.5, 0]} color={p.cat.eye} />
-        {[-0.1, 0.1].map((x) => (
-          <mesh key={x} position={[x, 0.16, 0]} rotation={[0, 0, -x * 2.5]}>
-            <coneGeometry args={[0.08, 0.18, 4]} />
-            <Soft color={p.cat.dark} />
-          </mesh>
-        ))}
-      </group>
-      {/* 몸 앞으로 감은 꼬리 */}
-      <Blob at={[-0.2, 0.07, 0.25]} size={[0.36, 0.11, 0.12]} turn={[0, 0.25, 0]} color={p.cat.fur} />
-      <group ref={tail} position={[-0.06, 0.07, 0.29]}>
-        <Blob at={[0.06, 0, 0]} size={[0.2, 0.1, 0.1]} color={p.cat.dark} />
-      </group>
     </group>
   );
 }

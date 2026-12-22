@@ -1,12 +1,11 @@
-import { BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, SRGBColorSpace } from 'three';
+import { CanvasTexture, SRGBColorSpace, type BufferGeometry } from 'three';
+import { Faces, mirror, ring, uvAt, type V } from './faces';
 import { pocketPalette } from './palette';
 
 // 캐릭터의 면을 꼭짓점 단위로 직접 짠다. 앞은 +z, 발바닥이 y=0, 키는 1.2다.
 // 재질은 면마다 각이 보이게(flatShading) 쓰는 것을 전제로 하고, 색은 면마다 꼭짓점 색으로 준다.
 
 const c = pocketPalette.me;
-type V = readonly [number, number, number];
-type UV = readonly [number, number];
 
 /** 얼굴과 후드티 앞면을 그리는 그림 한 장의 크기 */
 const ATLAS = 256;
@@ -16,62 +15,9 @@ const FACE_TOP = 1.01;
 const HOODIE_TOP = 0.62;
 const HOODIE_ROW = 198;
 
-const uv = (px: number, py: number): UV => [px / ATLAS, 1 - py / ATLAS];
-/** 그림을 입히지 않는 면은 흰 칸을 가리킨다 */
-const PLAIN = uv(248, 248);
+const uv = uvAt(ATLAS);
 const faceUv = ([x, y]: V) => uv(128 + x * DOTS, (FACE_TOP - y) * DOTS);
 const hoodieUv = ([x, y]: V) => uv(64 + x * 240, HOODIE_ROW + (HOODIE_TOP - y) * 224);
-
-/** 삼각형을 모아 하나의 도형으로 만든다 */
-class Faces {
-  private readonly position: number[] = [];
-  private readonly color: number[] = [];
-  private readonly map: number[] = [];
-
-  /** 볼록한 다각형 하나 */
-  poly(color: string, points: V[], project?: (p: V) => UV) {
-    const { r, g, b } = new Color(color);
-    for (let i = 1; i < points.length - 1; i++) {
-      for (const p of [points[0], points[i], points[i + 1]]) {
-        this.position.push(...p);
-        this.color.push(r, g, b);
-        this.map.push(...(project ? project(p) : PLAIN));
-      }
-    }
-    return this;
-  }
-
-  /** 점 개수가 같은 두 고리를 잇는다 */
-  band(color: string, a: V[], b: V[], closed = true, project?: (p: V) => UV) {
-    const n = a.length;
-    for (let i = 0; i < (closed ? n : n - 1); i++) {
-      const j = (i + 1) % n;
-      this.poly(color, [a[i], b[i], b[j], a[j]], project);
-    }
-    return this;
-  }
-
-  /** 관절 위치를 원점으로 옮겨 마무리한다 */
-  build([x, y, z]: V) {
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new Float32BufferAttribute(this.position, 3));
-    geometry.setAttribute('color', new Float32BufferAttribute(this.color, 3));
-    geometry.setAttribute('uv', new Float32BufferAttribute(this.map, 2));
-    geometry.translate(-x, -y, -z);
-    geometry.computeVertexNormals();
-    return geometry;
-  }
-}
-
-/** 앞뒤 깊이가 다른 타원 고리. 첫 점이 정면이고 +x 쪽으로 돈다 */
-const ring = (n: number, y: number, w: number, front: number, back: number): V[] =>
-  Array.from({ length: n }, (_, i) => {
-    const a = (i / n) * Math.PI * 2;
-    const z = Math.cos(a);
-    return [Math.sin(a) * w, y, z * (z > 0 ? front : back)] as const;
-  });
-
-const mirror = ([x, y, z]: V, s: number): V => [x * s, y, z];
 
 export const pivots = {
   head: [0, 0.64, 0],
