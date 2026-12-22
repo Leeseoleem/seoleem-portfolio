@@ -23,7 +23,7 @@ import { useDeskStore } from '@/stores/useDeskStore';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { lcdShades, pocketPalette } from '@/lib/pocket/palette';
 import { CAMERA_YAW, dive, player, roomCamera } from '@/lib/pocket/runtime';
-import { DeviceModel, LCD } from './DeviceModel';
+import { Confetti, DeviceModel, LCD } from './DeviceModel';
 import { Player } from './Player';
 import { snapGrid } from './Psx';
 import { RoomModel } from './RoomModel';
@@ -153,7 +153,7 @@ class PocketPipeline {
     const cam = this.deviceCamera;
     const half = Math.tan(MathUtils.degToRad(cam.fov / 2));
     const covered = LCD.z + (Math.min(LCD.h / 2 / half, LCD.w / 2 / (half * cam.aspect)) * 0.9);
-    const far = Math.max(6.2, 2.1 / (half * cam.aspect));
+    const far = Math.max(6.2, 1.55 / (half * cam.aspect));
     const near = MathUtils.smoothstep(t, 0, 0.9);
     // 가로로 넓으면 왼쪽에 제목을 두고 기기는 오른쪽으로 비켜 세운다
     const aside = MathUtils.smoothstep(cam.aspect, 1, 1.5) * -1.15 * (1 - near);
@@ -244,6 +244,7 @@ function Stage() {
         <>
           <hemisphereLight args={[pocketPalette.light.sun, pocketPalette.light.sky, 1.8]} />
           <directionalLight position={[-2.5, 4, 5]} color={pocketPalette.light.sun} intensity={2.2} />
+          <Confetti />
           <DeviceModel lcdMaterial={pipeline.lcdMaterial} />
         </>,
         pipeline.device,

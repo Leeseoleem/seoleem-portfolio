@@ -1,5 +1,7 @@
 import { CanvasTexture, NearestFilter, RepeatWrapping, SRGBColorSpace } from 'three';
-import { pocketTexture as c } from './palette';
+import { pocketPalette, pocketTexture as c } from './palette';
+
+const p = pocketPalette.room;
 
 type Draw = (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
 
@@ -35,6 +37,13 @@ export const makeFloor = () =>
       rect(ctx, c.floor.seam, (i * 13 + 5) % 32, i * 8, 1, 8);
     }
   }, [4, 3]);
+
+/** 방 아래로 펼쳐진 액정 바탕의 점 */
+export const makeVoid = () =>
+  make(8, 8, (ctx) => {
+    rect(ctx, p.void, 0, 0, 8, 8);
+    rect(ctx, p.voidDot, 3, 3, 2, 2);
+  }, [90, 90]);
 
 export const makeWall = (repeat: [number, number]) =>
   make(16, 16, (ctx) => {

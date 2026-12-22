@@ -19,8 +19,10 @@ const surfaces: Record<ZoomTarget, { size: readonly [number, number]; body: Reac
 };
 
 /** 창틀과 화면 가장자리에 남기는 자리(px). 공책의 인덱스 탭이 옆으로 튀어나온다 */
-const MARGIN_X = 28;
-const MARGIN_Y = 96;
+const MARGIN_X = 44;
+const MARGIN_Y = 120;
+/** 물건 테두리 두께. pocket.css의 --pk-rim과 같다 */
+const RIM = 12;
 /** 작은 화면을 지나치게 늘리지 않는다 */
 const MAX_SCALE = 1.25;
 
@@ -50,14 +52,14 @@ export function PocketPanel({ id, onClose }: { id: ZoomTarget; onClose: () => vo
   const label = findSpot(id)?.label ?? '';
   return (
     <div className="pk-panel" role="dialog" aria-modal="true" aria-label={label}>
-      <section className="pk-panel__frame" style={{ width: w * scale }}>
+      <section className="pk-panel__frame" style={{ width: w * scale + RIM * 2 }}>
         <header className="pk-panel__bar">
           <h2>{label}</h2>
           <button ref={closeButton} type="button" className="pk-btn" onClick={onClose}>
             방으로
           </button>
         </header>
-        <div className="pk-panel__view" style={{ height: h * scale }}>
+        <div className={`pk-panel__view pk-panel__view--${id}`} style={{ height: h * scale + RIM * 2 }}>
           <div className="pk-panel__surface" style={{ width: w, height: h, transform: `scale(${scale})` }}>
             {body}
           </div>

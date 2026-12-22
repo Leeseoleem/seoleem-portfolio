@@ -108,11 +108,11 @@ export function Player() {
           <cylinderGeometry args={[0.17, 0.23, 0.4, 6]} />
           <Psx color={c.top} />
         </mesh>
-        <group ref={armL} position={[0.22, 0.7, 0]} rotation={[0, 0, 0.18]}>
+        <group ref={armL} position={[0.22, 0.7, 0]} rotation={[0, 0, 0.1]}>
           <Box at={[0, -0.13, 0]} size={[0.11, 0.28, 0.13]} color={c.top} />
           <Box at={[0, -0.3, 0]} size={[0.09, 0.08, 0.1]} color={c.skin} />
         </group>
-        <group ref={armR} position={[-0.22, 0.7, 0]} rotation={[0, 0, -0.18]}>
+        <group ref={armR} position={[-0.22, 0.7, 0]} rotation={[0, 0, -0.1]}>
           <Box at={[0, -0.13, 0]} size={[0.11, 0.28, 0.13]} color={c.top} />
           <Box at={[0, -0.3, 0]} size={[0.09, 0.08, 0.1]} color={c.skin} />
         </group>
@@ -125,6 +125,12 @@ export function Player() {
         <Box at={[0.04, 1.13, 0.2]} size={[0.38, 0.09, 0.05]} color={c.hair} />
         <Box at={[0.1, 0.97, 0.195]} size={[0.055, 0.09, 0.02]} color={c.eye} />
         <Box at={[-0.1, 0.97, 0.195]} size={[0.055, 0.09, 0.02]} color={c.eye} />
+        <Box at={[0.15, 0.89, 0.193]} size={[0.07, 0.04, 0.01]} color={c.cheek} />
+        <Box at={[-0.15, 0.89, 0.193]} size={[0.07, 0.04, 0.01]} color={c.cheek} />
+        <Box at={[0, 0.86, 0.193]} size={[0.07, 0.025, 0.01]} color={c.eye} />
+        {/* 후드와 앞주머니 */}
+        <Box at={[0, 0.75, -0.06]} size={[0.34, 0.12, 0.3]} color={c.pocket} />
+        <Box at={[0, 0.46, 0.17]} size={[0.24, 0.13, 0.06]} color={c.pocket} />
       </group>
     </group>
   );

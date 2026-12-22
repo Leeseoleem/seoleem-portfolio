@@ -9,6 +9,19 @@
   --pk-scrim: rgba(24, 30, 18, 0.72);
   --pk-border: 3px;
   --pk-tap: 44px;
+  --pk-drop: 4px;
+  /* 내용 화면을 두르는 물건 테두리. PocketPanel.tsx의 RIM과 같다 */
+  --pk-rim: 12px;
+  --pk-crt: #d8cdae;
+  --pk-crt-lit: #efe7cf;
+  --pk-crt-dark: #a3987b;
+  --pk-leather: #a86f42;
+  --pk-leather-dark: #74482c;
+  --pk-board: #cf9a62;
+  --pk-board-dark: #a86f42;
+  --pk-clip: #7f95a6;
+  --pk-phone: #22242c;
+  --pk-phone-dark: #101116;
 
   position: fixed;
   inset: 0;
@@ -19,6 +32,10 @@
   position: absolute;
   inset: 0;
   touch-action: none;
+}
+
+.pk__canvas.is-device {
+  cursor: pointer;
 }
 
 /* 낮은 해상도로 그린 그림을 번지지 않게 키운다 */
@@ -40,7 +57,15 @@
   font-size: var(--text-md);
   text-decoration: none;
   white-space: nowrap;
+  box-shadow: 0 var(--pk-drop) 0 var(--pk-line);
   cursor: pointer;
+}
+
+/* 누르면 그림자만큼 내려앉는다 */
+.pk-btn:active,
+.pk-menu__item:active {
+  transform: translateY(var(--pk-drop));
+  box-shadow: none;
 }
 
 .pk-btn--main,
@@ -138,6 +163,7 @@
   padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
   border: var(--pk-border) solid var(--pk-line);
   background: var(--pk-paper);
+  box-shadow: 0 var(--pk-drop) 0 var(--pk-line);
 }
 
 .pk-talk p {
@@ -159,11 +185,14 @@
 .pk-menu {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .pk-menu__item {
-  padding: 0 var(--space-1);
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-1);
+  font-size: var(--text-sm);
 }
 
 /* ---------- 내용 화면 ---------- */
@@ -180,7 +209,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding-bottom: var(--space-2);
+  padding-bottom: var(--space-3);
   color: var(--pk-paper);
 }
 
@@ -188,6 +217,72 @@
   margin: 0;
   font-size: var(--text-lg);
   font-weight: 700;
+}
+
+/* 물건이 눈앞으로 다가온 것처럼 몇 단계로 끊어 커진다 */
+.pk-panel__frame {
+  animation: pk-pop 0.28s steps(5, end);
+}
+
+@keyframes pk-pop {
+  from {
+    transform: scale(0.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-panel__frame {
+    animation: none;
+  }
+}
+
+/* 방에서 본 그 물건의 테두리를 두른다 */
+.pk-panel__view {
+  position: relative;
+  box-sizing: border-box;
+  padding: var(--pk-rim);
+  border-radius: var(--radius-sm);
+}
+
+.pk-panel__view--monitor {
+  background: var(--pk-crt);
+  box-shadow:
+    inset 0 3px 0 var(--pk-crt-lit),
+    inset 0 -4px 0 var(--pk-crt-dark);
+}
+
+.pk-panel__view--notebook {
+  background: var(--pk-leather);
+  box-shadow: inset 0 -4px 0 var(--pk-leather-dark);
+}
+
+.pk-panel__view--docs {
+  background: var(--pk-board);
+  box-shadow: inset 0 -4px 0 var(--pk-board-dark);
+}
+
+/* 서류판의 집게 */
+.pk-panel__view--docs::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--space-2) * -1);
+  left: 50%;
+  width: 96px;
+  height: calc(var(--pk-rim) + var(--space-2) * 2);
+  transform: translateX(-50%);
+  border: var(--pk-border) solid var(--pk-line);
+  background: var(--pk-clip);
+}
+
+.pk-panel__view--phone {
+  border-radius: calc(var(--pk-rim) * 2);
+  background: var(--pk-phone);
+  box-shadow: inset 0 -4px 0 var(--pk-phone-dark);
+}
+
+.pk-panel__view--phone .pk-panel__surface {
+  overflow: hidden;
+  border-radius: var(--space-4);
 }
 
 .pk-panel__surface {

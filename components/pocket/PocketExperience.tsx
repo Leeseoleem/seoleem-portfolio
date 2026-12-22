@@ -13,6 +13,7 @@ import { findPath } from '@/lib/pocket/path';
 import { input, player, roomCamera } from '@/lib/pocket/runtime';
 import { useDeskStore } from '@/stores/useDeskStore';
 import { usePocketStore } from '@/stores/usePocketStore';
+import { PixelIcon } from './PixelIcon';
 import { PocketPanel } from './PocketPanel';
 import './pocket.css';
 
@@ -160,10 +161,13 @@ export function PocketExperience() {
   return (
     <main className="pk">
       <div
-        className="pk__canvas"
+        className={`pk__canvas${stage === 'device' ? ' is-device' : ''}`}
         aria-hidden="true"
         onPointerDown={(e) => {
-          if (inRoom && !opened && e.button === 0) walkToPointer(e.clientX, e.clientY);
+          if (e.button !== 0) return;
+          // 기기는 어디를 눌러도 켜진다. 같은 일을 하는 단추가 따로 있어 키보드로도 들어갈 수 있다
+          if (stage === 'device') press(enter);
+          else if (inRoom && !opened) walkToPointer(e.clientX, e.clientY);
         }}
       >
         <PocketCanvas />
@@ -205,6 +209,7 @@ export function PocketExperience() {
             <nav className="pk-menu" aria-label="바로 가기">
               {spots.map((s) => (
                 <button key={s.id} type="button" className="pk-menu__item" onClick={() => press(() => walkTo(s.id))} aria-current={near === s.id}>
+                  <PixelIcon id={s.id} />
                   {s.label}
                 </button>
               ))}

@@ -84,6 +84,7 @@ const blocks: readonly Block[] = [
   { x: 3.0, z: -2.55, halfW: 0.55, halfD: 0.4 }, // 서류함
   { x: -3.55, z: -0.75, halfW: 0.4, halfD: 0.4 }, // 협탁
   { x: -3.15, z: 1.35, halfW: 0.8, halfD: 1.4 }, // 침대
+  { x: -3.5, z: -2.5, halfW: 0.25, halfD: 0.25 }, // 스탠드
   { x: 3.5, z: 2.3, halfW: 0.35, halfD: 0.35 }, // 화분
 ];
 
