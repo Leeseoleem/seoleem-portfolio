@@ -1,5 +1,5 @@
 import { CanvasTexture, SRGBColorSpace } from 'three';
-import { Faces, mirror, ring, uvAt, type V } from './faces';
+import { Faces, mirror, ring, tube, uvAt, type V } from './faces';
 import { pocketPalette } from './palette';
 
 // 너구리의 면. 앞은 +z, 바닥이 y=0, 서 있을 때 키가 1이다. 방에 놓을 때 줄인다.
@@ -98,25 +98,9 @@ export function makeRaccoonBody() {
   return faces.build([0, 0, 0]);
 }
 
-/** 길을 따라가는 줄무늬 꼬리. 마디마다 진한 색과 옅은 색을 번갈아 쓴다 */
-function stripedTail(faces: Faces, path: { at: V; r: number }[], colors: string[]) {
-  const loops = path.map(({ at, r }, i) => {
-    const a = path[Math.max(0, i - 1)].at;
-    const b = path[Math.min(path.length - 1, i + 1)].at;
-    const flat = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1;
-    const side = [(b[2] - a[2]) / flat, -(b[0] - a[0]) / flat];
-    return Array.from({ length: 8 }, (_, k) => {
-      const t = (k / 8) * Math.PI * 2;
-      return [at[0] + side[0] * Math.sin(t) * r, at[1] + Math.cos(t) * r, at[2] + side[1] * Math.sin(t) * r] as const;
-    });
-  });
-  for (let i = 0; i < loops.length - 1; i++) faces.band(colors[i], loops[i], loops[i + 1]);
-  faces.poly(colors[colors.length - 1], loops[loops.length - 1]);
-}
-
 export function makeRaccoonTail() {
   const faces = new Faces();
-  stripedTail(
+  tube(
     faces,
     [
       { at: [0, 0.31, -0.42], r: 0.1 },
@@ -139,7 +123,7 @@ export function makeRaccoonCurl() {
   const loops = [loop(0.5, 0.2, 0.17), loop(0.4, 0.38, 0.32), loop(0.22, 0.47, 0.4), loop(0.06, 0.43, 0.36), loop(0, 0.36, 0.3)];
   faces.poly(c.fur, loops[0]);
   for (let i = 0; i < loops.length - 1; i++) faces.band(i < 2 ? c.fur : c.furDark, loops[i], loops[i + 1]);
-  stripedTail(
+  tube(
     faces,
     [
       { at: [0.66, 0.13, -0.06], r: 0.1 },

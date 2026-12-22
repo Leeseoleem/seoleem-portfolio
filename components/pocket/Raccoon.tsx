@@ -6,7 +6,7 @@ import { DoubleSide, MathUtils, type Group, type Mesh, type MeshLambertMaterial 
 import { RACCOON_AT } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
 import { makeRaccoonBody, makeRaccoonCurl, makeRaccoonFaces, makeRaccoonHead, makeRaccoonTail, makeSleepLetter, raccoonPivots } from '@/lib/pocket/raccoon';
-import { CAMERA_YAW, player } from '@/lib/pocket/runtime';
+import { CAMERA_YAW, player, raccoon, roomClock } from '@/lib/pocket/runtime';
 import { Sparks } from './Sparks';
 
 const SIZE = 0.82;
@@ -42,15 +42,16 @@ export function Raccoon() {
   const faces = useMemo(() => makeRaccoonFaces(), []);
   useEffect(
     () => () => {
+      raccoon.awake = false;
       for (const g of Object.values(geometry)) g.dispose();
       for (const map of Object.values(faces)) map.dispose();
     },
     [geometry, faces],
   );
 
-  useFrame(({ clock }, delta) => {
+  useFrame((_, delta) => {
     if (!root.current || !standing.current || !curled.current || !head.current || !face.current || !tail.current || !curl.current || !zs.current || !joy.current) return;
-    const t = clock.elapsedTime;
+    const t = roomClock.now;
     const s = state.current;
     const dx = player.x - RACCOON_AT[0];
     const dz = player.z - RACCOON_AT[1];
@@ -58,6 +59,7 @@ export function Raccoon() {
     if (s.awake ? distance > SLEEP : distance < WAKE) {
       s.awake = !s.awake;
       s.since = t;
+      raccoon.awake = s.awake;
     }
     const age = t - s.since;
     standing.current.visible = s.awake;

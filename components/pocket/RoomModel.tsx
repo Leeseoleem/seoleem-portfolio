@@ -4,9 +4,11 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Vector2, type Mesh, type MeshLambertMaterial, type Texture } from 'three';
 import { pocketPalette as p } from '@/lib/pocket/palette';
+import { roomClock } from '@/lib/pocket/runtime';
 import { ROOM_D, ROOM_W, spots, WALL_H, type Spot } from '@/lib/pocket/layout';
 import { makeEasel, makeFloor, makePhone, makePoster, makeScreen, makeShade, makeSunPatch, makeWall } from '@/lib/pocket/textures';
 import { usePocketStore } from '@/stores/usePocketStore';
+import { Chihuahua } from './Chihuahua';
 import { Raccoon } from './Raccoon';
 import { Box, Soft } from './Soft';
 
@@ -35,6 +37,7 @@ export function RoomModel() {
       <Plant />
       <FloorLamp />
       <Raccoon />
+      <Chihuahua />
       {spots.map((spot) => (
         <Marker key={spot.id} spot={spot} />
       ))}
@@ -287,11 +290,11 @@ function Marker({ spot }: { spot: Spot }) {
   const material = useRef<MeshLambertMaterial>(null);
   const [x, y, z] = spot.center;
   const top = y + spot.size[1] / 2 + 0.42;
-  useFrame(({ clock }) => {
+  useFrame(() => {
     if (!mesh.current || !material.current) return;
     const near = usePocketStore.getState().near === spot.id;
-    mesh.current.rotation.y = clock.elapsedTime * 2;
-    mesh.current.position.y = top + Math.sin(clock.elapsedTime * 3 + x) * 0.07;
+    mesh.current.rotation.y = roomClock.now * 2;
+    mesh.current.position.y = top + Math.sin(roomClock.now * 3 + x) * 0.07;
     mesh.current.scale.setScalar(near ? 1.35 : 1);
     material.current.color.set(near ? p.marker.near : p.marker.idle);
   });

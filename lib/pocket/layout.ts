@@ -71,6 +71,9 @@ export const WALK_SPEED = 2.6;
 /** 너구리가 자는 자리 */
 export const RACCOON_AT: Point = [1.8, 1.7];
 
+/** 침대 위 방석의 자리. [x, 이불 윗면의 높이, z] */
+export const CUSHION_AT = [-2.95, 0.58, 1.95] as const;
+
 /** 못 지나가는 자리. 가운데와 반폭이다 */
 interface Block {
   x: number;

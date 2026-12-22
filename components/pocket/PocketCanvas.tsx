@@ -21,7 +21,7 @@ import {
 import { useDeskStore } from '@/stores/useDeskStore';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { lcdShades, pocketPalette } from '@/lib/pocket/palette';
-import { CAMERA_YAW, dive, player, roomCamera } from '@/lib/pocket/runtime';
+import { CAMERA_YAW, dive, player, roomCamera, roomClock } from '@/lib/pocket/runtime';
 import { Confetti, DeviceModel, LCD } from './DeviceModel';
 import { Player } from './Player';
 import { RoomModel } from './RoomModel';
@@ -300,6 +300,17 @@ function Stage() {
   );
 }
 
+/** 한 프레임이 길어져도 시간은 이만큼만 흐른다(초) */
+const LONGEST_FRAME = 0.1;
+
+/** 씬의 시계를 민다. 다른 움직임보다 먼저 돌도록 순서를 앞에 둔다 */
+function Ticker() {
+  useFrame((_, delta) => {
+    roomClock.now += Math.min(delta, LONGEST_FRAME);
+  }, -1);
+  return null;
+}
+
 /** 포켓 씬의 캔버스. 내용을 읽는 동안에는 뒤가 가려지므로 그리기를 멈춘다 */
 export function PocketCanvas() {
   const opened = usePocketStore((s) => s.opened);
@@ -315,6 +326,7 @@ export function PocketCanvas() {
         });
       }}
     >
+      <Ticker />
       <Stage />
     </Canvas>
   );

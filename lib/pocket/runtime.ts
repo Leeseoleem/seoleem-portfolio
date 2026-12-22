@@ -12,6 +12,15 @@ export const player = {
   path: [] as Point[],
 };
 
+/**
+ * 씬이 흐른 시간(초). 움직임은 모두 이것으로 잰다.
+ * R3F의 clock은 frameloop가 바뀔 때마다 0으로 돌아가므로, 내용을 보고 닫으면 시간이 거꾸로 흐른다.
+ */
+export const roomClock = { now: 0 };
+
+/** 너구리가 깨어 캐릭터와 어울리는 중인지. 치와와가 이것을 보고 샘낸다 */
+export const raccoon = { awake: false };
+
 /** 누르고 있는 이동 키. -1, 0, 1 */
 export const input = { x: 0, y: 0 };
 

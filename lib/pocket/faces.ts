@@ -60,3 +60,19 @@ export const ring = (n: number, y: number, w: number, front: number, back: numbe
   });
 
 export const mirror = ([x, y, z]: V, s: number): V => [x * s, y, z];
+
+/** 길을 따라 굵기가 변하는 관. 꼬리에 쓰고, 마디마다 색을 따로 준다 */
+export function tube(faces: Faces, path: { at: V; r: number }[], colors: string[]) {
+  const loops = path.map(({ at, r }, i) => {
+    const a = path[Math.max(0, i - 1)].at;
+    const b = path[Math.min(path.length - 1, i + 1)].at;
+    const flat = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1;
+    const side = [(b[2] - a[2]) / flat, -(b[0] - a[0]) / flat];
+    return Array.from({ length: 8 }, (_, k) => {
+      const t = (k / 8) * Math.PI * 2;
+      return [at[0] + side[0] * Math.sin(t) * r, at[1] + Math.cos(t) * r, at[2] + side[1] * Math.sin(t) * r] as const;
+    });
+  });
+  for (let i = 0; i < loops.length - 1; i++) faces.band(colors[i], loops[i], loops[i + 1]);
+  faces.poly(colors[colors.length - 1], loops[loops.length - 1]);
+}

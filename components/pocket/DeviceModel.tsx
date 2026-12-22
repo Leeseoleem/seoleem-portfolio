@@ -4,7 +4,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Shape, type Group, type Material } from 'three';
 import { pocketPalette } from '@/lib/pocket/palette';
-import { dive } from '@/lib/pocket/runtime';
+import { dive, roomClock } from '@/lib/pocket/runtime';
 import { Soft } from './Soft';
 
 const c = pocketPalette.device;
@@ -49,10 +49,10 @@ const confetti = Array.from({ length: 16 }, (_, i) => ({
 
 export function Confetti() {
   const root = useRef<Group>(null);
-  useFrame(({ clock }) => {
+  useFrame(() => {
     root.current?.children.forEach((piece, i) => {
-      piece.rotation.set(clock.elapsedTime * 0.3 + i, clock.elapsedTime * 0.4 + i, 0);
-      piece.position.y = confetti[i].y + Math.sin(clock.elapsedTime * 0.6 + i) * 0.12;
+      piece.rotation.set(roomClock.now * 0.3 + i, roomClock.now * 0.4 + i, 0);
+      piece.position.y = confetti[i].y + Math.sin(roomClock.now * 0.6 + i) * 0.12;
     });
   });
   return (
@@ -70,12 +70,12 @@ export function Confetti() {
 /** 달걀 모양 기기. 액정에는 방을 찍은 그림이 나온다 */
 export function DeviceModel({ lcdMaterial }: { lcdMaterial: Material }) {
   const root = useRef<Group>(null);
-  useFrame(({ clock }) => {
+  useFrame(() => {
     if (!root.current) return;
     // 들어가는 동안에는 흔들림을 거둬야 액정이 화면에 똑바로 들어찬다
     const calm = Math.max(0, 1 - dive.t * 2.5);
-    root.current.rotation.y = Math.sin(clock.elapsedTime * 0.9) * 0.16 * calm;
-    root.current.rotation.z = Math.sin(clock.elapsedTime * 0.7) * 0.04 * calm;
+    root.current.rotation.y = Math.sin(roomClock.now * 0.9) * 0.16 * calm;
+    root.current.rotation.z = Math.sin(roomClock.now * 0.7) * 0.04 * calm;
   });
   return (
     <group ref={root}>

@@ -6,7 +6,7 @@ import { DoubleSide, MathUtils, type Group, type Mesh, type MeshLambertMaterial 
 import { makeAvatar, makeAvatarTextures, pivots, type AvatarPart, type Mood } from '@/lib/pocket/avatar';
 import { canStand, findSpot, NEAR_DISTANCE, spots, WALK_SPEED } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
-import { CAMERA_YAW, input, player } from '@/lib/pocket/runtime';
+import { CAMERA_YAW, input, player, roomClock } from '@/lib/pocket/runtime';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { Sparks } from './Sparks';
 
@@ -131,12 +131,12 @@ export function Player() {
     [geometry, maps],
   );
 
-  useFrame(({ clock }, delta) => {
+  useFrame((_, delta) => {
     // 탭을 떠났다 돌아오면 한 프레임이 길어져 벽을 뚫는다
     step(Math.min(delta, 0.05));
     const { head, armL, armR, legL, legR } = limbs.current;
     if (!root.current || !body.current || !face.current || !head || !armL || !armR || !legL || !legR) return;
-    const t = clock.elapsedTime;
+    const t = roomClock.now;
     root.current.position.set(player.x, 0, player.z);
     root.current.rotation.y = player.yaw;
     const swing = player.moving ? Math.sin(t * 11) * 0.6 : 0;
