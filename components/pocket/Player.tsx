@@ -6,7 +6,7 @@ import { DoubleSide, MathUtils, type Group, type Mesh, type MeshLambertMaterial 
 import { makeAvatar, makeAvatarTextures, pivots, type AvatarPart, type Mood } from '@/lib/pocket/avatar';
 import { CUSHION_AT, canStand, nearestThing, WALK_SPEED } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
-import { chihuahua, dive, heading, input, player, raccoon, roomClock } from '@/lib/pocket/runtime';
+import { chihuahua, heading, input, player, raccoon, roomClock } from '@/lib/pocket/runtime';
 import { focusZ, poseAt, WAKE_SECONDS, waking, wakePose } from '@/lib/pocket/waking';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { Sparks } from './Sparks';
@@ -14,14 +14,10 @@ import { Sparks } from './Sparks';
 /** a에서 b로 도는 가장 짧은 각도 */
 const shortestTurn = (a: number, b: number) => MathUtils.euclideanModulo(b - a + Math.PI, Math.PI * 2) - Math.PI;
 
-/** 방 안이 거의 보일 때부터 깨어난다 */
-const WAKE_FROM = 0.86;
-
 /** 처음 한 번, 침대에서 자다가 일어나 내려온다. 끝나면 true다 */
 function wake(dt: number) {
   if (waking.done) return true;
-  const inRoom = usePocketStore.getState().stage === 'room' && dive.t > WAKE_FROM;
-  if (inRoom) waking.t = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? WAKE_SECONDS : waking.t + dt;
+  waking.t = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? WAKE_SECONDS : waking.t + dt;
   const pose = poseAt(waking.t);
   player.x = pose.x;
   player.z = focusZ(pose);
@@ -98,7 +94,7 @@ type SparkKind = 'joy' | 'startle';
 /** 방의 가구에 비해 캐릭터를 크게 세워 표정이 읽히게 한다 */
 const SIZE = 1.4;
 
-const feeling = { mood: 'plain' as Mood, until: 0, idleSince: 0, shown: 'plain' as Mood, greeted: false };
+const feeling = { mood: 'plain' as Mood, until: 0, idleSince: 0, shown: 'plain' as Mood };
 /** 이만큼 가만히 두면 시큰둥해진다(초) */
 const BORED_AFTER = 9;
 
@@ -109,15 +105,11 @@ function feel(mood: Mood, now: number, seconds: number) {
 
 /**
  * 지금 지을 표정을 고른다.
- * 목적지를 받으면 놀람, 너구리에게 티켓을 받으면 활짝 웃음, 방에 들어오거나 내용을 보고 나면 눈웃음, 오래 두면 시큰둥, 나머지는 기본이다.
+ * 목적지를 받으면 놀람, 너구리에게 티켓을 받으면 활짝 웃음, 자고 일어나면 활짝, 내용을 보고 나면 눈웃음, 오래 두면 시큰둥, 나머지는 기본이다.
  */
 function pickMood(now: number, before: Snapshot): Mood {
   const { arrived, opened, heading: goal } = usePocketStore.getState();
-  // 자고 일어나 처음 볼 때는 활짝, 나갔다 돌아왔을 때는 눈웃음으로 반긴다
-  if (arrived && !before.arrived) {
-    feel(feeling.greeted ? 'smile' : 'happy', now, 2.2);
-    feeling.greeted = true;
-  }
+  if (arrived && !before.arrived) feel('happy', now, 2.2);
   if (goal && goal !== before.heading) feel('surprised', now, 0.55);
   if (raccoon.tickets !== before.tickets) feel('happy', now, 1.8);
   if (chihuahua.pettedAt !== before.pettedAt) feel('smile', now, PET_SECONDS);

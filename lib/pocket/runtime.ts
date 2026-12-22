@@ -38,9 +38,6 @@ export const glance = { on: false };
 /** 누르고 있는 이동 키. -1, 0, 1 */
 export const input = { x: 0, y: 0 };
 
-/** 기기 바깥이 0, 방 안이 1 */
-export const dive = { t: 0 };
-
 /** 방을 찍는 카메라. 화면을 눌렀을 때 바닥 위치를 구하는 쪽도 같은 것을 쓴다 */
 export const roomCamera = new PerspectiveCamera(32, 1, 1, 60);
 

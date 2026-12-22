@@ -1,20 +1,7 @@
-// 포켓(다마고치 + 둥근 방) 씬에서 쓰는 모든 색. 컴포넌트 안에서 색상 리터럴을 쓰지 않는다.
+// 포켓 씬(방)에서 쓰는 모든 색. 컴포넌트 안에서 색상 리터럴을 쓰지 않는다.
 // UI(DOM) 쪽 토큰은 components/pocket/pocket.css의 --pk-* 변수다.
 
 export const pocketPalette = {
-  device: {
-    background: '#fbeccb',
-    confetti: ['#f7c9b6', '#fff8e4', '#bfe0d2'],
-    shell: '#6fb4ea',
-    shellDark: '#4b8fd0',
-    ring: '#ffd670',
-    bezel: '#fff6e2',
-    bezelInner: '#5b6370',
-    chain: '#b9b3a4',
-    buttonA: '#f58b78',
-    buttonB: '#ffd05f',
-    buttonC: '#86cf86',
-  },
   // 캐릭터의 회색 후드티, 갈색 머리, 남색 바지에 맞춘 차분한 중간 톤
   room: {
     // 방 바깥의 잔디. 무늬 없는 단색이다
@@ -104,6 +91,8 @@ export const pocketPalette = {
     cushion: '#c08a4c',
     cushionTop: '#d9ab68',
   },
+  // 컴퓨터가 켜져 있음을 알리는 불빛
+  powerLight: '#86cf86',
   marker: { outline: '#fff3b8', idle: '#ffd94f', near: '#ff8f70', glow: '#40300a' },
   shadow: '#2a1c16',
   light: { sun: '#fff0d2', sky: '#cfe0ff', ground: '#e8c4a0', screen: '#8fc4ff', lamp: '#ffb27a' },
@@ -120,6 +109,3 @@ export const pocketTexture = {
   phone: { bg: '#e9ebee', card: '#24262b', a: '#3182f6', b: '#e8553a', c: '#f2b83a' },
   poster: { bg: '#5d6188', sun: '#cf6e4c', line: '#dcb458' },
 } as const;
-
-/** 액정 네 단계. 어두운 쪽부터 */
-export const lcdShades = ['#26301f', '#55663d', '#87985f', '#b4c08c'] as const;

@@ -5,12 +5,8 @@ import { links } from '@/lib/desk/links';
 import { chihuahua, lens, player, raccoon, roomClock } from '@/lib/pocket/runtime';
 import type { ZoomTarget } from '@/stores/useDeskStore';
 
-/** device: 기기를 밖에서 봄, room: 액정 안의 방. 오가는 중에도 가려는 쪽 값을 갖는다 */
-export type PocketStage = 'device' | 'room';
-
 interface PocketState {
-  stage: PocketStage;
-  /** 방에 완전히 들어왔는지. 메뉴와 조작은 이때부터 받는다 */
+  /** 침대에서 내려왔는지. 메뉴와 조작은 이때부터 받는다 */
   arrived: boolean;
   /** 손이 닿는 것. 테두리만 켜고, 눌러야 반응한다 */
   near: ThingId | null;
@@ -19,8 +15,8 @@ interface PocketState {
   heading: ThingId | null;
   /** 너구리가 티켓을 물고 있는지. 한 번 더 누르면 티켓에 적힌 곳으로 간다 */
   ticket: boolean;
-  enter: () => void;
-  leave: () => void;
+  /** 확대하고 돌려 둔 화면을 처음으로 되돌린다 */
+  resetView: () => void;
   setArrived: (arrived: boolean) => void;
   setNear: (near: ThingId | null) => void;
   dropTicket: () => void;
@@ -34,17 +30,13 @@ interface PocketState {
 }
 
 export const usePocketStore = create<PocketState>((set, get) => ({
-  stage: 'device',
   arrived: false,
   near: null,
   opened: null,
   heading: null,
   ticket: false,
-  enter: () => set({ stage: 'room' }),
-  leave: () => {
-    player.path = [];
+  resetView: () => {
     Object.assign(lens, { zoom: 1, yaw: 0, pitch: 0 });
-    set({ stage: 'device', arrived: false, opened: null, heading: null });
   },
   setArrived: (arrived) => set({ arrived }),
   setNear: (near) => set({ near }),

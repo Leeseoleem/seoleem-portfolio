@@ -28,7 +28,7 @@ const SITTING = { x: -3.4, y: 0.2, z: 1.02 };
 const EDGE = { x: -2.62, y: 0.2, z: 1.06 };
 
 /** 단계가 끝나는 때(초). 잠, 눈뜸, 일어나 앉음, 기지개, 걸터앉음, 내려옴, 착지 */
-const at = { sleep: 0.7, open: 1.3, sit: 2.0, stretch: 3.1, edge: 3.7, hop: 4.15, land: 4.5 } as const;
+const at = { sleep: 1.7, open: 2.3, sit: 3.0, stretch: 4.1, edge: 4.7, hop: 5.15, land: 5.5 } as const;
 export const WAKE_SECONDS = at.land;
 
 /** 방에 처음 들어왔을 때 한 번만 흐르는 시간 */

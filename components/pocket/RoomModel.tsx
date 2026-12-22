@@ -151,7 +151,7 @@ function ComputerDesk() {
         <planeGeometry args={[0.82, 0.62]} />
         <Soft map={screen} glow />
       </mesh>
-      <Box at={[0.28, 0.96, 0.155]} size={[0.05, 0.03, 0.02]} color={p.device.buttonC} glow />
+      <Box at={[0.28, 0.96, 0.155]} size={[0.05, 0.03, 0.02]} color={p.powerLight} glow />
       <pointLight position={[-0.15, 1.3, 0.9]} color={p.light.screen} intensity={1.6} distance={2.6} />
       {/* 키보드, 마우스, 머그, 본체 */}
       <Box at={[-0.2, 0.845, 0.34]} size={[0.72, 0.04, 0.22]} color={f.crt} />

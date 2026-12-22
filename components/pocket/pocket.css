@@ -1,5 +1,6 @@
 /* 포켓 씬의 DOM. 색은 --pk-* 변수로만 쓴다. 간격과 글자 크기는 globals.css의 공통 토큰이다 */
 .pk {
+  --pk-void: #9db08a;
   --pk-ink: #6b4f3f;
   --pk-paper: #fdf1d8;
   --pk-paper-lit: #fffaec;
@@ -36,6 +37,8 @@
 
   position: fixed;
   inset: 0;
+  /* 3D가 뜨기 전에 보이는 색. 방 밖의 잔디와 같다 */
+  background: var(--pk-void);
   color: var(--pk-ink);
   font-family: var(--font-round), var(--font-ui);
 }
@@ -44,10 +47,6 @@
   position: absolute;
   inset: 0;
   touch-action: none;
-}
-
-.pk__canvas.is-device {
-  cursor: pointer;
 }
 
 /* 말랑한 알약 단추. 테두리선 대신 아래쪽 두께와 위쪽 윤기로 모양을 낸다 */
@@ -75,14 +74,6 @@
     filter var(--duration-fast);
 }
 
-.pk-btn--main {
-  background: linear-gradient(var(--pk-main-lit), var(--pk-main));
-  box-shadow:
-    inset 0 2px 0 var(--pk-gloss),
-    0 var(--pk-drop) 0 var(--pk-main-edge),
-    0 var(--space-2) var(--space-4) var(--pk-shade);
-}
-
 .pk-btn:hover {
   transform: translateY(-2px);
   filter: brightness(1.04);
@@ -98,58 +89,41 @@
   outline-offset: 2px;
 }
 
-/* ---------- 기기 화면 ---------- */
-.pk-intro {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  padding: max(var(--space-5), env(safe-area-inset-top)) var(--space-4) max(var(--space-5), env(safe-area-inset-bottom));
-  text-align: center;
-  pointer-events: none;
-}
-
-.pk-intro h1 {
-  margin: 0;
-  font-size: calc(var(--text-lg) * 1.6);
-  font-weight: 800;
-  line-height: 1.2;
-}
-
-.pk-intro p {
-  margin: 0;
-  font-size: var(--text-md);
-}
-
-.pk-intro__actions {
-  display: flex;
-  gap: var(--space-2);
-  pointer-events: auto;
-}
-
-/* 가로로 넓은 화면. 기기가 오른쪽으로 비켜서므로 제목과 단추를 왼쪽에 모은다 */
-@media (min-aspect-ratio: 5 / 4) {
-  .pk-intro {
-    right: 50%;
-    align-items: flex-start;
-    justify-content: center;
-    gap: var(--space-5);
-    padding-left: 12vw;
-    text-align: left;
-  }
-
-  .pk-intro h1 {
-    font-size: calc(var(--text-lg) * 2.6);
-  }
-}
-
 /* ---------- 방 ---------- */
-.pk-exit {
+/* 이름과 이력서. 자는 장면부터 늘 떠 있다 */
+.pk-title {
   position: absolute;
   top: max(var(--space-4), env(safe-area-inset-top));
   left: var(--space-4);
+  right: var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  pointer-events: none;
+}
+
+.pk-title__name {
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--radius-pill);
+  background: var(--pk-tip);
+}
+
+.pk-title h1 {
+  margin: 0;
+  font-size: calc(var(--text-lg) + 2px);
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.pk-title p {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.2;
+}
+
+.pk-title .pk-btn {
+  pointer-events: auto;
 }
 
 .pk-hud {

@@ -10,7 +10,7 @@ import { useIsMobile } from '@/lib/desk/use-mobile';
 import { RESUME } from '@/lib/desk/xp-apps';
 import { findThing, spots, things } from '@/lib/pocket/layout';
 import { findPath } from '@/lib/pocket/path';
-import { dive, input, player, roomCamera } from '@/lib/pocket/runtime';
+import { input, player, roomCamera } from '@/lib/pocket/runtime';
 import { WAKE_SECONDS, waking } from '@/lib/pocket/waking';
 import { useIsTouch } from '@/lib/pocket/use-touch';
 import { useDeskStore } from '@/stores/useDeskStore';
@@ -65,16 +65,15 @@ function walkToPointer(clientX: number, clientY: number) {
   player.path = findPath([player.x, player.z], [ground.x, ground.z]);
 }
 
-/** 다마고치 기기에서 액정 속 방으로 들어가 캐릭터를 움직이며 둘러보는 포트폴리오 */
+/** 침대에서 일어난 캐릭터를 움직여 방을 둘러보는 포트폴리오 */
 export function PocketExperience() {
-  const { stage, arrived, near, ticket, opened, enter, leave, approach, interact, open, close } = usePocketStore();
+  const { arrived, near, ticket, opened, resetView, approach, interact, open, close } = usePocketStore();
   const crashed = useDeskStore((s) => s.crashed);
   const mobile = useIsMobile();
   const touch = useIsTouch();
   const held = useRef(new Set<string>());
   const area = useRef<HTMLDivElement>(null);
-  const inRoom = stage === 'room' && arrived;
-  useRoomGestures(area, inRoom && !opened, walkToPointer);
+  useRoomGestures(area, arrived && !opened, walkToPointer);
 
   const press = useCallback((action: () => void) => {
     getSound().play('click');
@@ -93,11 +92,11 @@ export function PocketExperience() {
     };
   }, []);
 
-  // 일어나는 장면은 아무 데나 누르면 건너뛴다. 방에 들어오려고 누른 것은 치지 않는다
+  // 일어나는 장면은 아무 데나 누르면 건너뛴다.
   useEffect(() => {
-    if (stage !== 'room' || arrived) return;
+    if (arrived) return;
     const skip = () => {
-      if (dive.t === 1) waking.t = WAKE_SECONDS;
+      waking.t = WAKE_SECONDS;
     };
     window.addEventListener('keydown', skip);
     window.addEventListener('pointerdown', skip);
@@ -105,23 +104,23 @@ export function PocketExperience() {
       window.removeEventListener('keydown', skip);
       window.removeEventListener('pointerdown', skip);
     };
-  }, [stage, arrived]);
+  }, [arrived]);
 
-  // 가져온 화면들은 3D 책상의 스토어로 말한다. 폰이 "모니터로"라고 하면 컴퓨터를 열고, 컴퓨터를 끄면 기기 밖으로 나간다
+  // 가져온 화면들은 3D 책상의 스토어로 말한다. 폰이 "모니터로"라고 하면 컴퓨터를 열고, 컴퓨터를 끄면 방으로 돌아온다
   useEffect(
     () =>
       useDeskStore.subscribe((s) => {
         if (s.phase === 'off') {
           useWindowStore.getState().closeAll();
           s.restart();
-          leave();
+          close();
         } else if (s.zoomed) {
           const target = s.zoomed;
           s.restart();
           open(target);
         }
       }),
-    [leave, open],
+    [close, open],
   );
 
   // 휴대폰에서는 모니터 바탕화면이 손톱만 해서 누르기 어렵다. 프로젝트 목록을 바로 띄운다
@@ -192,40 +191,26 @@ export function PocketExperience() {
     <main className="pk">
       <div
         ref={area}
-        className={`pk__canvas${stage === 'device' ? ' is-device' : ''}`}
+        className="pk__canvas"
         aria-hidden="true"
-        onPointerDown={(e) => {
-          // 기기는 어디를 눌러도 켜진다. 같은 일을 하는 단추가 따로 있어 키보드로도 들어갈 수 있다
-          if (e.button === 0 && stage === 'device') press(enter);
-        }}
       >
         <PocketCanvas />
       </div>
 
-      {stage === 'device' && (
-        <div className="pk-intro">
-          <header>
+      {!opened && (
+        <header className="pk-title">
+          <div className="pk-title__name">
             <h1>seoleem</h1>
             <p>Frontend Developer</p>
-          </header>
-          <div className="pk-intro__actions">
-            <button type="button" className="pk-btn pk-btn--main" onClick={() => press(enter)}>
-              방에 들어가기
-            </button>
-            <a className="pk-btn" href={RESUME.href} download={RESUME.filename}>
-              이력서 받기
-            </a>
           </div>
-        </div>
+          <a className="pk-btn" href={RESUME.href} download={RESUME.filename}>
+            이력서 받기
+          </a>
+        </header>
       )}
 
-      {inRoom && !opened && (
+      {arrived && !opened && (
         <>
-          {!touch && (
-            <button type="button" className="pk-btn pk-exit" onClick={() => press(leave)}>
-              나가기
-            </button>
-          )}
           <div className={`pk-hud${touch ? ' pk-hud--touch' : ''}`}>
             <p className="pk-tip" role="status">
               {nearThing ? (
@@ -249,7 +234,7 @@ export function PocketExperience() {
                 </button>
               ))}
             </nav>
-            {touch && <GamePad target={nearThing} onAct={() => near && press(() => interact(near))} onLeave={() => press(leave)} />}
+            {touch && <GamePad target={nearThing} onAct={() => near && press(() => interact(near))} onReset={() => press(resetView)} />}
           </div>
         </>
       )}
