@@ -9,6 +9,7 @@ import { makeRaccoonBody, makeRaccoonCurl, makeRaccoonFaces, makeRaccoonHead, ma
 import { CAMERA_YAW, heading, player, raccoon, roomClock } from '@/lib/pocket/runtime';
 import { makeTicket } from '@/lib/pocket/textures';
 import { usePocketStore } from '@/stores/usePocketStore';
+import { FootShade } from './FootShade';
 import { Sparks } from './Sparks';
 
 const SIZE = 0.82;
@@ -149,11 +150,10 @@ export function Raccoon() {
 
   const material = <meshLambertMaterial map={faces.awake} vertexColors flatShading side={DoubleSide} />;
   return (
-    <group ref={root} position={[RACCOON_AT[0], 0.015, RACCOON_AT[1]]} scale={SIZE}>
-      <mesh position={[0, 0.005, -0.1]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.46, 10]} />
-        <meshBasicMaterial color={pocketPalette.shadow} transparent opacity={0.25} depthWrite={false} />
-      </mesh>
+    <group ref={root} position={[RACCOON_AT[0], 0.024, RACCOON_AT[1]]} scale={SIZE}>
+      <group position={[0, 0, -0.1]}>
+        <FootShade size={1.45} y={0.005} opacity={0.5} />
+      </group>
       <group ref={standing} visible={false} rotation={[0, CAMERA_YAW, 0]}>
         <mesh geometry={geometry.body}>{material}</mesh>
         <mesh ref={tail} geometry={geometry.tail} position={raccoonPivots.tail}>

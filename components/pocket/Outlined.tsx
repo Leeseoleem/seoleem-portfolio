@@ -34,7 +34,12 @@ const makeMaterial = () =>
         mat3 turn = mat3(normalize(modelMatrix[0].xyz), normalize(modelMatrix[1].xyz), normalize(modelMatrix[2].xyz));
         vec4 place = modelMatrix * vec4(position, 1.0);
         place.xyz += normalize(turn * normal) * uWidth;
-        gl_Position = projectionMatrix * viewMatrix * place;
+        vec4 seen = viewMatrix * place;
+        gl_Position = projectionMatrix * seen;
+        // 깊이만 뒤로 물린다. 손잡이나 글쇠처럼 물건 안쪽에 솟은 것에는 선이 생기지 않는다
+        seen.z -= 0.07;
+        vec4 behind = projectionMatrix * seen;
+        gl_Position.z = behind.z / behind.w * gl_Position.w;
       }
     `,
     fragmentShader: /* glsl */ `

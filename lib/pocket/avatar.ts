@@ -9,6 +9,8 @@ const c = pocketPalette.me;
 
 /** 얼굴과 후드티 앞면을 그리는 그림 한 장의 크기 */
 const ATLAS = 256;
+/** 좌표는 그대로 두고 그림만 이만큼 크게 굽는다. 가까이서 봐도 눈과 안경테가 또렷하다 */
+const SHARP = 3;
 /** 그림에서 1단위 길이가 차지하는 점 수 */
 const DOTS = 533;
 const FACE_TOP = 1.01;
@@ -226,10 +228,11 @@ const RULER = 1.2 / 1895;
 /** 표정 하나와 후드티 앞면을 그린 그림 */
 export function makeAvatarTexture(mood: Mood) {
   const canvas = document.createElement('canvas');
-  canvas.width = ATLAS;
-  canvas.height = ATLAS;
+  canvas.width = ATLAS * SHARP;
+  canvas.height = ATLAS * SHARP;
   const ctx = canvas.getContext('2d');
   if (ctx) {
+    ctx.scale(SHARP, SHARP);
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, ATLAS, ATLAS);
     ctx.fillStyle = c.skin;
@@ -241,17 +244,18 @@ export function makeAvatarTexture(mood: Mood) {
     ctx.fillRect(128 + 0.13 * DOTS, 0, 128, hidden);
     ctx.fillRect(128 - 0.075 * DOTS, 0, 0.15 * DOTS, hidden);
     const scale = RULER * DOTS;
-    ctx.setTransform(scale, 0, 0, scale, 128 - 580 * scale, (FACE_TOP / RULER - 1945) * scale);
+    ctx.save();
+    ctx.transform(scale, 0, 0, scale, 128 - 580 * scale, (FACE_TOP / RULER - 1945) * scale);
     ctx.lineCap = 'round';
     drawEye(ctx, mood, 0);
     drawEye(ctx, mood, 434);
     drawMouth(ctx, mood);
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.restore();
     drawHoodie(ctx);
   }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
   return texture;
 }
 

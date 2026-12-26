@@ -49,8 +49,8 @@ export const spots: readonly Spot[] = [
     label: '이력서',
     action: '보기',
     stand: [3.0, -1.35],
-    center: [3.0, 0.75, -2.5],
-    size: [1.1, 1.6, 0.9],
+    center: [3.0, 0.95, -2.5],
+    size: [1.1, 1.9, 0.9],
   },
   {
     id: 'phone',

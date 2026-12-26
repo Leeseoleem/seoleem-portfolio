@@ -27,17 +27,20 @@ import { CAMERA_YAW, glance, heading, lens, player, roomCamera, roomClock } from
 import { Player } from './Player';
 import { RoomModel } from './RoomModel';
 
-/** 방을 그리는 해상도의 상한(짧은 변). 화면 그대로 또렷하게 그리되 휴대폰이 버거워하지 않게 막아 둔다 */
-const SHORT_SIDE_MAX = 900;
+/** 방을 그리는 점의 상한. 화면의 점 하나하나를 그대로 그리되, 아주 큰 화면과 휴대폰에서 버거워지지 않게 막아 둔다 */
+const PIXELS_MAX = 6_000_000;
+const PIXELS_MAX_TOUCH = 3_400_000;
+/** 점이 성긴 화면(밀도 1)에서는 이만큼 크게 그린 뒤 줄인다. 가느다란 선과 모서리가 매끄러워진다 */
+const SUPERSAMPLE = 1.5;
 /** 치와와를 비출 때 카메라가 다가가는 정도. 작을수록 가깝다 */
 const GLANCE_ZOOM = 0.46;
 /** 화면 픽셀 밀도의 상한 */
-const DPR_MAX = 2;
+const DPR_MAX = 3;
 /** 한 프레임이 평균 이보다 오래 걸리는 채로 SLOW_SECONDS가 지나면 해상도를 한 단계 낮춘다(초) */
-const SLOW_FRAME = 1 / 32;
-const SLOW_SECONDS = 1.5;
+const SLOW_FRAME = 1 / 22;
+const SLOW_SECONDS = 3;
 /** 해상도의 단계. 뒤로 갈수록 흐리지만 가볍다 */
-const QUALITIES = [1, 0.75, 0.55] as const;
+const QUALITIES = [1, 0.8, 0.65] as const;
 /** 방을 내려다보는 기본 각도(라디안) */
 const BASE_PITCH = 0.58;
 /** 번짐을 만드는 그림의 짧은 변. 해상도와 상관없이 번지는 폭이 같다 */
@@ -127,15 +130,17 @@ class PocketPipeline {
     this.outputScene.add(this.screen);
   }
 
-  resize(width: number, height: number, quality: number) {
+  resize(width: number, height: number, dpr: number, quality: number) {
     const short = Math.min(width, height);
-    const scale = Math.min(1, SHORT_SIDE_MAX / short) * quality;
+    const touch = window.matchMedia(TOUCH_QUERY).matches;
+    const limit = Math.sqrt((touch ? PIXELS_MAX_TOUCH : PIXELS_MAX) / (width * height));
+    const scale = Math.min(dpr < 1.5 ? SUPERSAMPLE : 1, limit) * quality;
     const w = Math.max(1, Math.round(width * scale));
     const h = Math.max(1, Math.round(height * scale));
     this.roomTarget.setSize(w, h);
     for (const glow of [this.glowA, this.glowB]) glow.setSize(Math.round((width / short) * GLOW_SIDE), Math.round((height / short) * GLOW_SIDE));
     const aspect = w / h;
-    this.lift = window.matchMedia(TOUCH_QUERY).matches ? PAD_LIFT * (1 - MathUtils.smoothstep(aspect, 0.8, 1.2)) : 0;
+    this.lift = touch ? PAD_LIFT * (1 - MathUtils.smoothstep(aspect, 0.8, 1.2)) : 0;
     roomCamera.aspect = aspect;
     roomCamera.updateProjectionMatrix();
   }
@@ -221,7 +226,7 @@ function Stage() {
   const pace = useRef({ frame: 0, slowFor: 0 });
   const pipeline = useMemo(() => new PocketPipeline(), []);
   useEffect(() => () => pipeline.dispose(), [pipeline]);
-  useEffect(() => pipeline.resize(size.width * dpr, size.height * dpr, QUALITIES[quality]), [pipeline, size, dpr, quality]);
+  useEffect(() => pipeline.resize(size.width * dpr, size.height * dpr, dpr, QUALITIES[quality]), [pipeline, size, dpr, quality]);
 
   // 우선순위를 주면 R3F가 스스로 그리지 않는다. 버퍼를 거쳐 직접 그린다
   useFrame(({ gl }, delta) => {

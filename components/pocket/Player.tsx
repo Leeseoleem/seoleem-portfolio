@@ -9,6 +9,7 @@ import { pocketPalette } from '@/lib/pocket/palette';
 import { chihuahua, heading, input, player, raccoon, roomClock } from '@/lib/pocket/runtime';
 import { focusZ, poseAt, WAKE_SECONDS, waking, wakePose } from '@/lib/pocket/waking';
 import { usePocketStore } from '@/stores/usePocketStore';
+import { FootShade } from './FootShade';
 import { Sparks } from './Sparks';
 
 /** a에서 b로 도는 가장 짧은 각도 */
@@ -207,10 +208,7 @@ export function Player() {
 
   return (
     <group ref={root} scale={SIZE}>
-      <mesh ref={shadow} position={[0, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.27, 10]} />
-        <meshBasicMaterial color={pocketPalette.shadow} transparent opacity={0.35} depthWrite={false} />
-      </mesh>
+      <FootShade ref={shadow} size={0.86} y={0.026} opacity={0.6} />
       <group ref={body}>
         {parts.map((part) => (
           <mesh

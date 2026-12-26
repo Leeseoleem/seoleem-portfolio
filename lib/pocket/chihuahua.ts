@@ -6,6 +6,8 @@ import { pocketPalette } from './palette';
 
 const c = pocketPalette.chihuahua;
 const ATLAS = 512;
+/** 좌표는 그대로 두고 그림만 이만큼 크게 굽는다. 가까이서 봐도 눈과 안경테가 또렷하다 */
+const SHARP = 1.5;
 const DOTS = 800;
 const FACE_TOP = 0.84;
 const uv = uvAt(ATLAS);
@@ -172,12 +174,14 @@ export function makeChihuahuaTail() {
   return faces.build([0, 0, 0]);
 }
 
-/** 가운데가 눌린 여덟모 방석 */
+/** 가운데가 눌린 둥근 방석. 옆구리에 테두리 끈을 두른다 */
 export function makeCushion() {
   const faces = new Faces();
-  const loops = [ring(8, 0, 0.44, 0.42, 0.42), ring(8, 0.07, 0.5, 0.48, 0.48), ring(8, 0.15, 0.45, 0.43, 0.43), ring(8, 0.11, 0.33, 0.31, 0.31)];
-  faces.band(c.cushion, loops[0], loops[1]).band(c.cushion, loops[1], loops[2]).band(c.cushionTop, loops[2], loops[3]);
-  faces.poly(c.cushionTop, loops[3]);
+  const loop = (y: number, r: number) => ring(14, y, r, r * 0.96, r * 0.96);
+  const loops = [loop(0.15, 0.42), loop(0.155, 0.45), loop(0.115, 0.485), loop(0.095, 0.51), loop(0.065, 0.51), loop(0.045, 0.485), loop(0, 0.43)];
+  const colors = [c.cushionTop, c.cushionTop, c.cushionTrim, c.cushionTrim, c.cushion, c.cushion];
+  colors.forEach((color, i) => faces.band(color, loops[i], loops[i + 1]));
+  faces.band(c.cushionTop, loop(0.115, 0.3), loops[0]).poly(c.cushionTop, loop(0.115, 0.3));
   return faces.build([0, 0, 0]);
 }
 
@@ -204,15 +208,17 @@ const looks: Record<ChihuahuaMood, Look> = {
 
 function makeFace(mood: ChihuahuaMood) {
   const canvas = document.createElement('canvas');
-  canvas.width = ATLAS;
-  canvas.height = ATLAS;
+  canvas.width = ATLAS * SHARP;
+  canvas.height = ATLAS * SHARP;
   const ctx = canvas.getContext('2d');
   if (ctx) {
+    ctx.scale(SHARP, SHARP);
     // 가로는 얼굴 가운데가 0, 세로는 바닥이 0이고 위가 +인 좌표로 그린다. 눈금은 1/1000이다
     const scale = DOTS / 1000;
     ctx.fillStyle = c.fur;
     ctx.fillRect(0, 0, ATLAS, ATLAS);
-    ctx.setTransform(scale, 0, 0, -scale, ATLAS / 2, FACE_TOP * DOTS);
+    ctx.save();
+    ctx.transform(scale, 0, 0, -scale, ATLAS / 2, FACE_TOP * DOTS);
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     const trace = (points: readonly P[], s = 1) => {
@@ -287,13 +293,13 @@ function makeFace(mood: ChihuahuaMood) {
       shape(c.white, [[-78, 454], ...Array.from({ length: teeth * 2 + 1 }, (_, i): P => [-78 + (i * 156) / (teeth * 2), i % 2 ? (i === 1 || i === teeth * 2 - 1 ? 402 : 418) : 446]), [78, 454]]);
       for (const s of [1, -1]) shape(c.white, [[76, 326], [44, 320], [60, 366]], s);
     }
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.restore();
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(ATLAS - 32, ATLAS - 32, 32, 32);
   }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
   return texture;
 }
 

@@ -6,6 +6,8 @@ import { pocketPalette } from './palette';
 
 const c = pocketPalette.raccoon;
 const ATLAS = 256;
+/** 좌표는 그대로 두고 그림만 이만큼 크게 굽는다. 가까이서 봐도 눈과 안경테가 또렷하다 */
+const SHARP = 3;
 const DOTS = 256 / 0.96;
 const FACE_TOP = 0.9;
 const uv = uvAt(ATLAS);
@@ -154,14 +156,16 @@ const RULER = 1 / 880;
 
 function makeFace(mood: RaccoonMood) {
   const canvas = document.createElement('canvas');
-  canvas.width = ATLAS;
-  canvas.height = ATLAS;
+  canvas.width = ATLAS * SHARP;
+  canvas.height = ATLAS * SHARP;
   const ctx = canvas.getContext('2d');
   if (ctx) {
+    ctx.scale(SHARP, SHARP);
     const scale = RULER * DOTS;
     ctx.fillStyle = c.fur;
     ctx.fillRect(0, 0, ATLAS, ATLAS);
-    ctx.setTransform(scale, 0, 0, scale, 128, (FACE_TOP / RULER - 915) * scale);
+    ctx.save();
+    ctx.transform(scale, 0, 0, scale, 128, (FACE_TOP / RULER - 915) * scale);
     const shape = (color: string, points: [number, number][], s = 1) => {
       ctx.fillStyle = color;
       ctx.beginPath();
@@ -202,13 +206,13 @@ function makeFace(mood: RaccoonMood) {
         ctx.stroke();
       }
     }
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.restore();
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(240, 240, 16, 16);
   }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
   return texture;
 }
 

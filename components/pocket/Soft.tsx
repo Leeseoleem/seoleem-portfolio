@@ -2,7 +2,7 @@
 
 import { BoxGeometry, DoubleSide, Float32BufferAttribute, type Texture } from 'three';
 
-type Vec3 = [number, number, number];
+export type Vec3 = [number, number, number];
 
 interface SoftProps {
   color?: string;
@@ -19,7 +19,7 @@ interface SoftProps {
 /** 이 씬의 물건이 쓰는 재질 */
 export function Soft({ color, map, glow = false, double = false, flat = false, toned = false }: SoftProps) {
   const side = double ? { side: DoubleSide } : {};
-  if (glow) return <meshBasicMaterial color={color} map={map ?? null} {...side} />;
+  if (glow) return <meshBasicMaterial color={color} map={map ?? null} vertexColors={toned} {...side} />;
   return <meshLambertMaterial color={color} map={map ?? null} flatShading={flat} vertexColors={toned} {...side} />;
 }
 
@@ -61,7 +61,7 @@ interface BoxProps extends Pick<SoftProps, 'color' | 'glow'> {
 export function Box({ at, size, turn, color, glow }: BoxProps) {
   return (
     <mesh position={at} rotation={turn} scale={size} geometry={tonedBox} dispose={null}>
-      <Soft color={color} glow={glow} flat toned />
+      <Soft color={color} glow={glow} flat toned={!glow} />
     </mesh>
   );
 }
