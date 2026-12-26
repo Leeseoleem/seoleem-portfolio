@@ -15,10 +15,10 @@ export const flinch = {
   hop: 0,
 };
 
-/** 놀란 뒤 지난 시간으로 정한다. 확 움츠러들어 잠깐 굳었다가 천천히 풀린다 */
+/** 놀란 뒤 지난 시간으로 정한다. 확 움츠러들어 잠깐 굳었다가 천천히 풀린다. 놀라지 않았으면 Infinity를 준다 */
 export function flinchAt(shock: number) {
   flinch.recoil = MathUtils.smoothstep(shock, 0, SNAP) * (1 - MathUtils.smoothstep(shock, SNAP + HOLD, SNAP + HOLD + EASE));
-  flinch.shake = shock > SNAP ? Math.sin(shock * 62) * flinch.recoil : 0;
+  flinch.shake = shock > SNAP && flinch.recoil > 0 ? Math.sin(shock * 62) * flinch.recoil : 0;
   flinch.hop = Math.sin(MathUtils.clamp(shock / 0.2, 0, 1) * Math.PI);
   return flinch;
 }
