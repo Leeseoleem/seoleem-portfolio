@@ -308,8 +308,14 @@ function makeFace(mood: ChihuahuaMood) {
         ctx.strokeStyle = c.dark;
         ctx.lineWidth = 17;
         ctx.lineCap = 'butt';
+        // 선이 흰자보다 길어 보이지 않게 흰자의 둘레에서 끊는다
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(s * 160, 575, ...white, 0, 0, Math.PI * 2);
+        ctx.clip();
         trace(lid, s);
         ctx.stroke();
+        ctx.restore();
       }
     }
 
