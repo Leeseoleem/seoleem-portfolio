@@ -3,7 +3,7 @@ import { FRENZY_SECONDS } from '@/lib/pocket/frenzy';
 import { findPath } from '@/lib/pocket/path';
 import { findThing, type ThingId } from '@/lib/pocket/layout';
 import { ANNOYED_SECONDS, chihuahua, lens, orbit, PETS_MAX, player, raccoon, roomClock } from '@/lib/pocket/runtime';
-import type { TalkAct, TalkStep } from '@/lib/pocket/talks';
+import { drawPetLine, type TalkAct, type TalkStep } from '@/lib/pocket/talks';
 import type { ZoomTarget } from '@/stores/useDeskStore';
 
 /** 눌러서 반응하는 중인 상대. 동물이면 대화창이 뜨고, 물건이면 카메라가 다가간 뒤 바로 열린다 */
@@ -12,6 +12,8 @@ interface Talking {
   step: TalkStep;
   /** 말을 걸 때 치와와가 화나 있었는지 */
   angry: boolean;
+  /** 방금 쓰다듬고 나온 대사 */
+  petLine?: string;
 }
 
 interface PocketState {
@@ -94,8 +96,10 @@ export const usePocketStore = create<PocketState>((set, get) => ({
           return;
         }
         animal.pettedAt = roomClock.now;
+        set({ talk: { ...talk, step: 'petted', petLine: drawPetLine(talk.id === 'raccoon' ? 'raccoon' : 'chihuahua', talk.petLine) } });
+        return;
       }
-      set({ talk: { ...talk, step: act === 'pet' ? 'petted' : act === 'look' ? 'ticket' : 'returned' } });
+      set({ talk: { ...talk, step: act === 'look' ? 'ticket' : 'returned' } });
     }
   },
   cancelWalk: () => set({ heading: null }),
