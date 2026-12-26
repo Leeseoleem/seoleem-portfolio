@@ -41,7 +41,7 @@ const soothing: Omit<Talk, 'line'> = { name: '치와와', choices: [{ label: '�
 const ticket: Talk = {
   name: '너구리',
   line: '입에서 GitHub행 티켓이 나왔다!\n어떻게 할까?',
-  choices: [{ label: 'GitHub로 이동', act: 'close', href: links.github }, { label: '쓰다듬기', act: 'pet' }, { label: '돌려주기', act: 'giveBack' }],
+  choices: [{ label: 'GitHub로 이동', act: 'close', href: links.github }, { label: '돌려주기', act: 'giveBack' }],
 };
 
 const returned: Talk = { name: '너구리', line: '티켓을 돌려주었다.\n너구리가 입에 쏙 집어넣는다.', choices: [{ label: '쓰다듬기', act: 'pet' }, { label: '인사하기', act: 'close' }] };
