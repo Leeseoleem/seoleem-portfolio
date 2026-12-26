@@ -257,10 +257,11 @@ const makeBubble = (icon: (ctx: CanvasRenderingContext2D) => void) =>
     ctx.moveTo(left + r, top);
     ctx.arcTo(right, top, right, bottom, r);
     ctx.arcTo(right, bottom, left, bottom, r);
-    // 끝이 둥근 꼬리
-    ctx.lineTo(34.5, bottom);
-    ctx.bezierCurveTo(32, bottom, 31.6, 38.6, 28, 38.6);
-    ctx.bezierCurveTo(24.4, 38.6, 24, bottom, 21.5, bottom);
+    // 작은 꼬리. 옆은 곧게 내려오고 끝만 살짝 깎는다
+    ctx.lineTo(31.6, bottom);
+    ctx.lineTo(28.7, 35.4);
+    ctx.quadraticCurveTo(28, 36.4, 27.3, 35.4);
+    ctx.lineTo(24.4, bottom);
     ctx.arcTo(left, bottom, left, top, r);
     ctx.arcTo(left, top, right, top, r);
     ctx.closePath();
