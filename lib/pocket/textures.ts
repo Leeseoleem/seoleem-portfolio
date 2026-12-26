@@ -78,45 +78,6 @@ export const makeShade = (rounded = false) =>
     }
   }, { detail: 1 });
 
-/** 잘 때 떠오르는 물방울. 테두리 선 없이 가장자리로 갈수록 물빛이 고이고, 가운데는 거의 비친다 */
-export const makeSleepBubble = () =>
-  make(16, 16, (ctx) => {
-    const { body, rim } = pocketPalette.bubble;
-    const film = ctx.createRadialGradient(7.2, 6.8, 1.5, 8, 8, 7);
-    for (const [stop, alpha] of [[0, '14'], [0.6, '30'], [0.9, '58'], [1, '3c']] as const) film.addColorStop(stop, body + alpha);
-    ctx.fillStyle = film;
-    oval(ctx, 8, 8, 7, 7);
-    // 왼쪽 위에 맺힌 빛과 오른쪽 아래로 비쳐 나온 빛
-    ctx.fillStyle = rim;
-    ctx.globalAlpha = 0.9;
-    ctx.save();
-    ctx.translate(5.4, 5.1);
-    ctx.rotate(-0.75);
-    oval(ctx, 0, 0, 1.7, 0.95);
-    ctx.restore();
-    ctx.globalAlpha = 0.4;
-    ctx.save();
-    ctx.translate(10.7, 11.1);
-    ctx.rotate(-0.78);
-    oval(ctx, 0, 0, 2.1, 0.7);
-    ctx.restore();
-  });
-
-/** 물방울이 톡 터지며 튀는 자국 */
-export const makeBubblePop = () =>
-  make(16, 16, (ctx) => {
-    ctx.strokeStyle = pocketPalette.bubble.rim;
-    ctx.lineWidth = 1.3;
-    ctx.lineCap = 'round';
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2 - Math.PI / 2;
-      ctx.beginPath();
-      ctx.moveTo(8 + Math.cos(a) * 5, 8 + Math.sin(a) * 5);
-      ctx.lineTo(8 + Math.cos(a) * 7, 8 + Math.sin(a) * 7);
-      ctx.stroke();
-    }
-  });
-
 export const makeSunPatch = () =>
   make(32, 16, (ctx) => {
     ctx.filter = 'blur(1.5px)';

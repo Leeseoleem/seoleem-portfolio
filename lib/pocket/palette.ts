@@ -116,7 +116,8 @@ export const pocketPalette = {
   },
   // 잘 때 떠오르는 물방울
   bubble: {
-    body: '#a9dcf0',
+    body: '#bfe6f5',
+    deep: '#7fc0de',
     rim: '#f4fcff',
   },
   // 컴퓨터가 켜져 있음을 알리는 불빛
