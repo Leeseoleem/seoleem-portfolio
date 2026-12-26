@@ -218,7 +218,8 @@ export function PocketExperience() {
   const nearThing = near ? findThing(near) : undefined;
 
   return (
-    <main className="pk">
+    // 링크 단추와 그림이 마우스를 따라 끌려 나오지 않게 한다
+    <main className="pk" onDragStart={(e) => e.preventDefault()}>
       <div
         ref={area}
         className="pk__canvas"

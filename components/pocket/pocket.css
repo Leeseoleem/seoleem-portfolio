@@ -52,6 +52,25 @@
   background: var(--pk-void);
   color: var(--pk-ink);
   font-family: var(--font-round), var(--font-ui);
+  /* 게임 화면처럼 대사와 버튼의 글자가 긁히지 않게 한다 */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  /* 휴대폰에서 누를 때 덮이는 파란 네모도 끈다. 눌린 모습은 단추마다 따로 있다 */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 폰 안의 소개와 연락처는 복사할 수 있게 둔다 */
+.pk-app__body {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+
+.pk-app__body button,
+.pk-app__body .pk-chip {
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .pk__canvas {
