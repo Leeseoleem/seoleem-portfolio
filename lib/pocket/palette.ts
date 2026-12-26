@@ -115,6 +115,8 @@ export const pocketPalette = {
     cushionTrim: '#f0dcb4',
   },
   // 잘 때 떠오르는 물방울
+  /** 헥헥거릴 때 피어오르는 김 */
+  steam: { light: '#ffffff', shade: '#e6edf2' },
   bubble: {
     body: '#bfe6f5',
     deep: '#7fc0de',

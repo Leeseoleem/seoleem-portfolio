@@ -5,7 +5,7 @@ const LEAP_SECONDS = 1.3;
 const RAMP_SECONDS = 0.7;
 const RUN_SECONDS = 4.2;
 const SLOW_SECONDS = 3.8;
-const PANT_SECONDS = 4;
+export const PANT_SECONDS = 4;
 /** 제자리에서 뛰는 횟수와, 한 바퀴를 도는 동안의 걸음 수 */
 const LEAPS = 2;
 const STRIDES = 2;
@@ -14,7 +14,8 @@ const TOP_SPEED = 11.5;
 
 const SPIN_FROM = LEAP_SECONDS;
 const SPIN_SECONDS = RAMP_SECONDS + RUN_SECONDS + SLOW_SECONDS;
-const PANT_FROM = SPIN_FROM + SPIN_SECONDS;
+/** 다 돌고 앉아 헥헥거리기 시작하는 때(초) */
+export const PANT_FROM = SPIN_FROM + SPIN_SECONDS;
 export const FRENZY_SECONDS = PANT_FROM + PANT_SECONDS;
 
 /** 한 번 뛰는 동안 공중에 떠 있는 몫. 나머지는 바닥을 딛고 웅크렸다 편다 */

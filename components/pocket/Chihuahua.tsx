@@ -27,6 +27,7 @@ import { isDogAsleep, waking } from '@/lib/pocket/waking';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { AngerMark } from './AngerMark';
 import { Hearts } from './Hearts';
+import { Pants } from './Pants';
 import { SleepBubbles } from './SleepBubbles';
 import { Sparks } from './Sparks';
 
@@ -339,6 +340,7 @@ export function Chihuahua() {
           <mesh ref={curled} geometry={geometry.curled} visible={false}>
             {material}
           </mesh>
+          <Pants at={[0, chihuahuaPivots.headSitting[1] + 0.12, 0.38]} />
           <mesh ref={tail} geometry={geometry.tail} position={chihuahuaPivots.tailSitting}>
             {material}
           </mesh>
