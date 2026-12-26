@@ -21,7 +21,7 @@ export const chihuahuaPivots = {
   // 귀는 머리에 박힌 안쪽 밑동을 축으로 눕는다. 축이 바깥에 있으면 눕힐 때 밑동이 들려 떨어져 보인다
   earL: [0.1, 0.43, -0.03],
   earR: [-0.1, 0.43, -0.03],
-  tongue: [-0.03, 0.084, 0.382],
+  tongue: [-0.02, 0.088, 0.326],
   tailStanding: [0, 0.27, -0.31],
   tailSitting: [0, 0.09, -0.33],
 } as const satisfies Record<string, V>;
@@ -47,19 +47,20 @@ const slice = (y: number, w: number, front: number, back: number): V[] => {
 const around = (half: V[]): V[] => [...half, ...half.slice(0, -1).reverse().map((p) => mirror(p, -1))];
 
 /**
- * 주둥이의 단면 셋. 얼굴에 박힌 밑동, 볼록한 입 둘레, 코 아래의 앞면 순서다.
+ * 주둥이의 단면 셋. 얼굴에 박힌 밑동, 입 둘레, 코 아래의 작은 앞면 순서다.
+ * 코가 가장 앞에 오고 턱은 비스듬히 물러난다. 앞면이 곧게 서면 토막처럼 뭉툭해 보인다.
  * 짖을 때는 턱만 아래로 내려 입을 그릴 자리를 넓힌다.
  */
 const muzzle = {
   shut: [
-    around([[0.05, 0.575, 0.27], [0.112, 0.51, 0.25], [0.14, 0.44, 0.22], [0.112, 0.37, 0.18], [0, 0.345, 0.16]]),
-    around([[0.038, 0.538, 0.355], [0.086, 0.494, 0.358], [0.108, 0.434, 0.346], [0.09, 0.378, 0.312], [0, 0.358, 0.302]]),
-    around([[0.028, 0.522, 0.382], [0.06, 0.484, 0.394], [0.076, 0.434, 0.388], [0.062, 0.396, 0.362], [0, 0.384, 0.356]]),
+    around([[0.05, 0.57, 0.27], [0.125, 0.5, 0.25], [0.15, 0.42, 0.22], [0.11, 0.35, 0.17], [0, 0.325, 0.14]]),
+    around([[0.034, 0.534, 0.345], [0.07, 0.496, 0.343], [0.086, 0.44, 0.322], [0.066, 0.39, 0.282], [0, 0.37, 0.265]]),
+    around([[0.022, 0.522, 0.372], [0.042, 0.494, 0.372], [0.05, 0.452, 0.354], [0.036, 0.415, 0.322], [0, 0.402, 0.31]]),
   ],
   open: [
-    around([[0.05, 0.575, 0.27], [0.116, 0.51, 0.25], [0.142, 0.42, 0.22], [0.112, 0.335, 0.14], [0, 0.318, 0.1]]),
-    around([[0.038, 0.538, 0.355], [0.094, 0.492, 0.358], [0.114, 0.41, 0.346], [0.098, 0.32, 0.316], [0, 0.296, 0.3]]),
-    around([[0.028, 0.522, 0.382], [0.074, 0.478, 0.394], [0.092, 0.404, 0.386], [0.076, 0.334, 0.364], [0, 0.318, 0.354]]),
+    around([[0.05, 0.57, 0.27], [0.125, 0.5, 0.25], [0.142, 0.42, 0.2], [0.085, 0.36, 0.1], [0, 0.345, 0.06]]),
+    around([[0.034, 0.534, 0.345], [0.082, 0.494, 0.343], [0.102, 0.415, 0.326], [0.084, 0.342, 0.284], [0, 0.32, 0.268]]),
+    around([[0.022, 0.522, 0.372], [0.062, 0.484, 0.374], [0.08, 0.41, 0.356], [0.064, 0.35, 0.322], [0, 0.336, 0.312]]),
   ],
 };
 
@@ -86,17 +87,13 @@ export function makeChihuahuaHead(jaw: 'shut' | 'open' = 'shut') {
   faces.poly(c.furMid, rings[6]);
 
   const [root, lip, tip] = muzzle[jaw];
-  // 눈이 옆면에 묻어나지 않게 그림은 입 둘레부터 입힌다. 아래턱 쪽은 한 톤 어둡다
-  for (let i = 0; i < root.length; i++) {
-    const n = (i + 1) % root.length;
-    faces.poly(i === 2 || i === 3 || i === 4 || i === 5 ? c.furMid : c.fur, [root[i], lip[i], lip[n], root[n]]);
-  }
-  faces.band('#ffffff', lip, tip, true, faceUv).poly('#ffffff', tip, faceUv);
+  // 눈이 옆면에 묻어나지 않게 그림은 입 둘레부터 입힌다
+  faces.band(c.fur, root, lip).band('#ffffff', lip, tip, true, faceUv).poly('#ffffff', tip, faceUv);
 
   // 위가 넓은 코. 주둥이 끝의 윗모서리에 얹힌다
   const nose = (z: number, k: number): V[] =>
-    [[-0.034, 0.028], [0.034, 0.028], [0.047, 0.012], [0.042, -0.01], [0.014, -0.03], [-0.014, -0.03], [-0.042, -0.01], [-0.047, 0.012]].map(([x, y]) => [x * k, 0.522 + y * k, z] as const);
-  faces.band(c.dark, nose(0.35, 1), nose(0.396, 1)).band(c.dark, nose(0.396, 1), nose(0.411, 0.68)).poly(c.dark, nose(0.411, 0.68));
+    [[-0.034, 0.028], [0.034, 0.028], [0.047, 0.012], [0.042, -0.01], [0.014, -0.03], [-0.014, -0.03], [-0.042, -0.01], [-0.047, 0.012]].map(([x, y]) => [x * k, 0.518 + y * k, z] as const);
+  faces.band(c.dark, nose(0.34, 0.82), nose(0.386, 0.86)).band(c.dark, nose(0.386, 0.86), nose(0.402, 0.56)).poly(c.dark, nose(0.402, 0.56));
   return faces.build(neck);
 }
 
@@ -318,27 +315,27 @@ function makeFace(mood: ChihuahuaMood) {
       // 앙다문 톱니
       ctx.fillStyle = c.white;
       ctx.beginPath();
-      ctx.roundRect(-98, 372, 196, 86, 20);
+      ctx.roundRect(-72, 386, 144, 68, 18);
       ctx.fill();
-      const teeth = 6;
-      const zig = Array.from({ length: teeth * 2 + 1 }, (_, i): P => [-96 + (i * 192) / (teeth * 2), i % 2 ? 398 : 432]);
+      const teeth = 5;
+      const zig = Array.from({ length: teeth * 2 + 1 }, (_, i): P => [-70 + (i * 140) / (teeth * 2), i % 2 ? 406 : 434]);
       ctx.strokeStyle = c.gum;
-      ctx.lineWidth = 15;
+      ctx.lineWidth = 12;
       ctx.lineJoin = 'miter';
       trace(zig);
       ctx.stroke();
     } else if (mood === 'bark') {
       // 활짝 벌린 입. 위에는 톱니, 아래에는 송곳니 두 개
-      const mouth: P[] = [[-76, 456], [76, 456], [88, 400], [80, 336], [58, 322], [-58, 322], [-80, 336], [-88, 400]];
+      const mouth: P[] = [[-76, 456], [76, 456], [88, 400], [78, 354], [56, 340], [-56, 340], [-78, 354], [-88, 400]];
       shape(c.mouth, mouth);
       ctx.save();
       trace(mouth);
       ctx.clip();
-      oval(c.tongue, 0, 330, 64, 40);
+      oval(c.tongue, 0, 346, 60, 36);
       ctx.restore();
       const teeth = 5;
       shape(c.white, [[-78, 454], ...Array.from({ length: teeth * 2 + 1 }, (_, i): P => [-78 + (i * 156) / (teeth * 2), i % 2 ? (i === 1 || i === teeth * 2 - 1 ? 402 : 418) : 446]), [78, 454]]);
-      for (const s of [1, -1]) shape(c.white, [[76, 326], [44, 320], [60, 366]], s);
+      for (const s of [1, -1]) shape(c.white, [[74, 344], [44, 338], [59, 380]], s);
     }
     ctx.restore();
     ctx.fillStyle = '#ffffff';
