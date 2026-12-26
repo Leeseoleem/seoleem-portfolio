@@ -224,7 +224,7 @@ export function Player() {
             position={pivots[part]}
             geometry={geometry[part]}
           >
-            <meshLambertMaterial ref={part === 'head' ? face : undefined} map={maps.plain} vertexColors flatShading side={DoubleSide} />
+            <meshLambertMaterial ref={part === 'head' ? face : undefined} map={maps.plain} vertexColors side={DoubleSide} />
             {part === 'head' &&
               (['joy', 'startle'] as const).map((kind) => (
                 <Sparks

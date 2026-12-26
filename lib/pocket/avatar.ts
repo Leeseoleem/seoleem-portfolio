@@ -1,9 +1,9 @@
 import { CanvasTexture, SRGBColorSpace, type BufferGeometry } from 'three';
-import { Faces, mirror, ring, uvAt, type V } from './faces';
+import { Faces, mirror, plump, ring, tube, uvAt, type V } from './faces';
 import { pocketPalette } from './palette';
 
 // 캐릭터의 면을 꼭짓점 단위로 직접 짠다. 앞은 +z, 발바닥이 y=0, 키는 1.2다.
-// 재질은 면마다 각이 보이게(flatShading) 쓰는 것을 전제로 하고, 색은 면마다 꼭짓점 색으로 준다.
+// 색은 면마다 꼭짓점 색으로 준다.
 
 const c = pocketPalette.me;
 
@@ -126,15 +126,20 @@ function makeTorso() {
   const neck = ring(10, 0.65, 0.1, 0.095, 0.07);
   neck[0] = [0, 0.622, 0.108];
   const collar = ring(10, 0.603, 0.135, 0.118, 0.085);
-  const waist = ring(10, 0.383, 0.21, 0.178, 0.163);
-  const hem = ring(10, 0.304, 0.176, 0.152, 0.142);
+  const chest = ring(10, 0.5, 0.176, 0.152, 0.132);
+  const waist = ring(10, 0.375, 0.208, 0.177, 0.163);
+  const band = ring(10, 0.345, 0.186, 0.16, 0.148);
+  const hem = ring(10, 0.302, 0.18, 0.155, 0.144);
 
   faces.poly(c.skin, ring(8, 0.645, 0.07, 0.088, 0.06));
   faces.poly(c.skin, [[-0.055, 0.66, 0.075], [0, 0.615, 0.104], [0.055, 0.66, 0.075]]);
   faces.band(c.hoodie, neck, collar);
-  faces.band('#ffffff', front(collar), front(waist), false, hoodieUv);
-  faces.band(c.hoodie, rest(collar), rest(waist), false);
-  faces.band(c.hoodieDark, waist, hem);
+  for (const [upper, lower] of [[collar, chest], [chest, waist]]) {
+    faces.band('#ffffff', front(upper), front(lower), false, hoodieUv);
+    faces.band(c.hoodie, rest(upper), rest(lower), false);
+  }
+  // 옷감이 불룩하게 접힌 뒤 시보리로 모인다
+  faces.band(c.hoodieDark, waist, band).band(c.hoodieDark, band, hem);
   faces.poly(c.hoodieDark, hem);
 
   // 등에 늘어진 모자. 어깨에서 시작해 등 가운데가 가장 깊다
@@ -144,11 +149,8 @@ function makeTorso() {
       const deep = Math.sin(a);
       return [Math.cos(a) * w, y - drop * deep, z - out * deep] as const;
     });
-  const folds = [fold(0.088, 0.65, 0, 0.02, 0.09), fold(0.134, 0.615, 0.025, 0.02, 0.185), fold(0.142, 0.59, 0.07, 0.01, 0.18), fold(0.128, 0.565, 0.115, 0, 0.158), fold(0.1, 0.56, 0.12, 0, 0.08)];
-  faces.band(c.hoodie, folds[0], folds[1], false);
-  faces.band(c.hoodieDark, folds[1], folds[2], false);
-  faces.band(c.hoodie, folds[2], folds[3], false);
-  faces.band(c.hoodieDark, folds[3], folds[4], false);
+  const folds = [fold(0.09, 0.655, 0, 0.02, 0.085), fold(0.128, 0.648, 0.006, 0.022, 0.15), fold(0.15, 0.618, 0.04, 0.014, 0.182), fold(0.146, 0.585, 0.082, 0.004, 0.182), fold(0.122, 0.56, 0.115, 0, 0.15), fold(0.09, 0.555, 0.11, 0, 0.09)];
+  for (let i = 0; i < folds.length - 1; i++) faces.band(i < 3 ? c.hoodie : c.hoodieDark, folds[i], folds[i + 1], false);
 
   return faces.build(pivots.torso);
 }
@@ -160,21 +162,25 @@ function makeArm(s: number) {
   const to: V = [0.232, 0.374, 0.008];
   const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
   const along = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
-  const loop = (t: number, r: number, depth: number, n = 6): V[] =>
+  const at = (t: number, side: number, z: number): V =>
+    mirror([from[0] + along[0] * t - along[1] * side, from[1] + along[1] * t + along[0] * side, from[2] + z], s);
+  const loop = (t: number, r: number, depth: number, n = 8): V[] =>
     Array.from({ length: n }, (_, i) => {
       const a = ((i + 0.5) / n) * Math.PI * 2;
-      const side = Math.cos(a) * r;
-      return mirror([from[0] + along[0] * t - along[1] * side, from[1] + along[1] * t + along[0] * side, from[2] + Math.sin(a) * depth], s);
+      return at(t, Math.cos(a) * r, Math.sin(a) * depth);
     });
-  const shoulder = loop(0, 0.036, 0.05);
-  const cuff = loop(length - 0.035, 0.046, 0.058);
-  const wrist = loop(length, 0.046, 0.058);
-  faces.poly(c.hoodie, shoulder);
-  faces.band(c.hoodie, shoulder, cuff).band(c.hoodieLight, cuff, wrist);
+  // 소매는 손목 앞에서 부풀었다가 시보리에서 모인다
+  const sleeve = [loop(0, 0.036, 0.05), loop(length * 0.45, 0.046, 0.058), loop(length - 0.05, 0.052, 0.063), loop(length - 0.028, 0.044, 0.054)];
+  const wrist = loop(length, 0.044, 0.053);
+  faces.poly(c.hoodie, sleeve[0]);
+  for (let i = 0; i < 3; i++) faces.band(c.hoodie, sleeve[i], sleeve[i + 1]);
+  faces.band(c.hoodieLight, sleeve[3], wrist).poly(c.hoodieLight, wrist);
 
-  const palm = [loop(length - 0.004, 0.047, 0.05), loop(length + 0.036, 0.066, 0.068), loop(length + 0.074, 0.054, 0.054), loop(length + 0.096, 0.024, 0.026)];
-  for (let i = 0; i < 3; i++) faces.band(c.skin, palm[i], palm[i + 1]);
-  faces.poly(c.skin, palm[3]);
+  const palm = [loop(length - 0.006, 0.04, 0.044), loop(length + 0.022, 0.058, 0.06), loop(length + 0.052, 0.06, 0.062), loop(length + 0.08, 0.046, 0.048), loop(length + 0.094, 0.022, 0.024)];
+  for (let i = 0; i < palm.length - 1; i++) faces.band(c.skin, palm[i], palm[i + 1]);
+  faces.poly(c.skin, palm[palm.length - 1]);
+  // 앞쪽으로 살짝 솟은 엄지
+  tube(faces, [{ at: at(length + 0.012, -0.018, 0.038), r: 0.016 }, { at: at(length + 0.036, -0.026, 0.06), r: 0.02 }, { at: at(length + 0.062, -0.026, 0.067), r: 0.018 }, { at: at(length + 0.076, -0.024, 0.066), r: 0.007 }], [c.skin, c.skin, c.skin]);
   return faces.build(s > 0 ? pivots.armL : pivots.armR);
 }
 
@@ -182,19 +188,19 @@ function makeLeg(s: number) {
   const faces = new Faces();
   const x0 = s * 0.0705;
   const at = (points: V[]) => points.map(([x, y, z]) => [x + x0, y, z] as const);
-  const trouser = (y: number, back: number): V[] =>
-    at([[-0.036, y, 0.094], [0.036, y, 0.094], [0.068, y, 0.05], [0.068, y, -0.045], [0.036, y, back], [-0.036, y, back], [-0.068, y, -0.045], [-0.068, y, 0.05]]);
-  faces.band(c.jeans, trouser(0.35, -0.078), trouser(0.2, -0.081));
-  faces.band(c.jeansLight, trouser(0.2, -0.081), trouser(0.066, -0.084));
+  const trouser = (y: number, r: number) => at(plump(10, y, 0.068 * r, -0.08 * r, 0.09 * r, 0.75));
+  faces.band(c.jeans, trouser(0.35, 1), trouser(0.21, 0.98)).band(c.jeansLight, trouser(0.21, 0.98), trouser(0.108, 0.97));
+  // 한 단 접은 밑단
+  faces.band(c.jeansLight, trouser(0.108, 0.97), trouser(0.106, 1.07)).band(c.jeans, trouser(0.106, 1.07), trouser(0.066, 1.08)).poly(c.jeans, trouser(0.066, 1.08));
 
-  const foot = (y: number): V[] => at([[-0.0695, y, -0.088], [0.0695, y, -0.088], [0.0695, y, 0.095], [0.043, y, 0.138], [-0.043, y, 0.138], [-0.0695, y, 0.095]]);
-  faces.poly(c.shoe, foot(0));
-  faces.band(c.shoe, foot(0), foot(0.022)).band(c.shoeStripe, foot(0.022), foot(0.06));
-  const top = at([[-0.055, 0.092, -0.086], [0.055, 0.092, -0.086], [0.055, 0.092, 0.07], [0.036, 0.092, 0.098], [-0.036, 0.092, 0.098], [-0.055, 0.092, 0.07]]);
-  faces.band(c.shoe, foot(0.06), top).poly(c.shoe, top);
-  // 앞코의 흰 고무
-  faces.poly(c.shoe, at([[-0.043, 0.02, 0.1395], [0.043, 0.02, 0.1395], [0.034, 0.042, 0.1395], [-0.034, 0.042, 0.1395]]));
-  for (const k of [1, -1]) faces.poly(c.shoe, at([[k * 0.043, 0.02, 0.1395], [k * 0.066, 0.02, 0.103], [k * 0.034, 0.042, 0.1395]]));
+  // 앞코가 둥근 운동화. 흰 밑창 위로 검은 띠를 두르고 앞코만 희게 남긴다
+  const foot = (y: number, r = 1): V[] =>
+    at([[0, 0.142], [0.034, 0.134], [0.06, 0.104], [0.0695, 0.055], [0.068, -0.055], [0.048, -0.09], [-0.048, -0.09], [-0.068, -0.055], [-0.0695, 0.055], [-0.06, 0.104], [-0.034, 0.134]].map(([x, z]) => [x * r, y, 0.045 + (z - 0.045) * r] as const));
+  const toe = (points: V[]) => [...points.slice(9), ...points.slice(0, 3)];
+  const heel = (points: V[]) => points.slice(2, 10);
+  faces.poly(c.shoe, foot(0, 0.97)).band(c.shoe, foot(0, 0.97), foot(0.022));
+  faces.band(c.shoe, toe(foot(0.022)), toe(foot(0.058, 0.98)), false).band(c.shoeStripe, heel(foot(0.022)), heel(foot(0.058, 0.98)), false);
+  faces.band(c.shoe, foot(0.058, 0.98), foot(0.082, 0.84)).band(c.shoe, foot(0.082, 0.84), foot(0.096, 0.6)).poly(c.shoe, foot(0.096, 0.6));
   return faces.build(s > 0 ? pivots.legL : pivots.legR);
 }
 

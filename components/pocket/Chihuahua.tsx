@@ -230,7 +230,7 @@ export function Chihuahua() {
     tail.current.rotation.z = calm ? Math.sin(t * (happy ? 18 : 4)) * (happy ? 0.6 : 0.3) : 0;
   });
 
-  const material = <meshLambertMaterial map={faces.calm} vertexColors flatShading side={DoubleSide} />;
+  const material = <meshLambertMaterial map={faces.calm} vertexColors side={DoubleSide} />;
   return (
     <group position={[...CUSHION_AT]} scale={SIZE}>
       <mesh geometry={geometry.cushion} rotation={[0, CAMERA_YAW, 0]}>
@@ -252,7 +252,7 @@ export function Chihuahua() {
             {material}
           </mesh>
           <mesh ref={head} geometry={geometry.headShut} position={chihuahuaPivots.headSitting}>
-            <meshLambertMaterial ref={face} map={faces.calm} vertexColors flatShading side={DoubleSide} />
+            <meshLambertMaterial ref={face} map={faces.calm} vertexColors side={DoubleSide} />
             <mesh ref={earL} geometry={geometry.earL} position={chihuahuaPivots.earL}>
               {material}
             </mesh>

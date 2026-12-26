@@ -1,5 +1,5 @@
 import { CanvasTexture, SRGBColorSpace } from 'three';
-import { Faces, mirror, ring, tube, uvAt, type V } from './faces';
+import { Faces, mirror, pad, plump, rib, ring, stack, tube, uvAt, type V } from './faces';
 import { pocketPalette } from './palette';
 
 // 치와와의 면. 앞은 +z, 바닥이 y=0, 네 발로 섰을 때 귀 끝까지의 키가 1이다. 방에 놓을 때 줄인다.
@@ -96,17 +96,17 @@ export function makeChihuahuaHead(jaw: 'shut' | 'open' = 'shut') {
   // 위가 넓은 코. 주둥이 끝의 윗모서리에 얹힌다
   const nose = (z: number, k: number): V[] =>
     [[-0.034, 0.028], [0.034, 0.028], [0.047, 0.012], [0.042, -0.01], [0.014, -0.03], [-0.014, -0.03], [-0.042, -0.01], [-0.047, 0.012]].map(([x, y]) => [x * k, 0.522 + y * k, z] as const);
-  faces.band(c.dark, nose(0.35, 1), nose(0.404, 1)).band(c.dark, nose(0.404, 1), nose(0.424, 0.7)).poly(c.dark, nose(0.424, 0.7));
+  faces.band(c.dark, nose(0.35, 1), nose(0.396, 1)).band(c.dark, nose(0.396, 1), nose(0.411, 0.68)).poly(c.dark, nose(0.411, 0.68));
   return faces.build(neck);
 }
 
-/** 크고 뾰족한 귀 한 짝. 옆에서 봐도 납작하지 않게 뒤로 두툼하다 */
+/** 크고 뾰족한 귀 한 짝. 밑동은 두툼하고 끝으로 갈수록 얇아진다 */
 export function makeChihuahuaEar(s: number) {
   const faces = new Faces();
   const loop = (points: V[]) => points.map((p) => mirror(p, s));
   const rim = loop([[0.08, 0.8, 0.05], [0.164, 0.92, 0.03], [0.385, 1, -0.08], [0.407, 0.779, -0.02], [0.34, 0.656, 0.035], [0.25, 0.6, 0.07]]);
   const inside = loop([[0.165, 0.77, 0.055], [0.23, 0.862, 0.02], [0.354, 0.93, -0.045], [0.369, 0.781, -0.015], [0.316, 0.69, 0.03], [0.25, 0.64, 0.068]]);
-  const back = loop([[0.09, 0.77, -0.11], [0.17, 0.87, -0.14], [0.345, 0.94, -0.14], [0.375, 0.77, -0.18], [0.32, 0.64, -0.15], [0.23, 0.58, -0.11]]);
+  const back = loop([[0.1, 0.77, -0.1], [0.18, 0.86, -0.1], [0.355, 0.955, -0.112], [0.372, 0.775, -0.105], [0.312, 0.65, -0.1], [0.23, 0.58, -0.1]]);
   faces.band(c.fur, rim, inside).poly(c.ear, inside);
   faces.band(c.fur, rim, back).poly(c.furMid, back);
   return faces.build(fromNeck(s > 0 ? chihuahuaPivots.earL : chihuahuaPivots.earR));
@@ -120,13 +120,6 @@ export function makeChihuahuaTongue() {
   return faces.build([0, 0, 0]);
 }
 
-/** 모서리를 깎은 네모 단면. 다리와 발이 각목처럼 보이지 않게 한다 */
-const pad = (s: number, y: number, x0: number, x1: number, z0: number, z1: number): V[] => {
-  const cx = (x1 - x0) * 0.3;
-  const cz = (z1 - z0) * 0.3;
-  return [[x0 + cx, z1], [x1 - cx, z1], [x1, z1 - cz], [x1, z0 + cz], [x1 - cx, z0], [x0 + cx, z0], [x0, z0 + cz], [x0, z1 - cz]].map(([x, z]) => mirror([x, y, z], s));
-};
-
 /** 위에서 받은 단면들에 발목, 앞으로 부푼 발, 오므린 발바닥을 이어 다리 하나를 만든다 */
 function leg(faces: Faces, s: number, upper: V[][], x0: number, x1: number, z0: number, z1: number) {
   const loops = [
@@ -136,29 +129,25 @@ function leg(faces: Faces, s: number, upper: V[][], x0: number, x1: number, z0: 
     pad(s, 0.018, x0, x1 + 0.004, z0 + 0.002, z1 + 0.02),
     pad(s, 0, x0 + 0.018, x1 - 0.016, z0 + 0.02, z1 - 0.004),
   ];
-  faces.poly(c.fur, loops[0]);
-  for (let i = 0; i < loops.length - 1; i++) faces.band(c.fur, loops[i], loops[i + 1]);
+  stack(faces, c.fur, loops);
 }
 
 /** 네 발로 선 몸. 화났을 때 쓴다 */
 export function makeChihuahuaStanding() {
   const faces = new Faces();
-  /** 몸통의 세로 단면. 등, 옆구리, 배 순서로 한 바퀴 돈다 */
-  const rib = (z: number, back: number, backW: number, side: number, belly: number): V[] => [
-    [backW, back, z],
-    [side, 0.235, z],
-    [side * 0.92, belly, z],
-    [-side * 0.92, belly, z],
-    [-side, 0.235, z],
-    [-backW, back, z],
-  ];
-  const ribs = [rib(0.13, 0.35, 0.085, 0.125, 0.15), rib(0.06, 0.385, 0.1, 0.168, 0.12), rib(-0.1, 0.385, 0.1, 0.166, 0.12), rib(-0.24, 0.355, 0.092, 0.17, 0.12), rib(-0.34, 0.27, 0.06, 0.125, 0.15)];
-  faces.poly(c.furMid, ribs[0]);
-  for (let i = 0; i < ribs.length - 1; i++) faces.band(c.fur, ribs[i], ribs[i + 1]);
-  faces.poly(c.fur, ribs[4]);
+  // 앞가슴과 엉덩이를 둥글게 오므린다
+  stack(faces, c.fur, [
+    rib(10, 0.172, 0.062, 0.262, 0.05),
+    rib(10, 0.142, 0.122, 0.262, 0.1),
+    rib(10, 0.05, 0.166, 0.26, 0.138),
+    rib(10, -0.1, 0.156, 0.258, 0.128),
+    rib(10, -0.23, 0.165, 0.258, 0.13),
+    rib(10, -0.32, 0.128, 0.26, 0.1),
+    rib(10, -0.352, 0.066, 0.262, 0.05),
+  ]);
   for (const s of [1, -1]) {
     for (const [z0, z1, f0, f1] of [[-0.035, 0.122, 0, 0.128], [-0.352, -0.2, -0.345, -0.225]] as const) {
-      leg(faces, s, [pad(s, 0.32, 0.05, 0.118, z0 + 0.02, z1 - 0.02), pad(s, 0.2, 0.046, 0.18, z0, z1)], 0.052, 0.164, f0, f1);
+      leg(faces, s, [pad(s, 0.31, 0.05, 0.118, z0 + 0.03, z1 - 0.03), pad(s, 0.2, 0.046, 0.17, z0 + 0.004, z1 - 0.004)], 0.052, 0.164, f0, f1);
     }
   }
   return faces.build([0, 0, 0]);
@@ -167,22 +156,24 @@ export function makeChihuahuaStanding() {
 /** 엉덩이를 대고 앉은 몸. 앞다리는 곧게 세우고 뒷다리는 옆으로 접었다 */
 export function makeChihuahuaSitting() {
   const faces = new Faces();
-  const loop = (y: number, w: number, front: number, back: number): V[] => {
-    const half: V[] = [[w * 0.55, y, front], [w, y, front - 0.06], [w, y, back + 0.09], [w * 0.5, y, back]];
-    return [...half, ...half.map((p) => mirror(p, -1)).reverse()];
-  };
-  const loops = [loop(0.53, 0.105, 0.09, -0.11), loop(0.4, 0.14, 0.125, -0.19), loop(0.25, 0.16, 0.115, -0.3), loop(0.12, 0.165, 0.07, -0.365), loop(0, 0.145, 0.02, -0.34)];
-  faces.poly(c.fur, loops[0]).band(c.furMid, loops[0], loops[1]);
-  for (let i = 1; i < loops.length - 1; i++) faces.band(c.fur, loops[i], loops[i + 1]);
+  const loops = [
+    plump(10, 0.53, 0.105, -0.11, 0.09),
+    plump(10, 0.42, 0.138, -0.175, 0.125),
+    plump(10, 0.27, 0.16, -0.285, 0.12),
+    plump(10, 0.13, 0.172, -0.365, 0.08),
+    plump(10, 0.04, 0.162, -0.372, 0.04),
+    plump(10, 0, 0.135, -0.34, 0.01),
+  ];
+  faces.band(c.furMid, loops[0], loops[1]);
+  stack(faces, c.fur, loops.slice(1));
   for (const s of [1, -1]) {
     leg(faces, s, [pad(s, 0.38, 0.04, 0.125, -0.02, 0.118), pad(s, 0.24, 0.034, 0.152, -0.01, 0.136)], 0.036, 0.146, 0.004, 0.132);
     // 접은 뒷다리와 앞으로 나온 발
+    // 허벅지는 바깥으로 갈수록 줄어드는 윤곽을 겹쳐 볼록하게 만든다
     const thigh = (x: number, k: number): V[] =>
-      [[0.1, 0], [0.1, 0.1], [0.05, 0.21], [-0.04, 0.26], [-0.13, 0.22], [-0.17, 0.1], [-0.15, 0]].map(([z, y]) => mirror([x, y * k, -0.2 + z * k], s));
-    faces.band(c.furMid, thigh(0.12, 1), thigh(0.205, 0.86)).poly(c.fur, thigh(0.205, 0.86));
-    const toe = [pad(s, 0.085, 0.135, 0.2, -0.22, 0.01), pad(s, 0.05, 0.122, 0.226, -0.24, 0.045), pad(s, 0.018, 0.122, 0.224, -0.24, 0.043), pad(s, 0, 0.138, 0.206, -0.22, 0.02)];
-    faces.poly(c.fur, toe[0]);
-    for (let i = 0; i < toe.length - 1; i++) faces.band(c.fur, toe[i], toe[i + 1]);
+      [[0.12, 0.03], [0.115, 0.11], [0.065, 0.2], [-0.02, 0.24], [-0.11, 0.205], [-0.155, 0.11], [-0.14, 0.03], [-0.02, 0]].map(([z, y]) => mirror([x, 0.105 + (y - 0.105) * k, -0.2 + (z + 0.02) * k], s));
+    stack(faces, c.fur, [thigh(0.08, 0.96), thigh(0.15, 1), thigh(0.192, 0.86), thigh(0.214, 0.56)]);
+    stack(faces, c.fur, [pad(s, 0.082, 0.13, 0.196, -0.2, 0.012), pad(s, 0.05, 0.114, 0.218, -0.22, 0.045), pad(s, 0.018, 0.114, 0.216, -0.22, 0.043), pad(s, 0, 0.13, 0.2, -0.2, 0.02)]);
   }
   return faces.build([0, 0, 0]);
 }
@@ -215,12 +206,14 @@ export function makeChihuahuaTail() {
   tube(
     faces,
     [
-      { at: [0, 0, 0.03], r: 0.045 },
-      { at: [0, 0.02, -0.08], r: 0.062 },
-      { at: [0, 0.1, -0.13], r: 0.055 },
-      { at: [0, 0.2, -0.12], r: 0.012 },
+      { at: [0, -0.01, 0.04], r: 0.04 },
+      { at: [0, 0.005, -0.04], r: 0.05 },
+      { at: [0, 0.045, -0.105], r: 0.053 },
+      { at: [0, 0.115, -0.14], r: 0.047 },
+      { at: [0, 0.18, -0.135], r: 0.033 },
+      { at: [0, 0.225, -0.105], r: 0.01 },
     ],
-    [c.fur, c.fur, c.fur, c.fur],
+    [c.fur, c.fur, c.fur, c.fur, c.fur],
   );
   return faces.build([0, 0, 0]);
 }

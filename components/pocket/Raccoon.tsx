@@ -166,7 +166,7 @@ export function Raccoon() {
     }
   });
 
-  const material = <meshLambertMaterial map={faces.awake} vertexColors flatShading side={DoubleSide} />;
+  const material = <meshLambertMaterial map={faces.awake} vertexColors side={DoubleSide} />;
   return (
     <group ref={root} position={[RACCOON_AT[0], FLOOR, RACCOON_AT[1]]} scale={SIZE}>
       <group position={[0, 0, -0.1]}>
@@ -180,7 +180,7 @@ export function Raccoon() {
           {material}
         </mesh>
         <mesh ref={head} geometry={geometry.head} position={raccoonPivots.head}>
-          <meshLambertMaterial ref={face} map={faces.awake} vertexColors flatShading side={DoubleSide} />
+          <meshLambertMaterial ref={face} map={faces.awake} vertexColors side={DoubleSide} />
           <mesh ref={ticket} position={[RACCOON_MOUTH[0], RACCOON_MOUTH[1] - 0.13, RACCOON_MOUTH[2] + 0.06]} visible={false}>
             <planeGeometry args={[0.6, 0.3]} />
             <meshBasicMaterial map={ticketMap} alphaTest={0.5} side={DoubleSide} />
@@ -198,7 +198,7 @@ export function Raccoon() {
           {material}
         </mesh>
         <mesh ref={sleeper} geometry={geometry.head} position={[...CURLED_HEAD]} rotation={[...CURLED_TILT]}>
-          <meshLambertMaterial map={faces.asleep} vertexColors flatShading side={DoubleSide} />
+          <meshLambertMaterial map={faces.asleep} vertexColors side={DoubleSide} />
         </mesh>
         <group ref={zs}>
           {letters.map(({ x, y, size }) => (

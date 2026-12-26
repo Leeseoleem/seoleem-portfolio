@@ -1,5 +1,5 @@
 import { CanvasTexture, SRGBColorSpace } from 'three';
-import { Faces, mirror, ring, tube, uvAt, type V } from './faces';
+import { Faces, mirror, pad, rib, ring, stack, tube, uvAt, type V } from './faces';
 import { pocketPalette } from './palette';
 
 // 너구리의 면. 앞은 +z, 바닥이 y=0, 서 있을 때 키가 1이다. 방에 놓을 때 줄인다.
@@ -45,14 +45,14 @@ export function makeRaccoonHead() {
   for (const s of [1, -1]) {
     const m = (p: V) => mirror(p, s);
     // 귀. 앞은 테두리와 분홍 속살, 뒤는 두툼한 등
-    const rim = [m([0.05, 0.86, 0.06]), m([0.19, 1, 0.07]), m([0.341, 0.951, 0.04]), m([0.41, 0.79, 0.01]), m([0.408, 0.672, 0])];
-    const inside = [m([0.108, 0.85, 0.09]), m([0.19, 0.93, 0.06]), m([0.281, 0.898, 0.04]), m([0.318, 0.765, 0.05])];
+    const rim = [[0.05, 0.84, 0.06], [0.095, 0.945, 0.068], [0.185, 1, 0.07], [0.285, 0.985, 0.055], [0.365, 0.92, 0.035], [0.41, 0.8, 0.01], [0.408, 0.672, 0]].map(([x, y, z]) => m([x, y, z]));
+    const inside = [[0.115, 0.84, 0.1], [0.142, 0.9, 0.074], [0.2, 0.93, 0.058], [0.265, 0.908, 0.046], [0.312, 0.85, 0.044], [0.328, 0.76, 0.05]].map(([x, y, z]) => m([x, y, z]));
     faces.poly(c.earInner, [m([0.2, 0.76, 0.12]), ...inside]);
-    faces.band(c.dark, rim.slice(0, 4), inside, false);
-    faces.poly(c.dark, [rim[3], rim[4], inside[3]]);
-    const spine = [m([0.07, 0.83, -0.12]), m([0.19, 0.95, -0.1]), m([0.32, 0.9, -0.12]), m([0.385, 0.77, -0.14]), m([0.38, 0.665, -0.13])];
+    faces.band(c.dark, rim.slice(0, 6), inside, false);
+    faces.poly(c.dark, [rim[5], rim[6], inside[5]]);
+    const spine = [[0.08, 0.82, -0.07], [0.12, 0.905, -0.055], [0.195, 0.955, -0.05], [0.28, 0.94, -0.055], [0.345, 0.88, -0.062], [0.385, 0.775, -0.07], [0.385, 0.68, -0.07]].map(([x, y, z]) => m([x, y, z]));
     faces.band(c.dark, rim, spine, false);
-    faces.poly(c.dark, [m([0.21, 0.7, -0.24]), ...spine]);
+    faces.poly(c.dark, [m([0.22, 0.7, -0.08]), ...spine]);
   }
 
   // 주둥이. 얼굴에 박힌 밑동에서 코끝으로 좁아진다
@@ -71,31 +71,36 @@ export function makeRaccoonHead() {
     faces.poly(i === 0 || i >= end.length - 2 ? c.muzzle : c.muzzleDark, [bridge, end[i], end[j]]);
   }
   const nose = (z: number, k: number): V[] => half([[0.036 * k, 0.483 + 0.033 * k, z], [0.054 * k, 0.483, z], [0.036 * k, 0.483 - 0.033 * k, z], [0, 0.483 - 0.034 * k, z]]);
-  faces.band(c.nose, nose(0.42, 1.1), nose(0.49, 0.95)).poly(c.nose, nose(0.49, 0.95));
+  faces.band(c.nose, nose(0.42, 1.12), nose(0.468, 1.08)).band(c.nose, nose(0.468, 1.08), nose(0.484, 0.7)).poly(c.nose, nose(0.484, 0.7));
   return faces.build(raccoonPivots.head);
 }
 
 export function makeRaccoonBody() {
   const faces = new Faces();
-  // 앞가슴에서 엉덩이까지 z를 따라 세운 고리
-  const slice = (z: number, w: number, top: number, bottom: number): V[] =>
-    [[0, top], [0.6, top - 0.03], [1, top - 0.14], [0.9, bottom + 0.04], [0.5, bottom], [-0.5, bottom], [-0.9, bottom + 0.04], [-1, top - 0.14], [-0.6, top - 0.03]].map(([x, y]) => [x * w, y, z] as const);
-  const slices = [slice(0.09, 0.2, 0.36, 0.13), slice(0.03, 0.258, 0.42, 0.11), slice(-0.24, 0.258, 0.45, 0.1), slice(-0.4, 0.24, 0.46, 0.11), slice(-0.46, 0.17, 0.42, 0.17)];
-  for (let i = 0; i < slices.length - 1; i++) {
-    for (let k = 0; k < 9; k++) {
-      const n = (k + 1) % 9;
-      faces.poly(k < 2 || k > 6 ? c.fur : c.furDark, [slices[i][k], slices[i + 1][k], slices[i + 1][n], slices[i][n]]);
+  // 앞가슴에서 엉덩이까지 z를 따라 세운 고리. 양 끝을 둥글게 오므리고 배 쪽은 어둡다
+  const n = 12;
+  const ribs = [
+    rib(n, 0.135, 0.1, 0.24, 0.055),
+    rib(n, 0.1, 0.19, 0.245, 0.115),
+    rib(n, 0.01, 0.256, 0.268, 0.16),
+    rib(n, -0.2, 0.268, 0.278, 0.176),
+    rib(n, -0.37, 0.246, 0.284, 0.168),
+    rib(n, -0.46, 0.17, 0.29, 0.115),
+    rib(n, -0.495, 0.08, 0.292, 0.055),
+  ];
+  faces.poly(c.furDark, ribs[0]).poly(c.fur, ribs[ribs.length - 1]);
+  for (let i = 0; i < ribs.length - 1; i++) {
+    for (let k = 0; k < n; k++) {
+      const next = (k + 1) % n;
+      faces.poly(k < 3 || k > 8 ? c.fur : c.furDark, [ribs[i][k], ribs[i + 1][k], ribs[i + 1][next], ribs[i][next]]);
     }
   }
-  faces.poly(c.furDark, slices[0]).poly(c.furDark, slices[4]);
-
-  const leg = (x: number, z: number) => {
-    const ringAt = (y: number, w: number, d: number): V[] => [[-w, y, z + d], [w, y, z + d], [w, y, z - d], [-w, y, z - d]].map(([px, py, pz]) => [px + x, py, pz] as const);
-    faces.band(c.dark, ringAt(0.15, 0.1, 0.1), ringAt(0, 0.08, 0.065)).poly(c.dark, ringAt(0, 0.08, 0.065));
-  };
+  // 짧은 다리와 앞으로 조금 나온 둥근 발
   for (const s of [1, -1]) {
-    leg(s * 0.138, -0.02);
-    leg(s * 0.138, -0.36);
+    for (const z of [-0.02, -0.36]) {
+      const foot = (y: number, r: number, toe: number) => pad(s, y, 0.138 - r, 0.138 + r, z - r, z + r + toe);
+      stack(faces, c.dark, [foot(0.22, 0.07, 0), foot(0.15, 0.093, 0), foot(0.075, 0.084, 0.006), foot(0.045, 0.092, 0.026), foot(0.016, 0.09, 0.026), foot(0, 0.07, 0.014)]);
+    }
   }
   return faces.build([0, 0, 0]);
 }
@@ -121,10 +126,10 @@ export function makeRaccoonTail() {
 export function makeRaccoonCurl() {
   const faces = new Faces();
   const [x0, z0] = [0.2, -0.12];
-  const loop = (y: number, w: number, d: number) => ring(10, y, w, d, d).map(([x, py, z]) => [x + x0, py, z + z0] as const);
-  const loops = [loop(0.5, 0.2, 0.17), loop(0.4, 0.38, 0.32), loop(0.22, 0.47, 0.4), loop(0.06, 0.43, 0.36), loop(0, 0.36, 0.3)];
+  const loop = (y: number, w: number, d: number) => ring(12, y, w, d, d).map(([x, py, z]) => [x + x0, py, z + z0] as const);
+  const loops = [loop(0.515, 0.12, 0.1), loop(0.475, 0.27, 0.23), loop(0.38, 0.4, 0.34), loop(0.22, 0.47, 0.4), loop(0.07, 0.445, 0.375), loop(0, 0.37, 0.31)];
   faces.poly(c.fur, loops[0]);
-  for (let i = 0; i < loops.length - 1; i++) faces.band(i < 2 ? c.fur : c.furDark, loops[i], loops[i + 1]);
+  for (let i = 0; i < loops.length - 1; i++) faces.band(i < 3 ? c.fur : c.furDark, loops[i], loops[i + 1]);
   tube(
     faces,
     [

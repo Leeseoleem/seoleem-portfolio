@@ -1,5 +1,6 @@
-import { Color, Euler, Matrix4, Quaternion, Vector3 } from 'three';
+import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { Faces, type V } from './faces';
+import type { Softness } from './soften';
 
 // 가구를 캐릭터와 같은 방식(면을 직접 짜고 모서리를 깎는 방식)으로 만드는 도구.
 // 고리는 위(또는 앞)에서 볼 때 반시계 방향으로 돌고, 위에서 아래(앞에서 뒤)로 잇는다.
@@ -8,6 +9,12 @@ type Tint = string | readonly string[];
 
 /** 면이 보는 쪽에 따른 농담. 앞은 밝고 옆과 아래는 어둡다 */
 const TONES = { right: 0.88, left: 0.82, up: 1.05, down: 0.7, front: 0.98, back: 0.84 } as const;
+
+/** 가구의 명암. 깎은 모서리는 각을 남기고, 둥근 것의 옆면만 잇는다 */
+const SOFT: Softness = { crease: 40, amount: 0.85 };
+
+const tone = ({ x, y, z }: Vector3) =>
+  x * x * (x > 0 ? TONES.right : TONES.left) + y * y * (y > 0 ? TONES.up : TONES.down) + z * z * (z > 0 ? TONES.front : TONES.back);
 
 const UP = new Vector3(0, 1, 0);
 const ONE = new Vector3(1, 1, 1);
@@ -42,7 +49,6 @@ export class Carver {
   private matrix = new Matrix4();
   private readonly a = new Vector3();
   private readonly b = new Vector3();
-  private readonly color = new Color();
 
   /** 안에서 그리는 것을 통째로 옮기고 돌린다 */
   place({ at = [0, 0, 0], turn = [0, 0, 0] }: Placed, draw: () => void) {
@@ -53,7 +59,7 @@ export class Carver {
     return this;
   }
 
-  /** 평평한 면 하나. 보는 쪽에 따라 농담을 준다 */
+  /** 평평한 면 하나 */
   face(color: string, points: readonly V[]) {
     const moved = points.map((p) => new Vector3(...p).applyMatrix4(this.matrix));
     const normal = new Vector3();
@@ -61,11 +67,7 @@ export class Carver {
       normal.add(this.a.subVectors(moved[i], moved[0]).cross(this.b.subVectors(moved[i + 1], moved[0])));
     }
     if (normal.lengthSq() < 1e-14) return this;
-    normal.normalize();
-    const { x, y, z } = normal;
-    const tone = x * x * (x > 0 ? TONES.right : TONES.left) + y * y * (y > 0 ? TONES.up : TONES.down) + z * z * (z > 0 ? TONES.front : TONES.back);
-    this.color.set(color).multiplyScalar(tone);
-    this.faces.poly(`#${this.color.getHexString()}`, moved.map((p) => [p.x, p.y, p.z] as const));
+    this.faces.poly(color, moved.map((p) => [p.x, p.y, p.z] as const));
     return this;
   }
 
@@ -137,6 +139,6 @@ export class Carver {
   }
 
   build() {
-    return this.faces.build([0, 0, 0]);
+    return this.faces.build([0, 0, 0], { soft: SOFT, tone });
   }
 }
