@@ -6,7 +6,7 @@ interface Graft {
   /** 고리 사이의 띠(j)와 둘레의 칸(i)마다 칠할 색 */
   color: string | ((j: number, i: number) => string);
   /** 몸에 닿으며 벌어지는 면의 색. 정하지 않으면 이어진 칸의 색을 쓴다 */
-  foot?: string;
+  foot?: string | ((i: number) => string);
   /** 몸에서 이만큼 떨어진 곳부터 몸 쪽으로 벌어진다 */
   gap?: number;
   /** 몸에 닿으며 퍼지는 너비 */
@@ -24,6 +24,7 @@ const toV = ({ x, y, z }: Vector3): V => [x, y, z];
  */
 export function graft(faces: Faces, host: Surface, loops: V[][], { color, foot: footColor, gap = 0.03, spread = 0.035 }: Graft) {
   const paint = typeof color === 'string' ? () => color : color;
+  const footPaint = typeof footColor === 'string' ? () => footColor : footColor;
   const last = loops.length - 1;
   const n = loops[0].length;
   // 세로줄마다 바깥 끝에서 안으로 더듬어 몸에 닿기 직전의 자리를 찾는다
@@ -69,7 +70,7 @@ export function graft(faces: Faces, host: Surface, loops: V[][], { color, foot: 
     for (let k = 0; k < 3; k++) {
       for (let i = 0; i < n; i++) {
         const next = (i + 1) % n;
-        faces.poly(footColor ?? paint(Math.max(0, Math.min(last - 1, cuts[i].from)), i), [rings[i][k], rings[i][k + 1], rings[next][k + 1], rings[next][k]]);
+        faces.poly(footPaint?.(i) ?? paint(Math.max(0, Math.min(last - 1, cuts[i].from)), i), [rings[i][k], rings[i][k + 1], rings[next][k + 1], rings[next][k]]);
       }
     }
   });
