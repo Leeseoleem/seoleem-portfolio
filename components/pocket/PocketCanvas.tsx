@@ -3,10 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, createPortal, useFrame, useThree } from '@react-three/fiber';
 import {
+  BasicShadowMap,
   Color,
   HalfFloatType,
   MathUtils,
   Mesh,
+  MeshLambertMaterial,
+  NearestFilter,
   NoToneMapping,
   OrthographicCamera,
   PlaneGeometry,
@@ -22,6 +25,7 @@ import { usePocketStore } from '@/stores/usePocketStore';
 import { pocketPalette } from '@/lib/pocket/palette';
 import { CUSHION_AT, ROOM_D, ROOM_W, type ThingId } from '@/lib/pocket/layout';
 import { sideViewAt, waking } from '@/lib/pocket/waking';
+import { makeLawn } from '@/lib/pocket/textures';
 import { TOUCH_QUERY } from '@/lib/pocket/use-touch';
 import { closeupOf } from '@/lib/pocket/closeups';
 import { CAMERA_YAW, closeup, glance, heading, lens, orbit, player, roomCamera, roomClock } from '@/lib/pocket/runtime';
@@ -102,6 +106,35 @@ const OUTPUT_FRAGMENT = /* glsl */ `
     gl_FragColor = vec4(mix(vec3(gray), color, 1.1), 1.0);
   }
 `;
+
+/**
+ * 시험 중인 도트 화풍의 마지막 단계. 색 수를 줄이고 그 사이는 바둑판 점무늬로 섞는다.
+ * 2000년대 PC 게임처럼 대비와 채도를 높인다.
+ */
+const PIXEL_FRAGMENT = /* glsl */ `
+  uniform sampler2D uImage;
+  uniform vec2 uSize;
+  varying vec2 vUv;
+  float bayer2(vec2 a) {
+    a = floor(a);
+    return fract(a.x / 2.0 + a.y * a.y * 0.75);
+  }
+  void main() {
+    vec2 cell = floor(vUv * uSize);
+    vec3 color = pow(clamp(texture2D(uImage, (cell + 0.5) / uSize).rgb, 0.0, 1.0), vec3(0.4545));
+    color = mix(color, color * color * (3.0 - 2.0 * color), 0.45);
+    float gray = dot(color, vec3(0.299, 0.587, 0.114));
+    color = clamp(mix(vec3(gray), color, 1.32), 0.0, 1.0);
+    float dither = bayer2(cell * 0.5) * 0.25 + bayer2(cell);
+    gl_FragColor = vec4(floor(color * LEVELS + dither) / LEVELS, 1.0);
+  }
+`;
+/** 도트 화풍에서 점 하나의 크기(CSS 픽셀), 색 하나의 단계 수, 원근감을 누르는 정도 */
+const PIXEL = { dot: 2, dotTouch: 1.5, levels: 22, flatten: 5 } as const;
+/** 도트 화풍의 해. 한쪽에서 세게 비춰 그림자를 진하게 떨어뜨린다 */
+const PIXEL_SUN = { at: [5.5, 8, 4.5], sun: 3.6, sky: 1.15, reach: 6.5, map: 2048 } as const;
+/** 주소에 ?look=pixel을 붙이면 도트 화풍으로 그린다 */
+const isPixelLook = () => new URLSearchParams(window.location.search).get('look') === 'pixel';
 
 /** 말을 건 상대에게 다가가는 시간(초) */
 const CLOSEUP_SECONDS = 0.65;
@@ -215,7 +248,21 @@ class PocketPipeline {
   });
   private readonly screen: Mesh<PlaneGeometry, ShaderMaterial> = new Mesh(this.quad, this.outputMaterial);
 
-  constructor() {
+  private readonly pixelMaterial = new ShaderMaterial({
+    vertexShader: VERTEX,
+    fragmentShader: PIXEL_FRAGMENT,
+    defines: { LEVELS: PIXEL.levels.toFixed(1) },
+    uniforms: { uImage: { value: this.roomTarget.texture }, uSize: { value: new Vector2(1, 1) } },
+    depthTest: false,
+  });
+  private readonly fov = roomCamera.fov;
+  private readonly far = roomCamera.far;
+
+  constructor(private readonly pixel: boolean) {
+    if (pixel) {
+      this.roomTarget.samples = 0;
+      this.roomTarget.texture.minFilter = this.roomTarget.texture.magFilter = NearestFilter;
+    }
     this.room.background = new Color(pocketPalette.room.void);
     this.outputScene.add(this.screen);
   }
@@ -224,14 +271,15 @@ class PocketPipeline {
     const short = Math.min(width, height);
     const touch = window.matchMedia(TOUCH_QUERY).matches;
     const limit = Math.sqrt((touch ? PIXELS_MAX_TOUCH : PIXELS_MAX) / (width * height));
-    const scale = Math.min(dpr < 1.5 ? SUPERSAMPLE : 1, limit) * quality;
+    const scale = this.pixel ? 1 / ((touch ? PIXEL.dotTouch : PIXEL.dot) * dpr) : Math.min(dpr < 1.5 ? SUPERSAMPLE : 1, limit) * quality;
     const w = Math.max(1, Math.round(width * scale));
     const h = Math.max(1, Math.round(height * scale));
-    if (this.roomTarget.samples !== samples) {
+    if (!this.pixel && this.roomTarget.samples !== samples) {
       this.roomTarget.samples = samples;
       this.roomTarget.dispose();
     }
     this.roomTarget.setSize(w, h);
+    this.pixelMaterial.uniforms.uSize.value.set(w, h);
     for (const glow of [this.glowA, this.glowB]) glow.setSize(Math.round((width / short) * GLOW_SIDE), Math.round((height / short) * GLOW_SIDE));
     const aspect = w / h;
     this.lift = touch ? PAD_LIFT * (1 - MathUtils.smoothstep(aspect, 0.8, 1.2)) : MENU_LIFT;
@@ -287,6 +335,14 @@ class PocketPipeline {
     heading.yaw = MathUtils.lerp(yaw, this.closeYaw, k);
     roomCamera.position.lerpVectors(this.eye, this.closeEye, k);
     this.view.lerp(this.closeView, k);
+    if (this.pixel) {
+      // 멀리서 좁게 봐서 원근감을 누른다. 보이는 크기는 같고, 말을 걸면 원래대로 돌아온다
+      const far = MathUtils.lerp(PIXEL.flatten, 1, k);
+      roomCamera.position.sub(this.view).multiplyScalar(far).add(this.view);
+      roomCamera.fov = MathUtils.radToDeg(Math.atan(Math.tan(MathUtils.degToRad(this.fov / 2)) / far)) * 2;
+      roomCamera.far = this.far * far;
+      roomCamera.updateProjectionMatrix();
+    }
     roomCamera.lookAt(this.view);
     roomCamera.updateMatrixWorld();
   }
@@ -297,7 +353,7 @@ class PocketPipeline {
     const tall = Math.max(h / CLOSEUP_FILL, w / aspect);
     this.closeYaw = yaw;
     this.closePitch = pitch;
-    this.closeDistance = tall / 2 / Math.tan(MathUtils.degToRad(roomCamera.fov / 2));
+    this.closeDistance = tall / 2 / Math.tan(MathUtils.degToRad(this.fov / 2));
     this.orbitYaw = this.orbitPitch = 0;
     this.untilBlocked = blocked === undefined ? 0 : Math.atan2(Math.sin(blocked - yaw), Math.cos(blocked - yaw));
     this.closeView.set(...at);
@@ -330,6 +386,12 @@ class PocketPipeline {
   render(gl: WebGLRenderer) {
     gl.setRenderTarget(this.roomTarget);
     gl.render(this.room, roomCamera);
+    if (this.pixel) {
+      this.screen.material = this.pixelMaterial;
+      gl.setRenderTarget(null);
+      gl.render(this.outputScene, this.outputCamera);
+      return;
+    }
     const picture = this.roomTarget.texture;
     const { uImage, uStep } = this.blurMaterial.uniforms;
     this.screen.material = this.blurMaterial;
@@ -348,6 +410,14 @@ class PocketPipeline {
     gl.render(this.outputScene, this.outputCamera);
   }
 
+  /** 불투명한 물건이 서로 그림자를 드리우게 한다 */
+  castShadows() {
+    this.room.traverse((o) => {
+      if (!(o instanceof Mesh) || !(o.material instanceof MeshLambertMaterial) || o.material.transparent) return;
+      o.castShadow = o.receiveShadow = true;
+    });
+  }
+
   dispose() {
     this.roomTarget.dispose();
     this.glowA.dispose();
@@ -355,23 +425,41 @@ class PocketPipeline {
     this.blurMaterial.dispose();
     this.quad.dispose();
     this.outputMaterial.dispose();
+    this.pixelMaterial.dispose();
+    roomCamera.fov = this.fov;
+    roomCamera.far = this.far;
   }
 }
 
-function Stage() {
+/** 도트 화풍에서 방 둘레에 까는 잔디 */
+function Lawn() {
+  const map = useMemo(() => makeLawn(), []);
+  useEffect(() => () => map.dispose(), [map]);
+  return (
+    <mesh position={[0, -2.98, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <planeGeometry args={[110, 110]} />
+      <meshBasicMaterial map={map} />
+    </mesh>
+  );
+}
+
+function Stage({ pixel }: { pixel: boolean }) {
   const size = useThree((s) => s.size);
   const dpr = useThree((s) => s.viewport.dpr);
   const [quality, setQuality] = useState(0);
   const pace = useMemo(() => new Pace(), []);
   const waited = useRef(0);
   const still = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)'), []);
-  const pipeline = useMemo(() => new PocketPipeline(), []);
+  const pipeline = useMemo(() => new PocketPipeline(pixel), [pixel]);
+  useEffect(() => {
+    if (pixel) pipeline.castShadows();
+  }, [pixel, pipeline]);
   useEffect(() => () => pipeline.dispose(), [pipeline]);
   useEffect(() => pipeline.resize(size.width * dpr, size.height * dpr, dpr, QUALITIES[quality]), [pipeline, size, dpr, quality]);
 
   // 우선순위를 주면 R3F가 스스로 그리지 않는다. 버퍼를 거쳐 직접 그린다
   useFrame(({ gl }, delta) => {
-    const better = pace.next(delta, quality);
+    const better = pixel ? null : pace.next(delta, quality);
     if (better !== null) setQuality(better);
 
     const { arrived, setArrived } = usePocketStore.getState();
@@ -387,8 +475,22 @@ function Stage() {
     <>
       {createPortal(
         <>
-          <hemisphereLight args={[pocketPalette.light.sky, pocketPalette.light.ground, 1.9]} />
-          <directionalLight position={[4, 7, 5]} color={pocketPalette.light.sun} intensity={2.1} />
+          <hemisphereLight args={[pocketPalette.light.sky, pocketPalette.light.ground, pixel ? PIXEL_SUN.sky : 1.9]} />
+          {pixel ? (
+            <directionalLight
+              position={PIXEL_SUN.at}
+              color={pocketPalette.light.sun}
+              intensity={PIXEL_SUN.sun}
+              castShadow
+              shadow-mapSize={[PIXEL_SUN.map, PIXEL_SUN.map]}
+              shadow-normalBias={0.03}
+            >
+              <orthographicCamera attach="shadow-camera" args={[-PIXEL_SUN.reach, PIXEL_SUN.reach, PIXEL_SUN.reach, -PIXEL_SUN.reach, 1, 30]} />
+            </directionalLight>
+          ) : (
+            <directionalLight position={[4, 7, 5]} color={pocketPalette.light.sun} intensity={2.1} />
+          )}
+          {pixel && <Lawn />}
           <RoomModel />
           <Player />
         </>,
@@ -412,10 +514,12 @@ function Ticker() {
 /** 포켓 씬의 캔버스. 내용을 읽는 동안에는 뒤가 가려지므로 그리기를 멈춘다 */
 export function PocketCanvas() {
   const opened = usePocketStore((s) => s.opened);
+  const [pixel] = useState(isPixelLook);
   return (
     <Canvas
       frameloop={opened ? 'never' : 'always'}
       dpr={[1, DPR_MAX]}
+      shadows={pixel ? { type: BasicShadowMap } : false}
       gl={{ antialias: false, toneMapping: NoToneMapping }}
       onCreated={({ gl }) => {
         gl.domElement.addEventListener('webglcontextlost', (e) => {
@@ -425,7 +529,7 @@ export function PocketCanvas() {
       }}
     >
       <Ticker />
-      <Stage />
+      <Stage pixel={pixel} />
     </Canvas>
   );
 }

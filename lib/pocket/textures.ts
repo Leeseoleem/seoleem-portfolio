@@ -41,6 +41,18 @@ const oval = (ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, r
   ctx.fill();
 };
 
+/** 도트 화풍의 잔디. 풀잎의 농담을 점으로 흩고, 옛 도시 게임처럼 칸을 나누는 옅은 선을 긋는다 */
+export const makeLawn = () =>
+  make(64, 64, (ctx) => {
+    rect(ctx, c.lawn.base, 0, 0, 64, 64);
+    // 새로 열 때마다 무늬가 달라지지 않게 정해진 차례로 흩는다
+    let seed = 7;
+    const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 1700; i++) rect(ctx, c.lawn.blades[i % c.lawn.blades.length], Math.floor(next() * 64), Math.floor(next() * 64), 1, 1);
+    rect(ctx, c.lawn.line, 0, 0, 64, 1);
+    rect(ctx, c.lawn.line, 0, 0, 1, 64);
+  }, { repeat: [42, 42], detail: 2 });
+
 /** 널마다 농담이 조금씩 다른 마루. 나뭇결과 못 자국을 옅게 얹는다 */
 export const makeFloor = () =>
   make(64, 32, (ctx) => {

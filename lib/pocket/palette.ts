@@ -134,6 +134,7 @@ export const pocketPalette = {
 
 /** 2D 캔버스 텍스처용 색 */
 export const pocketTexture = {
+  lawn: { base: '#66804c', blades: ['#5d7645', '#6f8a54', '#57703f', '#77925c'], line: '#546b3e' },
   bubble: { paper: '#fffaec', shade: '#4a352859', paw: '#f0788a' },
   ticket: { paper: '#ffe7a3', edge: '#e2674f', ink: '#573d3e' },
   floor: { planks: ['#be9673', '#b58c67', '#c29b79', '#af8763'], seam: '#94704f', grain: '#a37d5b' },
