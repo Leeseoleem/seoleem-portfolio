@@ -29,6 +29,7 @@ const mono = JetBrains_Mono({
 });
 
 // PF스타더스트 3.0. 픽셀 폰트라 부팅 화면과 HUD의 레트로 톤을 담당한다.
+// 400KB가 넘으므로 모든 경로에서 미리 받지 않는다. 처음부터 쓰는 첫 화면(app/page.tsx)만 따로 미리 받는다.
 const stardust = localFont({
   src: [
     { path: './fonts/PFStardust-Regular.woff', weight: '400', style: 'normal' },
@@ -37,6 +38,7 @@ const stardust = localFont({
   ],
   variable: '--font-stardust',
   display: 'swap',
+  preload: false,
   fallback: ['Tahoma', 'Malgun Gothic', 'Apple SD Gothic Neo', 'sans-serif'],
 });
 
