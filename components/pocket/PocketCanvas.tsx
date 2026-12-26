@@ -29,19 +29,33 @@ import { Player } from './Player';
 import { RoomModel } from './RoomModel';
 
 /** 방을 그리는 점의 상한. 화면의 점 하나하나를 그대로 그리되, 아주 큰 화면과 휴대폰에서 버거워지지 않게 막아 둔다 */
-const PIXELS_MAX = 6_000_000;
-const PIXELS_MAX_TOUCH = 3_400_000;
+const PIXELS_MAX = 4_800_000;
+const PIXELS_MAX_TOUCH = 2_000_000;
 /** 점이 성긴 화면(밀도 1)에서는 이만큼 크게 그린 뒤 줄인다. 가느다란 선과 모서리가 매끄러워진다 */
 const SUPERSAMPLE = 1.5;
 /** 치와와를 비출 때 카메라가 다가가는 정도. 작을수록 가깝다 */
 const GLANCE_ZOOM = 0.46;
-/** 화면 픽셀 밀도의 상한 */
-const DPR_MAX = 3;
+/** 화면 픽셀 밀도의 상한. 2를 넘기면 눈에 띄는 차이 없이 무거워지기만 한다 */
+const DPR_MAX = 2;
 /** 한 프레임이 평균 이보다 오래 걸리는 채로 SLOW_SECONDS가 지나면 해상도를 한 단계 낮춘다(초) */
-const SLOW_FRAME = 1 / 22;
-const SLOW_SECONDS = 3;
-/** 해상도의 단계. 뒤로 갈수록 흐리지만 가볍다 */
-const QUALITIES = [1, 0.8, 0.65] as const;
+const SLOW_FRAME = 1 / 42;
+const SLOW_SECONDS = 1.2;
+/** 해상도의 배율과 모서리를 다듬는 횟수. 뒤로 갈수록 흐리지만 가볍다. 마지막 두 단계는 그래픽 가속이 없는 기기를 위한 것이다 */
+const QUALITIES = [
+  { scale: 1, samples: 2 },
+  { scale: 0.82, samples: 2 },
+  { scale: 0.68, samples: 2 },
+  { scale: 0.52, samples: 0 },
+  { scale: 0.38, samples: 0 },
+] as const;
+/** 기준보다 이만큼 더 느리면 한 번에 두 단계씩 낮춘다 */
+const FAR_TOO_SLOW = 2.5;
+/** 한 단계 낮췄는데 이만큼도 빨라지지 않으면 해상도 탓이 아니다. 되돌리고 더 낮추지 않는다 */
+const WORTH = 0.9;
+/** 평균을 낼 때 한 프레임을 이보다 길게 치지 않는다(초) */
+const SPIKE = 0.6;
+/** 이보다 자주 그리지 않는다(초). 주사율이 높은 화면에서 같은 그림을 두 배로 그리지 않게 한다 */
+const SHORTEST_FRAME = 1 / 75;
 /** 방을 내려다보는 기본 각도(라디안) */
 const BASE_PITCH = 0.58;
 /** 번짐을 만드는 그림의 짧은 변. 해상도와 상관없이 번지는 폭이 같다 */
@@ -122,7 +136,7 @@ class PocketPipeline {
   private talked: ThingId | null = null;
   private approach = 0;
   private readonly dog = new Vector3(CUSHION_AT[0], CUSHION_AT[1] + 0.3, CUSHION_AT[2]);
-  private readonly roomTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
+  private readonly roomTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: QUALITIES[0].samples });
   private readonly glowA = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
   private readonly glowB = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
   private readonly outputScene = new Scene();
@@ -147,13 +161,17 @@ class PocketPipeline {
     this.outputScene.add(this.screen);
   }
 
-  resize(width: number, height: number, dpr: number, quality: number) {
+  resize(width: number, height: number, dpr: number, { scale: quality, samples }: (typeof QUALITIES)[number]) {
     const short = Math.min(width, height);
     const touch = window.matchMedia(TOUCH_QUERY).matches;
     const limit = Math.sqrt((touch ? PIXELS_MAX_TOUCH : PIXELS_MAX) / (width * height));
     const scale = Math.min(dpr < 1.5 ? SUPERSAMPLE : 1, limit) * quality;
     const w = Math.max(1, Math.round(width * scale));
     const h = Math.max(1, Math.round(height * scale));
+    if (this.roomTarget.samples !== samples) {
+      this.roomTarget.samples = samples;
+      this.roomTarget.dispose();
+    }
     this.roomTarget.setSize(w, h);
     for (const glow of [this.glowA, this.glowB]) glow.setSize(Math.round((width / short) * GLOW_SIDE), Math.round((height / short) * GLOW_SIDE));
     const aspect = w / h;
@@ -264,26 +282,37 @@ function Stage() {
   const size = useThree((s) => s.size);
   const dpr = useThree((s) => s.viewport.dpr);
   const [quality, setQuality] = useState(0);
-  const pace = useRef({ frame: 0, slowFor: 0 });
+  const pace = useRef({ frame: 1 / 60, slowFor: 0, before: Infinity, last: 0, settled: false, waited: 0 });
+  const still = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)'), []);
   const pipeline = useMemo(() => new PocketPipeline(), []);
   useEffect(() => () => pipeline.dispose(), [pipeline]);
   useEffect(() => pipeline.resize(size.width * dpr, size.height * dpr, dpr, QUALITIES[quality]), [pipeline, size, dpr, quality]);
 
   // 우선순위를 주면 R3F가 스스로 그리지 않는다. 버퍼를 거쳐 직접 그린다
   useFrame(({ gl }, delta) => {
-    // 멈췄다 돌아온 첫 프레임처럼 튀는 값은 0.1초로 눌러 평균을 낸다
+    // 멈췄다 돌아온 첫 프레임처럼 튀는 값은 눌러서 평균을 낸다
     const p = pace.current;
-    p.frame += (Math.min(delta, 0.1) - p.frame) * 0.1;
-    p.slowFor = p.frame > SLOW_FRAME ? p.slowFor + Math.min(delta, 0.1) : 0;
-    if (p.slowFor > SLOW_SECONDS && quality < QUALITIES.length - 1) {
+    p.frame += (Math.min(delta, SPIKE) - p.frame) * 0.15;
+    p.slowFor = p.frame > SLOW_FRAME ? p.slowFor + Math.min(delta, SPIKE / 2) : 0;
+    if (p.slowFor > SLOW_SECONDS && !p.settled) {
       p.slowFor = 0;
-      setQuality(quality + 1);
+      if (p.frame > p.before * WORTH) {
+        // 기기가 절전 모드로 느리게 도는 경우처럼, 낮춰도 소용이 없으면 또렷한 쪽을 택한다
+        p.settled = true;
+        setQuality(p.last);
+      } else if (quality < QUALITIES.length - 1) {
+        p.before = p.frame;
+        p.last = quality;
+        setQuality(Math.min(QUALITIES.length - 1, quality + (p.frame > SLOW_FRAME * FAR_TOO_SLOW ? 2 : 1)));
+      }
     }
 
     const { arrived, setArrived } = usePocketStore.getState();
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (waking.done && !arrived) setArrived(true);
-    pipeline.aim(delta, reduced);
+    pipeline.aim(delta, still.matches);
+    p.waited += delta;
+    if (p.waited < SHORTEST_FRAME) return;
+    p.waited = 0;
     pipeline.render(gl);
   }, 1);
 
