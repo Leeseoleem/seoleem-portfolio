@@ -22,6 +22,10 @@ export const chihuahuaPivots = {
   earL: [0.1, 0.43, -0.03],
   earR: [-0.1, 0.43, -0.03],
   tongue: [-0.02, 0.088, 0.326],
+  legFrontL: [0.085, 0.24, 0.05],
+  legFrontR: [-0.085, 0.24, 0.05],
+  legBackL: [0.085, 0.24, -0.27],
+  legBackR: [-0.085, 0.24, -0.27],
   tailStanding: [0, 0.27, -0.31],
   tailSitting: [0, 0.09, -0.33],
 } as const satisfies Record<string, V>;
@@ -129,7 +133,7 @@ function leg(faces: Faces, s: number, upper: V[][], x0: number, x1: number, z0: 
   stack(faces, c.fur, loops);
 }
 
-/** 네 발로 선 몸. 화났을 때 쓴다 */
+/** 네 발로 선 몸통. 화나거나 날뛸 때 다리 넷을 붙여 쓴다 */
 export function makeChihuahuaStanding() {
   const faces = new Faces();
   // 앞가슴과 엉덩이를 둥글게 오므린다
@@ -142,12 +146,24 @@ export function makeChihuahuaStanding() {
     rib(10, -0.32, 0.128, 0.26, 0.1),
     rib(10, -0.352, 0.066, 0.262, 0.05),
   ]);
-  for (const s of [1, -1]) {
-    for (const [z0, z1, f0, f1] of [[-0.035, 0.122, 0, 0.128], [-0.352, -0.2, -0.345, -0.225]] as const) {
-      leg(faces, s, [pad(s, 0.31, 0.05, 0.118, z0 + 0.03, z1 - 0.03), pad(s, 0.2, 0.046, 0.17, z0 + 0.004, z1 - 0.004)], 0.052, 0.164, f0, f1);
-    }
-  }
   return faces.build([0, 0, 0]);
+}
+
+const legs = {
+  legFrontL: { s: 1, z0: -0.035, z1: 0.122, f0: 0, f1: 0.128 },
+  legFrontR: { s: -1, z0: -0.035, z1: 0.122, f0: 0, f1: 0.128 },
+  legBackL: { s: 1, z0: -0.352, z1: -0.2, f0: -0.345, f1: -0.225 },
+  legBackR: { s: -1, z0: -0.352, z1: -0.2, f0: -0.345, f1: -0.225 },
+} as const;
+export type LegId = keyof typeof legs;
+export const LEG_IDS = ['legFrontL', 'legFrontR', 'legBackL', 'legBackR'] as const satisfies readonly LegId[];
+
+/** 선 몸의 다리 하나. 몸통에 묻힌 엉덩이 관절을 축으로 앞뒤로 흔든다 */
+export function makeChihuahuaLeg(id: LegId) {
+  const faces = new Faces();
+  const { s, z0, z1, f0, f1 } = legs[id];
+  leg(faces, s, [pad(s, 0.31, 0.05, 0.118, z0 + 0.03, z1 - 0.03), pad(s, 0.2, 0.046, 0.17, z0 + 0.004, z1 - 0.004)], 0.052, 0.164, f0, f1);
+  return faces.build(chihuahuaPivots[id]);
 }
 
 /** 엉덩이를 대고 앉은 몸. 앞다리는 곧게 세우고 뒷다리는 옆으로 접었다 */

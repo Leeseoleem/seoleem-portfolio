@@ -8,7 +8,9 @@ import {
   makeChihuahuaCurl,
   makeChihuahuaEar,
   makeChihuahuaFaces,
+  LEG_IDS,
   makeChihuahuaHead,
+  makeChihuahuaLeg,
   makeChihuahuaSitting,
   makeChihuahuaStanding,
   makeChihuahuaTail,
@@ -19,7 +21,7 @@ import {
 import { CUSHION_AT } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
 import { DOZE_SECONDS, dozeAt } from '@/lib/pocket/doze';
-import { FRENZY_SECONDS, frenzyAt } from '@/lib/pocket/frenzy';
+import { boundAt, FRENZY_SECONDS, frenzyAt } from '@/lib/pocket/frenzy';
 import { flinchAt } from '@/lib/pocket/flinch';
 import { CAMERA_YAW, chihuahua, glance, GREET_SECONDS, heading, player, QUIET_SECONDS, raccoon, roomClock, STARTLED_SECONDS } from '@/lib/pocket/runtime';
 import { glanceYaw, shortestTurn } from '@/lib/pocket/turn';
@@ -52,8 +54,21 @@ const CURLED_TILT = [-0.06, -0.12, 0.2] as const;
 const LIE_DOWN = 0.3;
 
 /** 빙글빙글 돌 때 그리는 원의 반지름과 안쪽으로 기우는 각도 */
-const SPIN_RADIUS = 0.15;
+const SPIN_RADIUS = 0.2;
 const SPIN_LEAN = 0.24;
+/** 달리며 떠오르는 높이와, 달릴 때 다리를 앞뒤로 뻗는 각도 */
+const HOP = 0.085;
+const LEG_SWING = 0.75;
+/** 쓰다듬는 동안 1초에 통통 튀는 횟수 */
+const HAPPY_HOPS = 2.2;
+
+/** 앞다리와 뒷다리를 서로 반대로 흔든다. 좌우는 조금 어긋나게 딛는다 */
+function swingLegs(body: Group, stretch: number) {
+  for (let i = 0; i < LEG_IDS.length; i++) {
+    const side = i % 2 ? 0.8 : 1;
+    body.children[i + 1].rotation.x = (i < 2 ? -1 : 1) * stretch * side * LEG_SWING;
+  }
+}
 
 const isAsleep = () => chihuahua.asleep;
 
@@ -87,7 +102,8 @@ function rage(age: number): { mood: ChihuahuaMood; beat: number } {
 export function Chihuahua() {
   const dog = useRef<Group>(null);
   const sitting = useRef<Mesh>(null);
-  const standing = useRef<Mesh>(null);
+  const standing = useRef<Group>(null);
+  const spinFrom = useRef(0);
   const curled = useRef<Mesh>(null);
   const head = useRef<Mesh>(null);
   const face = useRef<MeshLambertMaterial>(null);
@@ -108,6 +124,10 @@ export function Chihuahua() {
       tongue: makeChihuahuaTongue(),
       sitting: makeChihuahuaSitting(),
       standing: makeChihuahuaStanding(),
+      legFrontL: makeChihuahuaLeg('legFrontL'),
+      legFrontR: makeChihuahuaLeg('legFrontR'),
+      legBackL: makeChihuahuaLeg('legBackL'),
+      legBackR: makeChihuahuaLeg('legBackR'),
       curled: makeChihuahuaCurl(),
       tail: makeChihuahuaTail(),
       cushion: makeCushion(),
@@ -202,45 +222,53 @@ export function Chihuahua() {
     head.current.position.x = chihuahuaPivots.headSitting[0];
     head.current.position.z = chihuahuaPivots.headSitting[2];
     head.current.rotation.y = 0;
-    dog.current.rotation.z = 0;
-
     if (wild) {
-      const { angle, speed, pant } = frenzyAt(thrilled);
-      const spinning = speed > 0;
+      const { standing: running, angle, speed, up, squash, pitch, stretch, pant } = frenzyAt(thrilled);
       const breath = Math.sin(t * 21) * pant;
-      const pace = Math.abs(Math.sin(t * 13)) * speed;
       glance.on = chihuahua.upset = false;
       bolts.current.visible = anger.current.visible = false;
-      sitting.current.visible = !spinning;
-      standing.current.visible = spinning;
+      sitting.current.visible = !running;
+      standing.current.visible = running;
       tongue.current.visible = true;
       head.current.geometry = geometry.headShut;
-      face.current.map = spinning || t % 3.1 < BLINK ? faces.happy : faces.calm;
-      if (spinning) {
-        // 제 꼬리를 쫓듯 작은 원을 그리며 달린다
-        const yaw = CAMERA_YAW + angle;
-        const r = SPIN_RADIUS * Math.min(1, speed * 2);
-        dog.current.rotation.set(0, yaw, -SPIN_LEAN * speed);
-        dog.current.position.set(-Math.cos(yaw) * r, 0.11 + pace * 0.07, Math.sin(yaw) * r);
-        dog.current.scale.setScalar(1);
+      face.current.map = running || t % 3.1 < BLINK ? faces.happy : faces.calm;
+      if (running) {
+        // 방방 뛰다가 제 꼬리를 쫓듯 작은 원을 그리며 달린다. 몸은 안쪽으로 기운다
+        if (thrilled < delta * 2) spinFrom.current = dog.current.rotation.y;
+        const yaw = spinFrom.current + angle;
+        const r = SPIN_RADIUS * Math.min(1, speed * 1.6);
+        dog.current.rotation.set(pitch, yaw, -SPIN_LEAN * speed);
+        dog.current.position.set(-Math.cos(yaw) * r, 0.11 + up * HOP, Math.sin(yaw) * r);
+        dog.current.scale.set(1 + squash * 0.06, 1 - squash * 0.13 + up * 0.03, 1 + squash * 0.05);
+        swingLegs(standing.current, stretch);
       } else {
+        dog.current.rotation.x = 0;
         dog.current.rotation.y += shortestTurn(dog.current.rotation.y, noticed ? glanceYaw(heading.yaw, toPlayer, talking?.id === 'chihuahua') : CAMERA_YAW) * Math.min(1, delta * 5);
         dog.current.position.set(0, 0.11, 0);
-        dog.current.scale.set(1 + breath * 0.02, 1 + breath * 0.035, 1 + breath * 0.02);
+        // 털썩 앉으며 한 번 눌렸다가 펴진다
+        const plop = MathUtils.smoothstep(pant, 0.92, 1) * 0.12;
+        dog.current.scale.set(1 + breath * 0.02 + plop * 0.5, 1 + breath * 0.035 - plop, 1 + breath * 0.02 + plop * 0.5);
       }
-      head.current.position.y = (spinning ? chihuahuaPivots.headStanding : chihuahuaPivots.headSitting)[1] + breath * 0.012;
-      head.current.rotation.x = -0.2 - speed * 0.12 + breath * 0.07;
+      const [, headY] = running ? chihuahuaPivots.headStanding : chihuahuaPivots.headSitting;
+      // 몸이 앞뒤로 흔들려도 머리는 앞을 보려고 버틴다
+      head.current.position.y = headY + breath * 0.012 - squash * 0.02;
+      head.current.rotation.x = -0.22 - pitch * 0.75 + breath * 0.07;
       head.current.rotation.z = 0;
-      // 달릴 때는 귀가 뒤로 날리고, 숨을 고를 때는 혀를 길게 빼고 헐떡인다
-      earL.current.rotation.z = -0.42 * speed;
-      earR.current.rotation.z = 0.42 * speed;
-      tongue.current.rotation.x = 0.1 + breath * 0.22 - pace * 0.3;
+      // 귀는 뛰어오를 때 눕고 내려올 때 들린다. 숨을 고를 때는 혀를 길게 빼고 헐떡인다
+      const flap = running ? 0.14 + speed * 0.16 + stretch * 0.14 : 0.1 * pant;
+      earL.current.rotation.z = -flap;
+      earR.current.rotation.z = flap;
+      tongue.current.rotation.x = 0.1 + breath * 0.22 - stretch * 0.25;
       tongue.current.scale.set(1, 1 + pant * 0.45, 1);
-      const [tx, ty, tz] = spinning ? chihuahuaPivots.tailStanding : chihuahuaPivots.tailSitting;
+      const [tx, ty, tz] = running ? chihuahuaPivots.tailStanding : chihuahuaPivots.tailSitting;
       tail.current.position.set(tx, ty, tz);
-      tail.current.rotation.z = Math.sin(t * 18) * (0.25 + speed * 0.4);
+      tail.current.rotation.z = Math.sin(t * 18) * (running ? 0.55 : 0.25);
       return;
     }
+    dog.current.rotation.x = dog.current.rotation.z = 0;
+    swingLegs(standing.current, 0);
+    // 쓰다듬으면 앉은 채로 통통 튄다
+    const joy = boundAt((t - chihuahua.pettedAt) * HAPPY_HOPS);
     // 삐진 채로 말을 걸었으면 달래 줄 때까지 풀지 않는다. 쓰다듬은 뒤로는 다시 뚱해지지 않는다
     const waiting = talking?.id === 'chihuahua' && talking.angry && talking.step === 'start';
     const petted = t - chihuahua.pettedAt;
@@ -274,12 +302,13 @@ export function Chihuahua() {
     const snap = Math.min(1, delta * 22);
     // 놀라는 순간 움찔하며 물러난다
     const { recoil, shake, hop } = flinchAt(s.angry ? Infinity : shock);
-    dog.current.position.y = 0.11 + hop * 0.05 + beat * 0.09 + (happy ? Math.abs(Math.sin(t * 7)) * 0.025 : 0);
+    dog.current.position.y = 0.11 + hop * 0.05 + beat * 0.09 + (happy ? joy.up * 0.045 : 0);
     // 으르렁거릴 때는 몸을 부르르 떤다
     const { y: yaw } = dog.current.rotation;
     dog.current.position.x = (growling ? Math.sin(t * 46) * 0.006 : 0) - Math.sin(yaw) * recoil * 0.1 + Math.cos(yaw) * shake * 0.012;
     dog.current.position.z = -Math.cos(yaw) * recoil * 0.1 - Math.sin(yaw) * shake * 0.012;
-    dog.current.scale.set(1 + recoil * 0.05, 1 - recoil * 0.12, 1 - recoil * 0.05);
+    const press = happy ? joy.squash : 0;
+    dog.current.scale.set(1 + recoil * 0.05 + press * 0.03, 1 - recoil * 0.12 - press * 0.06, 1 - recoil * 0.05 + press * 0.03);
     // 가까이 오면 캐릭터를 돌아본다
     const facing = talking?.id === 'chihuahua' || noticed ? glanceYaw(heading.yaw, toPlayer, talking?.id === 'chihuahua') : CAMERA_YAW + (s.angry ? GLARE : 0);
     dog.current.rotation.y += shortestTurn(dog.current.rotation.y, facing) * ease;
@@ -305,14 +334,19 @@ export function Chihuahua() {
         {material}
       </mesh>
       <SleepBubbles at={[-0.05, 0.72, 0.2]} scale={1.1} asleep={isAsleep} />
-      <group ref={dog} position={[0, 0.11, 0]} rotation={[0, CAMERA_YAW, 0]}>
+      <group ref={dog} position={[0, 0.11, 0]} rotation={[0, CAMERA_YAW, 0, 'YXZ']}>
         <group position={[0, 0, 0.09]}>
           <mesh ref={sitting} geometry={geometry.sitting}>
             {material}
           </mesh>
-          <mesh ref={standing} geometry={geometry.standing} visible={false}>
-            {material}
-          </mesh>
+          <group ref={standing} visible={false}>
+            <mesh geometry={geometry.standing}>{material}</mesh>
+            {LEG_IDS.map((id) => (
+              <mesh key={id} geometry={geometry[id]} position={chihuahuaPivots[id]}>
+                {material}
+              </mesh>
+            ))}
+          </group>
           <mesh ref={curled} geometry={geometry.curled} visible={false}>
             {material}
           </mesh>
