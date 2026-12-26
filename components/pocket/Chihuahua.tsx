@@ -8,9 +8,7 @@ import {
   makeChihuahuaCurl,
   makeChihuahuaEar,
   makeChihuahuaFaces,
-  LEG_IDS,
   makeChihuahuaHead,
-  makeChihuahuaLeg,
   makeChihuahuaSitting,
   makeChihuahuaStanding,
   makeChihuahuaTail,
@@ -20,7 +18,6 @@ import {
 } from '@/lib/pocket/chihuahua';
 import { CUSHION_AT } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
-import { swing } from '@/lib/pocket/bend';
 import { DOZE_SECONDS, dozeAt } from '@/lib/pocket/doze';
 import { boundAt, FRENZY_SECONDS, frenzyAt } from '@/lib/pocket/frenzy';
 import { flinchAt } from '@/lib/pocket/flinch';
@@ -62,12 +59,13 @@ const HOP = 0.085;
 /** 쓰다듬는 동안 1초에 통통 튀는 횟수 */
 const HAPPY_HOPS = 2.2;
 
-/** 앞다리와 뒷다리를 서로 반대로 흔든다. 좌우는 조금 어긋나게 딛는다 */
-function swingLegs(body: Group, stretch: number) {
-  for (let i = 0; i < LEG_IDS.length; i++) {
-    const side = i % 2 ? 0.8 : 1;
-    swing(body.children[i + 1] as Mesh, (i < 2 ? -1 : 1) * stretch * side);
-  }
+/** 다리를 뻗은(1) 모양과 배 밑으로 모은(-1) 모양을 섞는다 */
+function swingLegs(body: Mesh, stretch: number) {
+  if (!body.morphTargetInfluences?.length) body.updateMorphTargets();
+  const mix = body.morphTargetInfluences;
+  if (!mix?.length) return;
+  mix[0] = Math.max(0, stretch);
+  mix[1] = Math.max(0, -stretch);
 }
 
 const isAsleep = () => chihuahua.asleep;
@@ -102,7 +100,7 @@ function rage(age: number): { mood: ChihuahuaMood; beat: number } {
 export function Chihuahua() {
   const dog = useRef<Group>(null);
   const sitting = useRef<Mesh>(null);
-  const standing = useRef<Group>(null);
+  const standing = useRef<Mesh>(null);
   const spinFrom = useRef(0);
   const curled = useRef<Mesh>(null);
   const head = useRef<Mesh>(null);
@@ -124,10 +122,6 @@ export function Chihuahua() {
       tongue: makeChihuahuaTongue(),
       sitting: makeChihuahuaSitting(),
       standing: makeChihuahuaStanding(),
-      legFrontL: makeChihuahuaLeg('legFrontL'),
-      legFrontR: makeChihuahuaLeg('legFrontR'),
-      legBackL: makeChihuahuaLeg('legBackL'),
-      legBackR: makeChihuahuaLeg('legBackR'),
       curled: makeChihuahuaCurl(),
       tail: makeChihuahuaTail(),
       cushion: makeCushion(),
@@ -339,14 +333,9 @@ export function Chihuahua() {
           <mesh ref={sitting} geometry={geometry.sitting}>
             {material}
           </mesh>
-          <group ref={standing} visible={false}>
-            <mesh geometry={geometry.standing}>{material}</mesh>
-            {LEG_IDS.map((id) => (
-              <mesh key={id} geometry={geometry[id]} position={chihuahuaPivots[id]}>
-                {material}
-              </mesh>
-            ))}
-          </group>
+          <mesh ref={standing} geometry={geometry.standing} visible={false}>
+            {material}
+          </mesh>
           <mesh ref={curled} geometry={geometry.curled} visible={false}>
             {material}
           </mesh>

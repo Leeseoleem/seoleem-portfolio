@@ -10,7 +10,7 @@ export type UV = readonly [number, number];
 /** 정사각형 그림에서 왼쪽 위를 원점으로 잰 점의 위치를 텍스처 좌표로 바꾼다 */
 export const uvAt = (size: number) => (px: number, py: number): UV => [px / size, 1 - py / size];
 /** 그림을 입히지 않는 면은 오른쪽 아래 구석의 흰 칸을 가리킨다 */
-const PLAIN: UV = [248 / 256, 8 / 256];
+export const PLAIN_UV: UV = [248 / 256, 8 / 256];
 
 /** 캐릭터와 동물의 명암. 큰 꺾임만 각으로 남기고, 이웃한 면은 은은하게 잇는다 */
 const SOFT: Softness = { crease: 52, amount: 0.8 };
@@ -115,7 +115,7 @@ export class Faces {
           position.push(...points[c]);
           normal.push(n.x, n.y, n.z);
           color.push(tint.r, tint.g, tint.b);
-          map.push(...(uvs ? uvs[c] : PLAIN));
+          map.push(...(uvs ? uvs[c] : PLAIN_UV));
         }
       }
     });

@@ -1,8 +1,7 @@
-import { CanvasTexture, SRGBColorSpace } from 'three';
-import { bendable } from './bend';
-import { earLoops, Faces, mirror, pad, plump, rib, ring, stack, tube, uvAt, type V } from './faces';
+import { CanvasTexture, SRGBColorSpace, MathUtils, Vector3 } from 'three';
+import { bothSides, Clay, egg, pair, rod, type Skin } from './clay';
+import { earLoops, Faces, mirror, ring, tube, uvAt, type V } from './faces';
 import { graft } from './graft';
-import type { Surface } from './surface';
 import { pocketPalette } from './palette';
 
 // 치와와의 면. 앞은 +z, 바닥이 y=0, 네 발로 섰을 때 귀 끝까지의 키가 1이다. 방에 놓을 때 줄인다.
@@ -20,15 +19,11 @@ const neck: V = [0, 0.34, -0.03];
 /** 귀와 혀의 위치는 머리 관절에서 잰다 */
 export const chihuahuaPivots = {
   headStanding: neck,
-  headSitting: [0, 0.49, -0.03],
+  headSitting: [0, 0.36, -0.035],
   // 귀는 머리에 박힌 안쪽 밑동을 축으로 눕는다. 축이 바깥에 있으면 눕힐 때 밑동이 들려 떨어져 보인다
   earL: [0.1, 0.43, -0.03],
   earR: [-0.1, 0.43, -0.03],
   tongue: [-0.02, 0.088, 0.326],
-  legFrontL: [0.085, 0.24, 0.05],
-  legFrontR: [-0.085, 0.24, 0.05],
-  legBackL: [0.085, 0.24, -0.27],
-  legBackR: [-0.085, 0.24, -0.27],
   tailStanding: [0, 0.27, -0.31],
   tailSitting: [0, 0.09, -0.33],
 } as const satisfies Record<string, V>;
@@ -95,18 +90,6 @@ function skull() {
   return faces;
 }
 
-/** 머리는 늘 이만큼 들고 있다 */
-const LOOK_UP = 0.2;
-
-/** 몸에 얹었을 때 머리의 겉면. pivot은 목 관절의 자리다 */
-const skullAt = (pivot: V) =>
-  new Faces()
-    .copy(skull(), ([x, y, z]) => {
-      const [dy, dz] = [y - neck[1], z - neck[2]];
-      return [x, pivot[1] + dy * Math.cos(LOOK_UP) + dz * Math.sin(LOOK_UP), pivot[2] - dy * Math.sin(LOOK_UP) + dz * Math.cos(LOOK_UP)];
-    })
-    .surface();
-
 /** 둥근 머리에 주둥이를 따로 세운다. 이마가 눈높이에서 한 번 꺼져야 옆에서 볼 때 얼굴과 주둥이가 나뉜다 */
 export function makeChihuahuaHead(jaw: 'shut' | 'open' = 'shut') {
   const faces = skull();
@@ -147,109 +130,79 @@ export function makeChihuahuaTongue() {
   return faces.build([0, 0, 0]);
 }
 
-/** 위에서 받은 단면들에 발목, 앞으로 부푼 발, 오므린 발바닥을 이어 몸에서 자라난 다리 하나를 만든다 */
-function leg(faces: Faces, host: Surface, s: number, upper: V[][], x0: number, x1: number, z0: number, z1: number) {
-  const loops = [
-    ...upper,
-    pad(s, 0.085, x0 + 0.008, x1 - 0.008, z0 + 0.006, z1 - 0.012),
-    pad(s, 0.048, x0 - 0.002, x1 + 0.006, z0, z1 + 0.022),
-    pad(s, 0.018, x0, x1 + 0.004, z0 + 0.002, z1 + 0.02),
-    pad(s, 0, x0 + 0.018, x1 - 0.016, z0 + 0.02, z1 - 0.004),
-  ];
-  graft(faces, host, loops, { color: c.fur, gap: 0.022, spread: 0.035 });
-}
-
-/** 네 발로 선 몸통. 화나거나 날뛸 때 다리 넷을 붙여 쓴다 */
-function trunk() {
-  const faces = new Faces();
-  // 앞가슴과 엉덩이를 둥글게 오므린다
-  stack(faces, c.fur, [
-    rib(10, 0.172, 0.062, 0.262, 0.05),
-    rib(10, 0.142, 0.122, 0.262, 0.1),
-    rib(10, 0.05, 0.166, 0.26, 0.138),
-    rib(10, -0.1, 0.156, 0.258, 0.128),
-    rib(10, -0.23, 0.165, 0.258, 0.13),
-    rib(10, -0.32, 0.128, 0.26, 0.1),
-    rib(10, -0.352, 0.066, 0.262, 0.05),
+/** 선 몸. 어깨와 엉덩이에서 다리가 갈라져 나온다 */
+const standing = () =>
+  new Clay([
+    rod(c.fur, [0, 0.262, 0.045], 0.135, [0, 0.262, -0.22], 0.128),
+    egg(c.fur, [0, 0.262, -0.08], [0.158, 0.125, 0.24]),
+    rod(c.furMid, [0, 0.36, -0.02], 0.12, [0, 0.3, 0.02], 0.13, { melt: 0.06 }),
+    ...pair((s) => [
+      egg(c.fur, [s * 0.09, 0.225, 0.035], [0.068, 0.1, 0.082], { melt: 0.06 }),
+      rod(c.fur, [s * 0.1, 0.19, 0.04], 0.056, [s * 0.104, 0.06, 0.048], 0.042, { part: 'front', melt: 0.06 }),
+      egg(c.fur, [s * 0.105, 0.038, 0.075], [0.05, 0.04, 0.066], { part: 'front', melt: 0.03 }),
+      egg(c.fur, [s * 0.09, 0.23, -0.245], [0.074, 0.105, 0.098], { melt: 0.06 }),
+      rod(c.fur, [s * 0.1, 0.17, -0.25], 0.06, [s * 0.104, 0.06, -0.29], 0.04, { part: 'back', melt: 0.06 }),
+      egg(c.fur, [s * 0.105, 0.038, -0.262], [0.05, 0.04, 0.066], { part: 'back', melt: 0.03 }),
+    ]),
   ]);
-  return faces;
-}
 
-export function makeChihuahuaStanding() {
-  const faces = new Faces();
-  faces.join(skullAt(neck), 0.12, () => faces.copy(trunk()), 'color');
-  return faces.build([0, 0, 0]);
-}
+/** 달릴 때 다리를 앞뒤로 뻗는 각도와, 다리가 휘기 시작하는 높이, 온전히 도는 높이 */
+const LEG_SWING = 0.95;
+const HIP = 0.24;
+const KNEE = 0.12;
 
-const legs = {
-  legFrontL: { s: 1, z0: -0.035, z1: 0.122, f0: 0, f1: 0.128 },
-  legFrontR: { s: -1, z0: -0.035, z1: 0.122, f0: 0, f1: 0.128 },
-  legBackL: { s: 1, z0: -0.352, z1: -0.2, f0: -0.345, f1: -0.225 },
-  legBackR: { s: -1, z0: -0.352, z1: -0.2, f0: -0.345, f1: -0.225 },
-} as const;
-export type LegId = keyof typeof legs;
-export const LEG_IDS = ['legFrontL', 'legFrontR', 'legBackL', 'legBackR'] as const satisfies readonly LegId[];
+/** 다리를 뻗거나(way 1) 배 밑으로 모은(way -1) 모양. 몸통에 이어진 채로 휜다 */
+const stride = (way: 1 | -1) => ({ point, normal, shares }: Skin) => {
+  const side = point.x > 0 ? 1 : 0.8;
+  const bend = MathUtils.smoothstep(HIP - point.y, 0, HIP - KNEE) * LEG_SWING * side * way;
+  const angle = bend * ((shares.back ?? 0) - (shares.front ?? 0));
+  const hip = new Vector3(point.x, HIP, (shares.back ?? 0) > (shares.front ?? 0) ? -0.25 : 0.04);
+  return { point: point.clone().sub(hip).applyAxisAngle(ACROSS, angle).add(hip), normal: normal.clone().applyAxisAngle(ACROSS, angle) };
+};
+const ACROSS = new Vector3(1, 0, 0);
 
-/** 달릴 때 다리를 앞뒤로 뻗는 각도 */
-const LEG_SWING = 0.9;
-
-/** 선 몸의 다리 하나. 몸통에 묻힌 엉덩이 관절에서 앞뒤로 휜다 */
-export function makeChihuahuaLeg(id: LegId) {
-  const faces = new Faces();
-  const { s, z0, z1, f0, f1 } = legs[id];
-  const host = trunk().surface();
-  leg(faces, host, s, [pad(s, 0.31, 0.05, 0.118, z0 + 0.03, z1 - 0.03), pad(s, 0.2, 0.046, 0.17, z0 + 0.004, z1 - 0.004)], 0.052, 0.164, f0, f1);
-  return bendable(faces.build(chihuahuaPivots[id]), host, chihuahuaPivots[id], LEG_SWING, 0.075);
-}
+/** 네 발로 선 몸. 화나거나 날뛸 때 쓴다. 두 변형은 차례로 다리를 뻗은 것과 모은 것이다 */
+export const makeChihuahuaStanding = () => standing().build(
+    {
+      x: bothSides([0.034, 0.084, 0.126, 0.2]),
+      y: [-0.04, 0.03, 0.075, 0.14, 0.21, 0.285, 0.35, 0.44, 0.52],
+      z: [-0.42, -0.318, -0.28, -0.238, -0.16, -0.07, 0.022, 0.066, 0.112, 0.22],
+    },
+    [stride(1), stride(-1)],
+  );
 
 /** 엉덩이를 대고 앉은 몸. 앞다리는 곧게 세우고 뒷다리는 옆으로 접었다 */
-export function makeChihuahuaSitting() {
-  const faces = new Faces();
-  const loops = [
-    plump(10, 0.53, 0.105, -0.11, 0.09),
-    plump(10, 0.42, 0.138, -0.175, 0.125),
-    plump(10, 0.27, 0.16, -0.285, 0.12),
-    plump(10, 0.13, 0.172, -0.365, 0.08),
-    plump(10, 0.04, 0.162, -0.372, 0.04),
-    plump(10, 0, 0.135, -0.34, 0.01),
-  ];
-  graft(faces, skullAt(chihuahuaPivots.headSitting), loops, { color: c.fur, gap: 0.03, spread: 0.025 });
-  const torso = new Faces();
-  stack(torso, c.fur, loops);
-  const host = torso.surface();
-  for (const s of [1, -1]) {
-    leg(faces, host, s, [pad(s, 0.38, 0.04, 0.125, -0.02, 0.118), pad(s, 0.24, 0.034, 0.152, -0.01, 0.136)], 0.036, 0.146, 0.004, 0.132);
-    // 접은 뒷다리와 앞으로 나온 발
-    // 허벅지는 바깥으로 갈수록 줄어드는 윤곽을 겹쳐 볼록하게 만든다
-    const thigh = (x: number, k: number): V[] =>
-      [[0.12, 0.03], [0.115, 0.11], [0.065, 0.2], [-0.02, 0.24], [-0.11, 0.205], [-0.155, 0.11], [-0.14, 0.03], [-0.02, 0]].map(([z, y]) => mirror([x, 0.105 + (y - 0.105) * k, -0.2 + (z + 0.02) * k], s));
-    graft(faces, host, [thigh(0.08, 0.96), thigh(0.15, 1), thigh(0.192, 0.86), thigh(0.214, 0.56)], { color: c.fur, gap: 0.02, spread: 0.055 });
-    faces.join(host, 0.05, () => stack(faces, c.fur, [pad(s, 0.082, 0.13, 0.196, -0.2, 0.012), pad(s, 0.05, 0.114, 0.218, -0.22, 0.045), pad(s, 0.018, 0.114, 0.216, -0.22, 0.043), pad(s, 0, 0.13, 0.2, -0.2, 0.02)]));
-  }
-  return faces.build([0, 0, 0]);
-}
+export const makeChihuahuaSitting = () =>
+  new Clay([
+    rod(c.fur, [0, 0.33, -0.035], 0.145, [0, 0.2, -0.09], 0.155),
+    rod(c.furMid, [0, 0.42, -0.04], 0.13, [0, 0.38, -0.03], 0.14),
+    egg(c.fur, [0, 0.13, -0.17], [0.165, 0.14, 0.195], { melt: 0.08 }),
+    ...pair((s) => [
+      rod(c.fur, [s * 0.088, 0.27, 0.03], 0.07, [s * 0.09, 0.06, 0.07], 0.043, { melt: 0.05 }),
+      egg(c.fur, [s * 0.092, 0.038, 0.095], [0.05, 0.04, 0.066], { melt: 0.03 }),
+      egg(c.fur, [s * 0.14, 0.115, -0.165], [0.074, 0.115, 0.135], { melt: 0.045 }),
+      egg(c.fur, [s * 0.165, 0.032, -0.04], [0.048, 0.036, 0.09], { melt: 0.035 }),
+    ]),
+  ]).build({
+    x: bothSides([0.024, 0.072, 0.112, 0.155, 0.186, 0.26]),
+    y: [-0.04, 0.03, 0.075, 0.14, 0.21, 0.29, 0.37, 0.45, 0.54, 0.62],
+    z: [-0.44, -0.33, -0.25, -0.17, -0.09, -0.01, 0.045, 0.085, 0.13, 0.22],
+  });
 
-/** 몸을 동그랗게 만 모습. 꼬리가 앞으로 돌아와 앞발에 닿는다 */
-export function makeChihuahuaCurl() {
-  const faces = new Faces();
-  const [x0, z0] = [0.05, -0.05];
-  const loop = (y: number, w: number, d: number) => ring(12, y, w, d, d).map(([x, py, z]) => [x + x0, py, z + z0] as const);
-  const loops = [loop(0.27, 0.1, 0.08), loop(0.235, 0.21, 0.17), loop(0.14, 0.29, 0.24), loop(0.05, 0.285, 0.235), loop(0, 0.23, 0.19)];
-  faces.poly(c.fur, loops[0]);
-  for (let i = 0; i < loops.length - 1; i++) faces.band(i < 2 ? c.fur : c.furMid, loops[i], loops[i + 1]);
-  tube(
-    faces,
-    [
-      { at: [0.33, 0.07, -0.1], r: 0.045 },
-      { at: [0.35, 0.07, 0.03], r: 0.055 },
-      { at: [0.28, 0.065, 0.15], r: 0.055 },
-      { at: [0.17, 0.06, 0.215], r: 0.045 },
-      { at: [0.08, 0.055, 0.23], r: 0.015 },
-    ],
-    [c.fur, c.fur, c.fur, c.fur],
-  );
-  return faces.build([0, 0, 0]);
-}
+/** 방석 위에 둥글게 만 몸. 꼬리는 앞으로 감는다 */
+export const makeChihuahuaCurl = () =>
+  new Clay([
+    egg(c.fur, [0.1, 0.1, -0.03], [0.245, 0.16, 0.215], { melt: 0.06 }),
+    egg(c.fur, [0.23, 0.1, 0.02], [0.115, 0.115, 0.13], { melt: 0.05 }),
+    egg(c.fur, [-0.05, 0.05, 0.15], [0.06, 0.05, 0.1], { melt: 0.04 }),
+    rod(c.fur, [0.31, 0.06, -0.12], 0.05, [0.345, 0.05, 0.06], 0.045, { melt: 0.04 }),
+    rod(c.fur, [0.345, 0.05, 0.06], 0.045, [0.24, 0.045, 0.19], 0.042, { melt: 0.03 }),
+    rod(c.fur, [0.24, 0.045, 0.19], 0.042, [0.09, 0.04, 0.235], 0.024, { melt: 0.03 }),
+  ]).build({
+    x: [-0.24, -0.12, -0.07, -0.02, 0.05, 0.12, 0.19, 0.25, 0.31, 0.36, 0.44],
+    y: [-0.04, 0.035, 0.075, 0.13, 0.19, 0.24, 0.32],
+    z: [-0.33, -0.22, -0.15, -0.08, -0.01, 0.06, 0.12, 0.18, 0.225, 0.31],
+  });
 
 /** 두툼하게 말려 올라간 꼬리 */
 export function makeChihuahuaTail() {
