@@ -4,7 +4,7 @@ import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { DoubleSide, Shape, type Group } from 'three';
 import { pocketPalette } from '@/lib/pocket/palette';
-import { chihuahua, roomClock } from '@/lib/pocket/runtime';
+import { roomClock } from '@/lib/pocket/runtime';
 
 /** 각이 보이는 하트. 폭이 1쯤이다 */
 const heart = new Shape();
@@ -18,10 +18,10 @@ const drops = [
 const RISE_SECONDS = 1.5;
 
 /** 쓰다듬으면 떠오르는 하트 세 개 */
-export function Hearts({ at }: { at: [number, number, number] }) {
+export function Hearts({ at, of }: { at: [number, number, number]; of: { readonly pettedAt: number } }) {
   const group = useRef<Group>(null);
   useFrame(() => {
-    const age = roomClock.now - chihuahua.pettedAt;
+    const age = roomClock.now - of.pettedAt;
     group.current?.children.forEach((h, i) => {
       const { x, delay, size } = drops[i];
       const k = (age - delay) / RISE_SECONDS;

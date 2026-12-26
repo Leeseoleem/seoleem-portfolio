@@ -18,8 +18,9 @@ const neck: V = [0, 0.34, -0.03];
 export const chihuahuaPivots = {
   headStanding: neck,
   headSitting: [0, 0.49, -0.03],
-  earL: [0.2, 0.36, 0],
-  earR: [-0.2, 0.36, 0],
+  // 귀는 머리에 박힌 안쪽 밑동을 축으로 눕는다. 축이 바깥에 있으면 눕힐 때 밑동이 들려 떨어져 보인다
+  earL: [0.1, 0.43, -0.03],
+  earR: [-0.1, 0.43, -0.03],
   tongue: [-0.03, 0.084, 0.382],
   tailStanding: [0, 0.27, -0.31],
   tailSitting: [0, 0.09, -0.33],

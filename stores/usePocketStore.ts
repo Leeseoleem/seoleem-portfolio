@@ -78,10 +78,10 @@ export const usePocketStore = create<PocketState>((set, get) => ({
     } else if (act === 'close') {
       set({ talk: null });
     } else {
-      // 너구리와의 놀이가 끝나면 치와와도 화를 푼다
-      raccoon.playing = false;
-      if (act === 'pet') chihuahua.pettedAt = roomClock.now;
-      set({ talk: { ...talk, step: 'after' } });
+      // 티켓을 돌려주거나 치와와를 달래면 치와와도 화를 푼다. 너구리를 쓰다듬으면 계속 샘낸다
+      raccoon.playing = act === 'pet' && talk.id === 'raccoon';
+      if (act === 'pet') (talk.id === 'raccoon' ? raccoon : chihuahua).pettedAt = roomClock.now;
+      set({ talk: { ...talk, step: act === 'pet' ? 'petted' : 'returned' } });
     }
   },
   cancelWalk: () => set({ heading: null, hurried: false }),

@@ -19,6 +19,7 @@ import {
 import { CUSHION_AT } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
 import { CAMERA_YAW, chihuahua, glance, heading, player, raccoon, roomClock } from '@/lib/pocket/runtime';
+import { shortestTurn } from '@/lib/pocket/turn';
 import { isDogAsleep, waking } from '@/lib/pocket/waking';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { AngerMark } from './AngerMark';
@@ -38,9 +39,10 @@ const GLANCE_AFTER = 1.9;
 const GLANCE_SECONDS = 3.2;
 /** 쓰다듬으면 좋아하는 시간(초) */
 const HAPPY_SECONDS = 2.6;
-/** 자다 깨서 놀란 얼굴로 있는 시간, 그 뒤로 캐릭터를 바라보는 시간(초) */
+/** 자다 깨서 놀란 얼굴로 있는 시간(초) */
 const WOKEN_SECONDS = 0.75;
-const GAZE_SECONDS = 2.4;
+/** 캐릭터가 이만큼 가까우면 그쪽으로 돌아본다 */
+const NOTICE = 2.6;
 /** 웅크려 잘 때 머리의 자리. 앞발 위에 턱을 괸다 */
 const CURLED_HEAD = [-0.1, 0.045, 0.2] as const;
 
@@ -111,7 +113,7 @@ export function Chihuahua() {
     }
     // 캐릭터와 함께 웅크려 자다가, 침대가 들썩이면 깜짝 놀라 일어나 캐릭터를 본다
     const asleep = isDogAsleep();
-    if (!asleep && s.wokeAt === null) s.wokeAt = waking.done ? -GAZE_SECONDS : t;
+    if (!asleep && s.wokeAt === null) s.wokeAt = waking.done ? t - WOKEN_SECONDS : t;
     const woken = s.wokeAt === null ? 0 : t - s.wokeAt;
     if (asleep) {
       sitting.current.visible = standing.current.visible = tongue.current.visible = tail.current.visible = false;
@@ -163,10 +165,13 @@ export function Chihuahua() {
     dog.current.position.y = 0.11 + jump + beat * 0.09 + (happy ? Math.abs(Math.sin(t * 7)) * 0.025 : 0);
     // 으르렁거릴 때는 몸을 부르르 떤다
     dog.current.position.x = growling ? Math.sin(t * 46) * 0.006 : 0;
-    // 막 깼을 때는 캐릭터를, 말을 걸면 화면 쪽을 본다
-    const toPlayer = MathUtils.clamp(Math.atan2(player.x - CUSHION_AT[0], player.z - CUSHION_AT[2]), -0.9, 1.5);
-    const facing = woken > WOKEN_SECONDS && woken < GAZE_SECONDS ? toPlayer : talking?.id === 'chihuahua' ? heading.yaw + 0.25 : CAMERA_YAW + (s.angry ? GLARE : 0);
-    dog.current.rotation.y += (facing - dog.current.rotation.y) * ease;
+    // 가까이 오면 캐릭터를 돌아본다. 말을 걸었을 때는 얼굴이 보이게 화면과 캐릭터의 중간을 본다
+    const gapX = player.x - CUSHION_AT[0];
+    const gapZ = player.z - CUSHION_AT[2];
+    const toPlayer = Math.atan2(gapX, gapZ);
+    const noticed = Math.hypot(gapX, gapZ) < NOTICE;
+    const facing = talking?.id === 'chihuahua' ? heading.yaw + shortestTurn(heading.yaw, toPlayer) * 0.45 : noticed ? toPlayer : CAMERA_YAW + (s.angry ? GLARE : 0);
+    dog.current.rotation.y += shortestTurn(dog.current.rotation.y, facing) * ease;
     const [, headY] = s.angry ? chihuahuaPivots.headStanding : chihuahuaPivots.headSitting;
     head.current.position.y += (headY - head.current.position.y) * snap;
     // 카메라가 위에서 내려다보므로 얼굴을 늘 조금 든다. 짖을 때는 더 치켜든다
@@ -215,7 +220,7 @@ export function Chihuahua() {
               {material}
             </mesh>
             <Sparks ref={bolts} at={[-0.34, 0.62, 0.1]} color={pocketPalette.me.joy} />
-            <Hearts at={[0, 0.72, 0.1]} />
+            <Hearts at={[0, 0.72, 0.1]} of={chihuahua} />
             <AngerMark ref={anger} at={[-0.46, 0.66, 0.12]} color={pocketPalette.chihuahua.anger} />
           </mesh>
         </group>

@@ -2,19 +2,17 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { DoubleSide, MathUtils, type Group, type Mesh, type MeshLambertMaterial } from 'three';
+import { DoubleSide, type Group, type Mesh, type MeshLambertMaterial } from 'three';
 import { makeAvatar, makeAvatarTextures, pivots, type AvatarPart, type Mood } from '@/lib/pocket/avatar';
 import { isAnimal } from '@/lib/pocket/closeups';
 import { canStand, findThing, nearestThing, WALK_SPEED } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
 import { chihuahua, closeup, heading, input, player, raccoon, roomClock } from '@/lib/pocket/runtime';
+import { shortestTurn } from '@/lib/pocket/turn';
 import { focusZ, poseAt, WAKE_SECONDS, waking, wakePose } from '@/lib/pocket/waking';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { FootShade } from './FootShade';
 import { Sparks } from './Sparks';
-
-/** a에서 b로 도는 가장 짧은 각도 */
-const shortestTurn = (a: number, b: number) => MathUtils.euclideanModulo(b - a + Math.PI, Math.PI * 2) - Math.PI;
 
 /** 처음 한 번, 침대에서 자다가 일어나 내려온다. 끝나면 true다 */
 function wake(dt: number) {
@@ -87,8 +85,13 @@ function step(dt: number) {
   }
 }
 
-/** 치와와를 쓰다듬는 시간(초). 이동안은 치와와 쪽을 보고 손을 뻗는다 */
+/** 동물을 쓰다듬는 시간(초). 이동안 손을 뻗는다 */
 const PET_SECONDS = 2.2;
+/** 손을 뻗는 각도. 치와와는 침대 위에, 너구리는 바닥에 있다 */
+const REACH_BED = -1.75;
+const REACH_FLOOR = -1.15;
+
+const lastPet = () => Math.max(chihuahua.pettedAt, raccoon.pettedAt);
 
 type SparkKind = 'joy' | 'startle';
 
@@ -114,11 +117,11 @@ function pickMood(now: number, before: Snapshot): Mood {
   if (arrived && !before.arrived) feel('happy', now, 2.2);
   if (goal && goal !== before.heading) feel('surprised', now, 0.55);
   if (raccoon.tickets !== before.tickets) feel('happy', now, 1.8);
-  if (chihuahua.pettedAt !== before.pettedAt) feel('smile', now, PET_SECONDS);
+  if (lastPet() !== before.pettedAt) feel('smile', now, PET_SECONDS);
   if (!opened && before.opened) feel('smile', now, 2.2);
   before.arrived = arrived;
   before.tickets = raccoon.tickets;
-  before.pettedAt = chihuahua.pettedAt;
+  before.pettedAt = lastPet();
   before.opened = opened;
   before.heading = goal;
 
@@ -140,7 +143,7 @@ export function Player() {
   const limbs = useRef<Partial<Record<AvatarPart, Mesh | null>>>({});
   const face = useRef<MeshLambertMaterial>(null);
   const sparks = useRef<Partial<Record<SparkKind, Group | null>>>({});
-  const before = useRef<Snapshot>({ arrived: false, tickets: raccoon.tickets, pettedAt: chihuahua.pettedAt, opened: null, heading: null });
+  const before = useRef<Snapshot>({ arrived: false, tickets: raccoon.tickets, pettedAt: lastPet(), opened: null, heading: null });
 
   const geometry = useMemo(() => makeAvatar(), []);
   const maps = useMemo(() => makeAvatarTextures(), []);
@@ -186,7 +189,7 @@ export function Player() {
     legL.rotation.x = swing;
     legR.rotation.x = -swing;
     armL.rotation.x = -swing * 0.8;
-    const reach = !player.moving && t - chihuahua.pettedAt < PET_SECONDS ? -1.75 + Math.sin(t * 9) * 0.28 : swing * 0.8;
+    const reach = !player.moving && t - lastPet() < PET_SECONDS ? (raccoon.pettedAt > chihuahua.pettedAt ? REACH_FLOOR : REACH_BED) + Math.sin(t * 9) * 0.28 : swing * 0.8;
     armR.rotation.x += (reach - armR.rotation.x) * Math.min(1, delta * 18);
     body.current.position.y = player.moving ? Math.abs(Math.sin(t * 11)) * 0.04 : 0;
 

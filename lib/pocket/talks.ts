@@ -20,8 +20,8 @@ export interface Talk {
   choices: readonly Choice[];
 }
 
-/** start는 말을 건 직후, after는 돌려주거나 쓰다듬은 뒤다 */
-export type TalkStep = 'start' | 'after';
+/** start는 말을 건 직후, returned는 티켓을 돌려준 뒤, petted는 쓰다듬은 뒤다 */
+export type TalkStep = 'start' | 'returned' | 'petted';
 
 const later: Choice = { label: '다음에 보기', act: 'close' };
 
@@ -37,19 +37,22 @@ const starts: Record<ThingId, Talk> = {
   raccoon: {
     name: '너구리',
     line: '너구리가 GitHub행 티켓을 보여 준다.\n어떻게 할까?',
-    choices: [{ label: 'GitHub로 이동', act: 'close', href: links.github }, { label: '돌려주기', act: 'giveBack' }],
+    choices: [{ label: 'GitHub로 이동', act: 'close', href: links.github }, { label: '쓰다듬기', act: 'pet' }, { label: '돌려주기', act: 'giveBack' }],
   },
   chihuahua: { name: '치와와', line: '치와와가 꼬리를 살랑거리며 올려다본다.\n어떻게 할까?', choices: [{ label: '쓰다듬기', act: 'pet' }, { label: '그냥 두기', act: 'close' }] },
 };
 
 const jealous: Talk = { ...starts.chihuahua, line: '너구리하고만 놀아서 단단히 화났다.\n어떻게 할까?', choices: [{ label: '쓰다듬어 달래기', act: 'pet' }, { label: '그냥 두기', act: 'close' }] };
 
-const afters: Partial<Record<ThingId, Talk>> = {
-  raccoon: { name: '너구리', line: '티켓을 돌려주었다.\n너구리가 입에 쏙 집어넣는다.', choices: [{ label: '인사하기', act: 'close' }] },
+const returned: Talk = { name: '너구리', line: '티켓을 돌려주었다.\n너구리가 입에 쏙 집어넣는다.', choices: [{ label: '쓰다듬기', act: 'pet' }, { label: '인사하기', act: 'close' }] };
+
+const petted: Partial<Record<ThingId, Talk>> = {
+  raccoon: { name: '너구리', line: '너구리가 머리를 비비적거린다.\n기분이 좋아 보인다.', choices: [{ label: '더 쓰다듬기', act: 'pet' }, { label: '그만하기', act: 'close' }] },
   chihuahua: { name: '치와와', line: '치와와가 기분 좋은 듯 눈을 꼭 감는다.', choices: [{ label: '더 쓰다듬기', act: 'pet' }, { label: '그만하기', act: 'close' }] },
 };
 
 export function talkOf(id: ThingId, step: TalkStep, angry: boolean): Talk {
-  if (step === 'after') return afters[id] ?? starts[id];
+  if (step === 'returned') return returned;
+  if (step === 'petted') return petted[id] ?? starts[id];
   return id === 'chihuahua' && angry ? jealous : starts[id];
 }

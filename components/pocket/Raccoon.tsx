@@ -7,9 +7,11 @@ import { RACCOON_AT } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
 import { makeRaccoonBody, makeRaccoonCurl, makeRaccoonFaces, makeRaccoonHead, makeRaccoonTail, makeSleepLetter, RACCOON_MOUTH, raccoonPivots } from '@/lib/pocket/raccoon';
 import { CAMERA_YAW, heading, player, raccoon, roomClock } from '@/lib/pocket/runtime';
+import { shortestTurn } from '@/lib/pocket/turn';
 import { makeTicket } from '@/lib/pocket/textures';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { FootShade } from './FootShade';
+import { Hearts } from './Hearts';
 import { Sparks } from './Sparks';
 
 const SIZE = 0.82;
@@ -23,6 +25,8 @@ const DROWSY_SECONDS = 4.6;
 const SETTLE_SECONDS = 0.9;
 /** 깨거나 티켓을 줄 때 웃는 시간(초) */
 const GLAD_SECONDS = 1.8;
+/** 쓰다듬으면 좋아하는 시간(초) */
+const PET_SECONDS = 2.6;
 
 const letters = [
   { x: -0.12, y: 0.82, size: 0.1 },
@@ -109,7 +113,7 @@ export function Raccoon() {
       const blinking = age > YAWN_SECONDS + 0.7 && age < YAWN_SECONDS + 1;
       face.current.map = gape > 0.35 || blinking || sink > 0.72 ? faces.asleep : faces.sleepy;
       // 말고 누울 방향으로 미리 돌아서, 누울 때 얼굴이 튀지 않는다
-      standing.current.rotation.y += (CAMERA_YAW - standing.current.rotation.y) * Math.min(1, delta * 4);
+      standing.current.rotation.y += shortestTurn(standing.current.rotation.y, CAMERA_YAW) * Math.min(1, delta * 4);
       yawn.current.visible = gape > 0.05;
       yawn.current.scale.set(0.6 + gape * 0.4, gape, 1);
       joy.current.visible = false;
@@ -119,22 +123,24 @@ export function Raccoon() {
       head.current.rotation.z = sink * 0.2;
       tail.current.rotation.y = Math.sin(t * 1.6) * 0.16 * (1 - sink) + sink * 0.7;
     } else if (up) {
-      // 화면 쪽과 캐릭터 쪽 사이를 본다. 얼굴이 가려지지 않을 만큼만 돌리고, 티켓을 보여 줄 때는 화면 쪽을 더 본다
-      const toward = Math.atan2(dx, dz) - heading.yaw;
-      const aim = MathUtils.clamp(Math.atan2(Math.sin(toward), Math.cos(toward)), -0.75, 0.75);
-      standing.current.rotation.y += (heading.yaw + (showing ? aim * 0.45 : aim) - standing.current.rotation.y) * Math.min(1, delta * 6);
+      // 캐릭터 쪽으로 돌아본다. 말을 걸었을 때는 얼굴과 티켓이 보이게 화면과 캐릭터의 중간을 본다
+      const toPlayer = Math.atan2(dx, dz);
+      const facing = showing ? heading.yaw + shortestTurn(heading.yaw, toPlayer) * 0.45 : toPlayer;
+      standing.current.rotation.y += shortestTurn(standing.current.rotation.y, facing) * Math.min(1, delta * 6);
       standing.current.scale.setScalar(1);
       yawn.current.visible = false;
-      const glad = t - s.gladFrom < GLAD_SECONDS;
+      const petted = t - raccoon.pettedAt < PET_SECONDS;
+      const glad = petted || t - s.gladFrom < GLAD_SECONDS;
       // 티켓은 입에서 쏙 나와 물린 채로 살랑거린다
       const out = MathUtils.smoothstep(t - s.gladFrom, 0.15, 0.55);
       ticket.current.visible = showing && store.talk?.step === 'start';
       ticket.current.scale.setScalar(Math.max(0.01, out + Math.sin(out * Math.PI) * 0.35));
       ticket.current.rotation.z = Math.sin(t * 2.6) * 0.07;
       face.current.map = glad ? faces.glad : faces.awake;
-      joy.current.visible = glad;
+      joy.current.visible = glad && !petted;
+      if (petted) standing.current.scale.y = 1 + Math.sin(t * 9) * 0.025;
       head.current.rotation.x = -0.16 + Math.sin(t * 2.2) * 0.02;
-      head.current.rotation.z = glad ? 0.12 : 0;
+      head.current.rotation.z = petted ? Math.sin(t * 5) * 0.15 : glad ? 0.12 : 0;
       tail.current.rotation.y = Math.sin(t * (glad ? 12 : 3)) * (glad ? 0.4 : 0.22);
     } else {
       // 주저앉은 높이에서 이어받아 천천히 자리를 잡는다
@@ -169,6 +175,7 @@ export function Raccoon() {
             <circleGeometry args={[0.062, 8]} />
             <meshBasicMaterial color={pocketPalette.chihuahua.mouth} side={DoubleSide} />
           </mesh>
+          <Hearts at={[0, 0.66, 0.1]} of={raccoon} />
           <Sparks ref={joy} at={[-0.28, 0.62, 0.1]} color={pocketPalette.me.joy} />
         </mesh>
       </group>
