@@ -108,6 +108,9 @@ export function makeChihuahuaHead(jaw: 'shut' | 'open' = 'shut') {
   return faces.build(neck);
 }
 
+/** 귓속의 분홍을 두르는 털의 폭 */
+const EAR_RIM = 0.034;
+
 /** 크고 뾰족한 귀 한 짝. 밑동은 머리에서 완만하게 솟고 끝으로 갈수록 얇아진다 */
 export function makeChihuahuaEar(s: number) {
   const faces = new Faces();
@@ -117,11 +120,13 @@ export function makeChihuahuaEar(s: number) {
       { inner: [0.09, 0.8, 0.02], outer: [0.265, 0.61, 0.035], dip: 0.025, back: 0.13 },
       { inner: [0.17, 0.915, 0.015], outer: [0.355, 0.675, 0.02], dip: 0.035, back: 0.1 },
       { inner: [0.29, 0.97, -0.03], outer: [0.405, 0.785, -0.02], dip: 0.025, back: 0.06 },
-      { inner: [0.37, 0.996, -0.07], outer: [0.392, 0.96, -0.065], dip: 0.004, back: 0.02 },
+      { inner: [0.35, 0.99, -0.06], outer: [0.4, 0.905, -0.05], dip: 0.01, back: 0.035 },
+      { inner: [0.376, 0.998, -0.072], outer: [0.392, 0.968, -0.068], dip: 0.003, back: 0.018 },
     ],
     s,
+    EAR_RIM,
   );
-  graft(faces, skull().surface(), loops, { color: (j, i) => (i === 1 && j > 0 && j < 4 ? c.ear : c.fur), gap: 0.028, spread: 0.04 });
+  graft(faces, skull().surface(), loops, { color: (j, i) => (i === 1 && j < 4 ? c.ear : c.fur), foot: c.fur, gap: 0.028, spread: 0.04 });
   return faces.build(fromNeck(s > 0 ? chihuahuaPivots.earL : chihuahuaPivots.earR));
 }
 

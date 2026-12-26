@@ -215,9 +215,31 @@ export interface EarSlice {
   edge?: number;
 }
 
-/** 밑동에서 끝으로 가는 귀의 고리들. 둘레의 칸 가운데 1번이 앞의 속살이다 */
-export const earLoops = (slices: readonly EarSlice[], s: number): V[][] =>
-  slices.map(({ inner, outer, dip, back, edge = 0.2 }) => {
-    const at = (k: number, z: number): V => mirror([inner[0] + (outer[0] - inner[0]) * k, inner[1] + (outer[1] - inner[1]) * k, inner[2] + (outer[2] - inner[2]) * k + z], s);
-    return [at(0, 0), at(edge, -dip), at(1 - edge, -dip), at(1, 0), at(0.88, -back * 0.75), at(0.5, -back), at(0.12, -back * 0.75)];
+/** 테두리가 어디서나 rim만큼의 폭이 되게 속살의 양 끝을 정한다. 폭이 모자란 끝에서는 한 점으로 모인다 */
+const earRims = (slices: readonly EarSlice[], rim: number): (readonly [number, number])[] =>
+  slices.map(({ inner, outer }, j) => {
+    const across = [outer[0] - inner[0], outer[1] - inner[1]];
+    const width = Math.hypot(across[0], across[1]);
+    // 귀의 옆선과 단면이 비스듬히 만나는 만큼 단면을 따라 더 들어가야 같은 폭이 된다
+    const inset = (side: 'inner' | 'outer') => {
+      const a = slices[Math.max(0, j - 1)][side];
+      const b = slices[Math.min(slices.length - 1, j + 1)][side];
+      const along = [b[0] - a[0], b[1] - a[1]];
+      const sine = Math.abs(across[0] * along[1] - across[1] * along[0]) / (width * Math.hypot(along[0], along[1]));
+      return rim / Math.max(0.35, sine) / width;
+    };
+    const [left, right] = [inset('inner'), inset('outer')];
+    if (left + right < 1) return [left, 1 - right];
+    const meet = left / (left + right);
+    return [meet, meet];
   });
+
+/** 밑동에서 끝으로 가는 귀의 고리들. rim을 주면 테두리의 폭을 고르게 맞춘다. 둘레의 칸 가운데 1번이 앞의 속살이다 */
+export const earLoops = (slices: readonly EarSlice[], s: number, rim?: number): V[][] => {
+  const rims = rim === undefined ? undefined : earRims(slices, rim);
+  return slices.map(({ inner, outer, dip, back, edge = 0.2 }, j) => {
+    const [from, to] = rims?.[j] ?? [edge, 1 - edge];
+    const at = (k: number, z: number): V => mirror([inner[0] + (outer[0] - inner[0]) * k, inner[1] + (outer[1] - inner[1]) * k, inner[2] + (outer[2] - inner[2]) * k + z], s);
+    return [at(0, 0), at(from, -dip), at(to, -dip), at(1, 0), at(0.88, -back * 0.75), at(0.5, -back), at(0.12, -back * 0.75)];
+  });
+};
