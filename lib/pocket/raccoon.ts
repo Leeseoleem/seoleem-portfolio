@@ -22,6 +22,9 @@ export const raccoonPivots = {
 /** 티켓을 꺼내 무는 입의 위치. 머리 관절에서 잰 값이다 */
 export const RACCOON_MOUTH: V = [0, 0.13, 0.46];
 
+/** 코끝. 머리 관절에서 잰 값이다 */
+export const RACCOON_NOSE: V = [0, 0.183, 0.55];
+
 /** 귀와 주둥이를 붙이기 전의 머리. 얼굴 무늬는 앞에서 비춘 그림으로 입힌다 */
 function skull() {
   const faces = new Faces();

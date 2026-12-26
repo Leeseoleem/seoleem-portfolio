@@ -28,6 +28,9 @@ export const chihuahuaPivots = {
   tailSitting: [0, 0.09, -0.33],
 } as const satisfies Record<string, V>;
 
+/** 코끝. 머리 관절에서 잰 값이다 */
+export const CHIHUAHUA_NOSE: V = [0, 0.178, 0.45];
+
 const fromNeck = ([x, y, z]: V): V => [x + neck[0], y + neck[1], z + neck[2]];
 
 /**

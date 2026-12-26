@@ -31,6 +31,9 @@ export const pivots = {
   legR: [-0.0705, 0.32, 0],
 } as const satisfies Record<string, V>;
 
+/** 코끝. 머리 관절에서 잰 값이다 */
+export const AVATAR_NOSE: V = [0, 0.132, 0.285];
+
 function makeHead() {
   const faces = new Faces();
 

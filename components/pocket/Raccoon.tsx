@@ -5,7 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import { DoubleSide, MathUtils, type Group, type Mesh, type MeshLambertMaterial } from 'three';
 import { RACCOON_AT } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
-import { makeRaccoonBody, makeRaccoonCurl, makeRaccoonFaces, makeRaccoonHead, makeRaccoonTail, RACCOON_MOUTH, raccoonPivots } from '@/lib/pocket/raccoon';
+import { makeRaccoonBody, makeRaccoonCurl, makeRaccoonFaces, makeRaccoonHead, makeRaccoonTail, RACCOON_MOUTH, RACCOON_NOSE, raccoonPivots } from '@/lib/pocket/raccoon';
 import { doze, DOZE_SECONDS, dozeAt } from '@/lib/pocket/doze';
 import { flinchAt } from '@/lib/pocket/flinch';
 import { ANNOYED_SECONDS, CAMERA_YAW, GREET_SECONDS, heading, player, QUIET_SECONDS, raccoon, roomClock, STARTLED_SECONDS } from '@/lib/pocket/runtime';
@@ -186,7 +186,7 @@ export function Raccoon() {
   const material = <meshLambertMaterial map={faces.awake} vertexColors side={DoubleSide} />;
   return (
     <group ref={root} position={[RACCOON_AT[0], FLOOR, RACCOON_AT[1]]} scale={SIZE}>
-      <SleepBubbles at={[-0.02, 0.62, 0.24]} scale={1.15} asleep={isAsleep} />
+      <SleepBubbles head={sleeper} nose={RACCOON_NOSE} scale={1.1} asleep={isAsleep} />
       <group position={[0, 0, -0.1]}>
         <FootShade size={1.45} y={0.005} opacity={0.5} />
       </group>

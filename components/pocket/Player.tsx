@@ -3,15 +3,16 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { DoubleSide, type Group, type Mesh, type MeshLambertMaterial } from 'three';
-import { makeAvatar, makeAvatarTextures, pivots, type AvatarPart, type Mood } from '@/lib/pocket/avatar';
+import { AVATAR_NOSE, makeAvatar, makeAvatarTextures, pivots, type AvatarPart, type Mood } from '@/lib/pocket/avatar';
 import { isAnimal } from '@/lib/pocket/closeups';
 import { canStand, findThing, nearestThing, WALK_SPEED } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
 import { chihuahua, closeup, heading, input, player, raccoon, roomClock } from '@/lib/pocket/runtime';
 import { shortestTurn } from '@/lib/pocket/turn';
-import { focusZ, poseAt, WAKE_SECONDS, waking, wakePose } from '@/lib/pocket/waking';
+import { focusZ, isAsleep, poseAt, WAKE_SECONDS, waking, wakePose } from '@/lib/pocket/waking';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { FootShade } from './FootShade';
+import { SleepBubbles } from './SleepBubbles';
 import { Sparks } from './Sparks';
 
 /** 처음 한 번, 침대에서 자다가 일어나 내려온다. 끝나면 true다 */
@@ -141,6 +142,7 @@ export function Player() {
   const body = useRef<Group>(null);
   const shadow = useRef<Mesh>(null);
   const limbs = useRef<Partial<Record<AvatarPart, Mesh | null>>>({});
+  const sleeper = useRef<Mesh>(null);
   const face = useRef<MeshLambertMaterial>(null);
   const sparks = useRef<Partial<Record<SparkKind, Group | null>>>({});
   const before = useRef<Snapshot>({ arrived: false, tickets: raccoon.tickets, pettedAt: lastPet(), opened: null, heading: null });
@@ -212,33 +214,37 @@ export function Player() {
   });
 
   return (
-    <group ref={root} scale={SIZE}>
-      <FootShade ref={shadow} size={0.86} y={0.026} opacity={0.6} />
-      <group ref={body}>
-        {parts.map((part) => (
-          <mesh
-            key={part}
-            ref={(mesh) => {
-              limbs.current[part] = mesh;
-            }}
-            position={pivots[part]}
-            geometry={geometry[part]}
-          >
-            <meshLambertMaterial ref={part === 'head' ? face : undefined} map={maps.plain} vertexColors side={DoubleSide} />
-            {part === 'head' &&
-              (['joy', 'startle'] as const).map((kind) => (
-                <Sparks
-                  key={kind}
-                  ref={(group) => {
-                    sparks.current[kind] = group;
-                  }}
-                  at={[-0.2, 0.4, 0.1]}
-                  color={pocketPalette.me[kind]}
-                />
-              ))}
-          </mesh>
-        ))}
+    <>
+      <group ref={root} scale={SIZE}>
+        <FootShade ref={shadow} size={0.86} y={0.026} opacity={0.6} />
+        <group ref={body}>
+          {parts.map((part) => (
+            <mesh
+              key={part}
+              ref={(mesh) => {
+                limbs.current[part] = mesh;
+                if (part === 'head') sleeper.current = mesh;
+              }}
+              position={pivots[part]}
+              geometry={geometry[part]}
+            >
+              <meshLambertMaterial ref={part === 'head' ? face : undefined} map={maps.plain} vertexColors side={DoubleSide} />
+              {part === 'head' &&
+                (['joy', 'startle'] as const).map((kind) => (
+                  <Sparks
+                    key={kind}
+                    ref={(group) => {
+                      sparks.current[kind] = group;
+                    }}
+                    at={[-0.2, 0.4, 0.1]}
+                    color={pocketPalette.me[kind]}
+                  />
+                ))}
+            </mesh>
+          ))}
+        </group>
       </group>
-    </group>
+      <SleepBubbles head={sleeper} nose={AVATAR_NOSE} asleep={isAsleep} />
+    </>
   );
 }

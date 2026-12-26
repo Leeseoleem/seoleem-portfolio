@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { DoubleSide, MathUtils, type Group, type Mesh, type MeshLambertMaterial } from 'three';
 import {
+  CHIHUAHUA_NOSE,
   chihuahuaPivots,
   makeChihuahuaCurl,
   makeChihuahuaEar,
@@ -328,7 +329,7 @@ export function Chihuahua() {
       <mesh geometry={geometry.cushion} rotation={[0, CAMERA_YAW, 0]}>
         {material}
       </mesh>
-      <SleepBubbles at={[-0.05, 0.72, 0.2]} scale={1.1} asleep={isAsleep} />
+      <SleepBubbles head={head} nose={CHIHUAHUA_NOSE} asleep={isAsleep} />
       <group ref={dog} position={[0, 0.11, 0]} rotation={[0, CAMERA_YAW, 0, 'YXZ']}>
         <group position={[0, 0, 0.09]}>
           <mesh ref={sitting} geometry={geometry.sitting}>
