@@ -258,50 +258,42 @@
   filter: drop-shadow(0 var(--space-1) var(--space-2) var(--pk-shade));
 }
 
-/* 앞에 볼 것이 있으면 안내가 몽글몽글한 구름이 된다 */
+/* 앞에 볼 것이 있으면 단추처럼 도톰한 알약이 되고, 누를 키가 왼쪽 끝에 붙는다 */
 .pk-tip--on {
-  padding: var(--space-4) calc(var(--space-5) * 2);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-5) var(--space-2) var(--space-2);
+  background: linear-gradient(var(--pk-paper-lit), var(--pk-paper));
+  box-shadow:
+    inset 0 2px 0 var(--pk-gloss),
+    0 var(--pk-drop) 0 var(--pk-paper-edge),
+    0 var(--space-2) var(--space-4) var(--pk-shade);
+  filter: none;
+  animation: pk-tip-in 0.24s cubic-bezier(0.3, 1.5, 0.6, 1);
 }
 
-.pk-tip--on::before,
-.pk-tip--on::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  border-radius: 50%;
-  background: var(--pk-paper-lit);
-}
-
-.pk-tip--on::before {
-  top: -12px;
-  left: 18%;
-  width: 62px;
-  height: 46px;
-  box-shadow: 48px -6px 0 2px var(--pk-paper-lit);
-}
-
-.pk-tip--on::after {
-  bottom: -7px;
-  right: 16%;
-  width: 54px;
-  height: 34px;
-  box-shadow: -66px 2px 0 var(--pk-paper-lit);
+@keyframes pk-tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2)) scale(0.92);
+  }
 }
 
 /* 누를 키 이름 */
 .pk-tip__key {
   display: inline-grid;
   place-items: center;
-  min-width: 30px;
-  height: 30px;
+  min-width: 34px;
+  height: 34px;
   box-sizing: border-box;
-  margin-right: var(--space-3);
   padding: 0 var(--space-3);
   border-radius: var(--radius-pill);
   background: linear-gradient(var(--pk-main-lit), var(--pk-main));
-  box-shadow: 0 3px 0 var(--pk-main-edge);
+  box-shadow: inset 0 -3px 0 var(--pk-main-edge);
   font: inherit;
   font-size: var(--text-sm);
+  line-height: 1;
 }
 
 .pk-menu {
