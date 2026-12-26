@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { DoubleSide, MathUtils, type Group, type Mesh, type MeshLambertMaterial } from 'three';
+import { MathUtils, type Group, type Mesh, type MeshLambertMaterial } from 'three';
 import { FRENZY_SECONDS, PANT_FROM, PANT_SECONDS } from '@/lib/pocket/frenzy';
 import { chihuahua, roomClock } from '@/lib/pocket/runtime';
 import { makeSteam } from '@/lib/pocket/steam';
@@ -12,6 +12,8 @@ const PUFFS = [0, 1, 2, 3] as const;
 /** 김을 내뿜는 간격과 피어올라 사라지기까지의 시간(초). 간격은 헐떡이는 숨 두 번이다 */
 const EVERY = (Math.PI * 4) / 21;
 const LIFE = 1.7;
+/** 김의 짙기. 뒤가 비치되 살짝 뽀얗다 */
+const HAZE = 0.5;
 /** 다 피어났을 때의 크기 */
 const SIZE = 1.5;
 /** 마지막 김은 숨이 거의 가라앉았을 때 나온다 */
@@ -42,7 +44,7 @@ export function Pants({ at }: { at: [number, number, number] }) {
       child.rotation.set(0, n * 1.9 + k * side, side * k * 0.5);
       const strength = 1 - ((born - PANT_FROM) / PANT_SECONDS) * 0.45;
       child.scale.setScalar(SIZE * strength * (0.35 + MathUtils.smoothstep(k, 0, 0.45) * 0.65) * (1 - MathUtils.smoothstep(k, 0.7, 1) * 0.45));
-      ((child as Mesh).material as MeshLambertMaterial).opacity = 0.94 * (1 - MathUtils.smoothstep(k, 0.6, 1));
+      ((child as Mesh).material as MeshLambertMaterial).opacity = HAZE * (1 - MathUtils.smoothstep(k, 0.6, 1));
     });
   });
 
@@ -50,7 +52,7 @@ export function Pants({ at }: { at: [number, number, number] }) {
     <group ref={group} position={at} visible={false}>
       {PUFFS.map((i) => (
         <mesh key={i} geometry={steam}>
-          <meshLambertMaterial vertexColors transparent side={DoubleSide} />
+          <meshLambertMaterial vertexColors transparent depthWrite={false} />
         </mesh>
       ))}
     </group>
