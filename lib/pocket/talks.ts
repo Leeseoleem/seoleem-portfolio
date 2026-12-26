@@ -98,8 +98,14 @@ function draw(lines: readonly string[], last?: string) {
 
 export const drawPetLine = (id: AnimalId, last?: string) => draw(petLines[id], last);
 
+/** 다 달랜 순간 덧붙는 말 */
+const SOOTHED = '치와와의 기분이 풀렸다!';
+
 /** left는 이번에 쓰다듬고 나서 더 달래야 하는 횟수다 */
-export const drawSootheLine = (left: number) => draw(sootheLines[sootheLines.length - 1 - left]);
+export const drawSootheLine = (left: number) => {
+  const line = draw(sootheLines[sootheLines.length - 1 - left]);
+  return left ? line : `${line}\n${SOOTHED}`;
+};
 
 const enough: Record<AnimalId, Talk> = {
   raccoon: { name: '너구리', line: '너구리가 귀찮다는 듯 몸을 둥글게 말아 버린다…\n나중에 다시 오자.', choices: [] },
