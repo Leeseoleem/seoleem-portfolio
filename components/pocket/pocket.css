@@ -14,6 +14,12 @@
   --pk-mint-edge: #74bd88;
   --pk-ring: rgba(255, 254, 250, 0.55);
   --pk-radius: 32px;
+  --pk-hair: #3b2c2a;
+  --pk-skin: #f3c9a5;
+  --pk-hood: #9a97a3;
+  --pk-sun: #f0b04a;
+  --pk-stone: #9aa7b3;
+  --pk-ink-soft: #7a675b;
   --pk-tip: rgba(255, 254, 250, 0.92);
   --pk-gloss: rgba(255, 255, 255, 0.75);
   --pk-shade: rgba(107, 79, 63, 0.2);
@@ -108,32 +114,95 @@
   left: var(--space-4);
   right: var(--space-4);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
   pointer-events: none;
 }
 
-.pk-title__name {
-  padding: var(--space-2) calc(var(--space-5) + var(--space-2));
-  border-radius: var(--radius-pill);
-  background: linear-gradient(var(--pk-paper-lit), var(--pk-paper));
+/* 이름 단추. 누르면 폰이 나온다 */
+.pk-me {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pk-ink);
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform var(--duration-fast) ease-out;
+}
+
+.pk-me__icon {
+  display: grid;
+  width: 68px;
+  height: 68px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: var(--space-1) solid var(--pk-paper-lit);
+  border-radius: 24px;
+  background: var(--pk-mint);
   box-shadow:
-    0 0 0 var(--space-1) var(--pk-ring),
+    0 var(--pk-drop) 0 var(--pk-paper-edge),
     0 var(--space-2) var(--space-4) var(--pk-shade);
 }
 
-.pk-title h1 {
-  margin: 0;
-  font-size: calc(var(--text-lg) + 2px);
-  font-weight: 800;
-  line-height: 1.15;
+.pk-me__name {
+  margin-top: calc(var(--space-2) * -1);
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--pk-paper-lit);
+  box-shadow: 0 2px 0 var(--pk-paper-edge);
+  font-size: var(--text-sm);
 }
 
-.pk-title p {
-  margin: 0;
-  font-size: var(--text-sm);
-  line-height: 1.2;
+.pk-me:hover {
+  transform: translateY(-2px) rotate(-2deg);
+}
+
+.pk-me:active {
+  transform: translateY(var(--pk-drop));
+}
+
+.pk-me:focus-visible,
+.pk-home__app:focus-visible,
+.pk-chip:focus-visible,
+.pk-app__back:focus-visible,
+.pk-app__row:focus-visible,
+.pk-phone__home:focus-visible {
+  outline: var(--pk-border) solid var(--pk-focus);
+  outline-offset: 2px;
+}
+
+.pk-portrait {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pk-portrait__hood {
+  fill: var(--pk-hood);
+}
+
+.pk-portrait__hair {
+  fill: var(--pk-hair);
+}
+
+.pk-portrait__skin {
+  fill: var(--pk-skin);
+}
+
+.pk-portrait__line {
+  fill: none;
+  stroke: var(--pk-hair);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.pk-portrait__eye {
+  fill: var(--pk-hair);
 }
 
 .pk-title .pk-btn {
@@ -671,16 +740,6 @@
   transform: translateY(var(--pk-drop));
 }
 
-@media (max-width: 360px) {
-  .pk-title__name {
-    padding: var(--space-2) var(--space-4);
-  }
-
-  .pk-title .pk-btn {
-    padding: 0 var(--space-4);
-  }
-}
-
 @media (max-width: 720px) {
   .pk-talk {
     flex-direction: column;
@@ -700,6 +759,450 @@
 @media (prefers-reduced-motion: reduce) {
   .pk-talk__box,
   .pk-talk__choices--on li {
+    animation: none;
+  }
+}
+
+/* ---------- 폰 ---------- */
+.pk-phone {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--space-3);
+  background: var(--pk-scrim);
+}
+
+/* 잎색 껍데기. 위에 렌즈, 아래에 첫 화면 단추가 있다 */
+.pk-phone__case {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(372px, 100%);
+  height: min(700px, 100%);
+  min-height: 0;
+  padding: var(--space-3) var(--space-3) var(--space-3);
+  border-radius: 46px;
+  background: linear-gradient(var(--pk-mint), var(--pk-mint-edge));
+  box-shadow:
+    inset 0 3px 0 var(--pk-gloss),
+    0 0 0 6px var(--pk-ring),
+    0 var(--space-3) var(--space-5) var(--pk-shade);
+  animation: pk-rise 0.36s cubic-bezier(0.3, 1.35, 0.6, 1);
+}
+
+@keyframes pk-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18%) rotate(-3deg);
+  }
+}
+
+.pk-phone__top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  height: 26px;
+  padding-bottom: var(--space-2);
+}
+
+.pk-phone__lens {
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border: 3px solid var(--pk-paper-lit);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, var(--pk-paper-lit) 0 18%, var(--pk-sky) 22%);
+}
+
+.pk-phone__slot {
+  width: 54px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--pk-shade);
+}
+
+.pk-phone__screen {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 34px;
+  background: linear-gradient(var(--pk-paper-lit), var(--pk-paper));
+}
+
+.pk-phone__status {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: var(--space-4) calc(var(--space-5) + var(--space-2)) var(--space-2);
+  color: var(--pk-ink-soft);
+  font-size: var(--text-sm);
+}
+
+.pk-phone__home {
+  flex: none;
+  align-self: center;
+  min-width: 132px;
+  min-height: var(--pk-tap);
+  margin-top: var(--space-3);
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(var(--pk-paper-lit), var(--pk-paper));
+  box-shadow: 0 3px 0 var(--pk-paper-edge);
+  color: var(--pk-ink);
+  font: inherit;
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+
+.pk-home {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-5) var(--space-5);
+}
+
+.pk-home__me {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: calc(var(--space-5) + var(--space-2));
+  padding: var(--space-4);
+  border-radius: var(--pk-radius);
+  background: var(--pk-menu-on);
+}
+
+.pk-home__me .pk-portrait {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 24px;
+  background: var(--pk-mint);
+}
+
+.pk-home__me h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: 1.3;
+}
+
+.pk-home__me p {
+  margin: 0;
+  color: var(--pk-ink-soft);
+  font-size: var(--text-sm);
+}
+
+.pk-home__me .pk-home__hello {
+  flex-basis: 100%;
+  color: var(--pk-ink);
+  line-height: 1.6;
+  word-break: keep-all;
+}
+
+.pk-home__apps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-5) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pk-home__app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-1) 0;
+  border: 0;
+  border-radius: 24px;
+  background: none;
+  color: var(--pk-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.pk-home__icon {
+  display: grid;
+  place-items: center;
+  width: 70px;
+  height: 70px;
+  border-radius: 25px;
+  box-shadow:
+    inset 0 -4px 0 var(--pk-icon-shade),
+    inset 0 3px 0 var(--pk-ring);
+  color: var(--pk-paper-lit);
+  transition: transform var(--duration-fast) ease-out;
+}
+
+.pk-home__icon span {
+  font-size: 38px;
+  line-height: 1;
+}
+
+.pk-home__icon svg {
+  width: 36px;
+  height: 36px;
+}
+
+.pk-home__app:hover .pk-home__icon {
+  transform: translateY(-3px) scale(1.05);
+}
+
+.pk-home__app:active .pk-home__icon {
+  transform: scale(0.94);
+}
+
+.pk-home__icon--about {
+  background: var(--pk-sun);
+}
+
+.pk-home__icon--projects {
+  background: var(--pk-sky);
+}
+
+.pk-home__icon--design {
+  background: var(--pk-coral);
+}
+
+.pk-home__icon--resume {
+  background: var(--pk-leaf);
+}
+
+.pk-home__icon--contact {
+  background: var(--pk-grape);
+}
+
+.pk-home__icon--help {
+  background: var(--pk-stone);
+}
+
+/* 폰 안에서 열리는 화면 */
+.pk-app {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  animation: pk-pop 0.22s ease-out;
+}
+
+.pk-app__bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-2);
+}
+
+.pk-app__bar h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.pk-app__back {
+  display: grid;
+  place-items: center;
+  width: var(--pk-tap);
+  height: var(--pk-tap);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--pk-menu-on);
+  color: var(--pk-ink);
+  cursor: pointer;
+}
+
+.pk-app__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-3) var(--space-5) calc(var(--space-5) + var(--space-3));
+  font-size: var(--text-md);
+  line-height: 1.7;
+  word-break: keep-all;
+}
+
+.pk-app__body:focus-visible {
+  outline: none;
+}
+
+.pk-app__body p {
+  margin: 0 0 var(--space-4);
+}
+
+.pk-app__body .pk-app__lead {
+  padding: var(--space-4) var(--space-5);
+  border-radius: 24px;
+  background: var(--pk-menu-on);
+}
+
+.pk-app__list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pk-app__card {
+  padding: var(--space-4) var(--space-5);
+  border-radius: 26px;
+  background: var(--pk-paper-lit);
+  box-shadow: 0 2px 0 2px var(--pk-paper-edge);
+  font-size: var(--text-sm);
+}
+
+.pk-app__card p {
+  margin: var(--space-3) 0;
+}
+
+.pk-app__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.pk-app__head img {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+
+.pk-app__head h3 {
+  margin: 0;
+  font-size: calc(var(--text-md) + 2px);
+}
+
+.pk-app__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.pk-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--pk-tap);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--pk-paper);
+  color: var(--pk-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pk-chip--on {
+  background: linear-gradient(var(--pk-main-lit), var(--pk-main));
+  box-shadow: 0 3px 0 var(--pk-main-edge);
+}
+
+.pk-app__wide {
+  display: flex;
+  margin-bottom: var(--space-4);
+  font-size: var(--text-md);
+}
+
+.pk-app__sheet {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: var(--space-3);
+  border-radius: var(--space-3);
+  box-shadow: 0 0 0 1px var(--pk-paper-edge);
+}
+
+.pk-app__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: calc(var(--pk-tap) + var(--space-3));
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-5);
+  border-radius: 22px;
+  background: var(--pk-paper-lit);
+  box-shadow: 0 2px 0 2px var(--pk-paper-edge);
+  color: var(--pk-ink);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.pk-app__row strong,
+.pk-app__row dt {
+  flex: none;
+  font-size: var(--text-md);
+}
+
+.pk-app__row span,
+.pk-app__row dd {
+  margin: 0;
+  color: var(--pk-ink-soft);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* 눕힌 휴대폰에서는 폰도 눕힌다 */
+@media (max-height: 480px) {
+  .pk-phone__case {
+    width: min(660px, 100%);
+    padding-top: var(--space-2);
+  }
+
+  .pk-phone__top {
+    height: 14px;
+    padding-bottom: var(--space-1);
+  }
+
+  .pk-phone__lens {
+    width: 14px;
+    height: 14px;
+  }
+
+  .pk-phone__status {
+    padding: var(--space-2) calc(var(--space-5) + var(--space-2)) 0;
+  }
+
+  .pk-phone__home {
+    margin-top: var(--space-2);
+  }
+
+  .pk-home__me {
+    flex-wrap: nowrap;
+    margin-bottom: var(--space-4);
+    padding: var(--space-2) var(--space-4);
+  }
+
+  .pk-home__me .pk-portrait {
+    width: 52px;
+    height: 52px;
+  }
+
+  .pk-home__me .pk-home__hello {
+    flex: 1;
+  }
+
+  .pk-home__apps {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-phone__case,
+  .pk-app {
     animation: none;
   }
 }

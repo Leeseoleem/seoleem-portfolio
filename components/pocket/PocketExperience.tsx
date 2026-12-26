@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Box3, Plane, Raycaster, Vector2, Vector3 } from 'three';
 import { ErrorScreen } from '@/components/desk/ErrorScreen';
@@ -19,6 +19,8 @@ import { talkOf } from '@/lib/pocket/talks';
 import { GamePad } from './GamePad';
 import { MenuIcon } from './MenuIcon';
 import { PocketPanel } from './PocketPanel';
+import { PocketPhone } from './PocketPhone';
+import { Portrait } from './Portrait';
 import { TalkBox } from './TalkBox';
 import { useRoomGestures } from './use-room-gestures';
 import './pocket.css';
@@ -73,14 +75,23 @@ export function PocketExperience() {
   const crashed = useDeskStore((s) => s.crashed);
   const mobile = useIsMobile();
   const touch = useIsTouch();
+  const [phone, setPhone] = useState(false);
   const held = useRef(new Set<string>());
   const area = useRef<HTMLDivElement>(null);
-  useRoomGestures(area, arrived && !opened && !talk, walkToPointer);
+  useRoomGestures(area, arrived && !opened && !talk && !phone, walkToPointer);
 
   const press = useCallback((action: () => void) => {
     getSound().play('click');
     action();
   }, []);
+
+  // 폰을 보는 동안에는 걷던 길도 멈춘다
+  const openPhone = () => {
+    player.path = [];
+    usePocketStore.getState().cancelWalk();
+    setPhone(true);
+  };
+  const closePhone = useCallback(() => press(() => setPhone(false)), [press]);
 
   useEffect(() => {
     const sound = getSound();
@@ -139,6 +150,14 @@ export function PocketExperience() {
     if (!windows.wins.length) windows.open('projects');
   }, [opened, mobile]);
 
+  // 휴대폰에서는 프로젝트 창이 화면을 다 덮는다. 폰에서 연 창을 닫으면 빈 바탕화면을 거치지 않고 폰으로 돌아온다
+  useEffect(() => {
+    if (opened !== 'monitor' || !mobile || !phone) return;
+    return useWindowStore.subscribe((s) => {
+      if (!s.wins.length) close();
+    });
+  }, [opened, mobile, phone, close]);
+
   useEffect(() => {
     const keys = held.current;
     const apply = () => {
@@ -155,7 +174,7 @@ export function PocketExperience() {
       keys.clear();
       apply();
     };
-    if (!arrived || opened || talk) {
+    if (!arrived || opened || talk || phone) {
       release();
       if (!opened) return;
       const onEscape = (e: KeyboardEvent) => {
@@ -191,7 +210,7 @@ export function PocketExperience() {
       window.removeEventListener('keyup', onUp);
       window.removeEventListener('blur', release);
     };
-  }, [arrived, opened, talk, close, interact, press]);
+  }, [arrived, opened, talk, phone, close, interact, press]);
 
   const nearThing = near ? findThing(near) : undefined;
 
@@ -205,12 +224,15 @@ export function PocketExperience() {
         <PocketCanvas />
       </div>
 
-      {!opened && (
+      {!opened && !talk && !phone && (
         <header className="pk-title">
-          <div className="pk-title__name">
-            <h1>seoleem</h1>
-            <p>Frontend Developer</p>
-          </div>
+          <h1 className="pk-sr">seoleem, Frontend Developer</h1>
+          <button type="button" className="pk-me" onClick={() => press(openPhone)} aria-label="seoleem 소개 열기">
+            <span className="pk-me__icon">
+              <Portrait />
+            </span>
+            <span className="pk-me__name">seoleem</span>
+          </button>
           <a className="pk-btn" href={RESUME.href} download={RESUME.filename}>
             이력서 받기
           </a>
@@ -219,7 +241,7 @@ export function PocketExperience() {
 
       {talk && !opened && !talk.quick && <TalkBox key={`${talk.id}-${talk.step}`} talk={talkOf(talk.id, talk.step, talk.angry)} onChoose={(choice) => choose(choice.act)} />}
 
-      {arrived && !opened && !talk && (
+      {arrived && !opened && !talk && !phone && (
         <>
           <div className={`pk-hud${touch ? ' pk-hud--touch' : ''}`}>
             <p className={`pk-tip${nearThing ? ' pk-tip--on' : ''}`} role="status">
@@ -247,6 +269,23 @@ export function PocketExperience() {
             {touch && <GamePad target={nearThing} onAct={() => near && press(() => interact(near))} onReset={() => press(resetView)} />}
           </div>
         </>
+      )}
+
+      {phone && !opened && (
+        <PocketPhone
+          touch={touch}
+          onClose={closePhone}
+          onOpen={(target, project) =>
+            press(() => {
+              const windows = useWindowStore.getState();
+              if (project) {
+                windows.closeAll();
+                windows.open(project);
+              }
+              open(target);
+            })
+          }
+        />
       )}
 
       {opened && <PocketPanel key={opened} id={opened} onClose={() => press(close)} />}
