@@ -78,33 +78,28 @@ export const makeShade = (rounded = false) =>
     }
   }, { detail: 1 });
 
-/** 잘 때 떠오르는 물방울. 속이 비치고 왼쪽 위에 빛이 맺힌다 */
+/** 잘 때 떠오르는 물방울. 테두리 선 없이 가장자리로 갈수록 물빛이 고이고, 가운데는 거의 비친다 */
 export const makeSleepBubble = () =>
   make(16, 16, (ctx) => {
-    const { body, shade, rim } = pocketPalette.bubble;
-    ctx.globalAlpha = 0.62;
-    ctx.fillStyle = body;
-    oval(ctx, 8, 8, 6.6, 6.6);
-    ctx.globalAlpha = 0.75;
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = shade;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(8, 8, 5.4, 0.15, 1.5);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = rim;
-    ctx.lineWidth = 0.9;
-    ctx.beginPath();
-    ctx.arc(8, 8, 6.8, 0, Math.PI * 2);
-    ctx.stroke();
+    const { body, rim } = pocketPalette.bubble;
+    const film = ctx.createRadialGradient(7.2, 6.8, 1.5, 8, 8, 7);
+    for (const [stop, alpha] of [[0, '14'], [0.6, '30'], [0.9, '58'], [1, '3c']] as const) film.addColorStop(stop, body + alpha);
+    ctx.fillStyle = film;
+    oval(ctx, 8, 8, 7, 7);
+    // 왼쪽 위에 맺힌 빛과 오른쪽 아래로 비쳐 나온 빛
     ctx.fillStyle = rim;
+    ctx.globalAlpha = 0.9;
     ctx.save();
-    ctx.translate(5.5, 5.4);
+    ctx.translate(5.4, 5.1);
     ctx.rotate(-0.75);
-    oval(ctx, 0, 0, 1.9, 1.1);
+    oval(ctx, 0, 0, 1.7, 0.95);
     ctx.restore();
-    oval(ctx, 4.1, 8.4, 0.6, 0.6);
+    ctx.globalAlpha = 0.4;
+    ctx.save();
+    ctx.translate(10.7, 11.1);
+    ctx.rotate(-0.78);
+    oval(ctx, 0, 0, 2.1, 0.7);
+    ctx.restore();
   });
 
 /** 물방울이 톡 터지며 튀는 자국 */
@@ -309,11 +304,13 @@ const makeBubble = (icon: (ctx: CanvasRenderingContext2D) => void) =>
     ctx.arcTo(left, bottom, left, top, r);
     ctx.arcTo(left, top, right, top, r);
     ctx.closePath();
-    ctx.strokeStyle = c.bubble.edge;
-    ctx.lineWidth = 2.6;
-    ctx.stroke();
+    // 테두리 선 대신 옅은 그늘로 뒤와 나눈다. 그늘의 크기는 모눈이 아니라 실제 점으로 잰다
+    ctx.shadowColor = c.bubble.shade;
+    ctx.shadowBlur = 2.2 * DETAIL;
+    ctx.shadowOffsetY = 0.9 * DETAIL;
     ctx.fillStyle = c.bubble.paper;
     ctx.fill();
+    ctx.shadowColor = 'transparent';
     icon(ctx);
   });
 

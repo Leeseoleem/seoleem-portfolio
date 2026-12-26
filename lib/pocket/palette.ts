@@ -117,7 +117,6 @@ export const pocketPalette = {
   // 잘 때 떠오르는 물방울
   bubble: {
     body: '#a9dcf0',
-    shade: '#6fb9dc',
     rim: '#f4fcff',
   },
   // 컴퓨터가 켜져 있음을 알리는 불빛
@@ -129,7 +128,7 @@ export const pocketPalette = {
 
 /** 2D 캔버스 텍스처용 색 */
 export const pocketTexture = {
-  bubble: { paper: '#fffaec', edge: '#6b4f3f', paw: '#f0788a' },
+  bubble: { paper: '#fffaec', shade: '#4a352859', paw: '#f0788a' },
   ticket: { paper: '#ffe7a3', edge: '#e2674f', ink: '#573d3e' },
   floor: { planks: ['#be9673', '#b58c67', '#c29b79', '#af8763'], seam: '#94704f', grain: '#a37d5b' },
   wall: ['#a3b5aa', '#99aca1', '#a8b9af', '#9db0a5'],

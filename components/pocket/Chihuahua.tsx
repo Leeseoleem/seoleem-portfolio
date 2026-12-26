@@ -53,10 +53,10 @@ const LIE_DOWN = 0.3;
 const isAsleep = () => chihuahua.asleep;
 
 /** 한 번 낼름하는 시간, 두 번 낼름하고 다음까지 쉬는 주기(초) */
-const LICK_SECONDS = 0.42;
+const LICK_SECONDS = 0.46;
 const LICK_EVERY = 2.8;
 
-/** 혀가 나온 정도. 0이면 입 안, 1이면 다 나온 것이다. 쓰다듬는 동안에는 쉬지 않고 낼름한다 */
+/** 혀를 든 정도. 0이면 아래로 늘어뜨린 것이고 1이면 코 쪽으로 핥아 올린 것이다. 쓰다듬는 동안에는 쉬지 않는다 */
 function lickAt(t: number, eager: boolean) {
   const phase = eager ? t : t % LICK_EVERY;
   if (!eager && phase > LICK_SECONDS * 2) return 0;
@@ -212,11 +212,11 @@ export function Chihuahua() {
     standing.current.visible = s.angry;
     head.current.geometry = mood === 'bark' ? geometry.headOpen : geometry.headShut;
     face.current.map = faces[mood];
-    // 평소에는 입을 다물고 있다가 가끔 혀를 쏙 내밀어 낼름한다. 놀라거나 삐졌을 때는 내밀지 않는다
-    const out = calm && mood !== 'startled' ? lickAt(t, happy) : 0;
-    tongue.current.visible = out > 0.04;
-    tongue.current.scale.set(0.75 + out * 0.25, out, out);
-    tongue.current.rotation.x = -Math.sin(out * Math.PI) * 0.75 + Math.sin(t * 5) * 0.05;
+    // 혀는 내민 채로 위아래로 흔들며 낼름한다. 쉴 때도 살랑이고, 놀라거나 삐졌을 때만 집어넣는다
+    const lick = lickAt(t, happy);
+    tongue.current.visible = calm && mood !== 'startled';
+    tongue.current.rotation.x = 0.1 - lick * 1.15 + Math.sin(t * 5) * 0.09;
+    tongue.current.scale.set(1, 0.85 + lick * 0.3, 1);
     bolts.current.visible = mood === 'startled' || mood === 'bark';
     bolts.current.scale.setScalar(1 + beat * 0.2);
     anger.current.visible = growling;
