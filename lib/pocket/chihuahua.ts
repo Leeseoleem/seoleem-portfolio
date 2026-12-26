@@ -240,7 +240,7 @@ interface Look {
 
 const looks: Record<ChihuahuaMood, Look> = {
   calm: { white: [80, 90], pupil: [152, 592], pupilSize: [50, 58] },
-  startled: { white: [84, 94], pupil: [152, 580], pupilSize: [44, 52] },
+  startled: { white: [98, 114], pupil: [154, 578], pupilSize: [34, 40] },
   bark: { white: [80, 90], pupil: [142, 578], pupilSize: [50, 60], lid: [[238, 672], [78, 598]] },
   growl: { white: [80, 90], pupil: [142, 576], pupilSize: [50, 60], lid: [[232, 690], [76, 582]] },
   sulk: { white: [80, 90], pupil: [148, 556], pupilSize: [50, 56], lid: [[250, 622], [72, 572]] },

@@ -7,6 +7,7 @@ import { RACCOON_AT } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
 import { makeRaccoonBody, makeRaccoonCurl, makeRaccoonFaces, makeRaccoonHead, makeRaccoonTail, makeSleepLetter, RACCOON_MOUTH, raccoonPivots } from '@/lib/pocket/raccoon';
 import { DOZE_SECONDS, dozeAt } from '@/lib/pocket/doze';
+import { flinchAt } from '@/lib/pocket/flinch';
 import { CAMERA_YAW, heading, player, QUIET_SECONDS, raccoon, roomClock, STARTLE_GAP, STARTLED_SECONDS } from '@/lib/pocket/runtime';
 import { glanceYaw, shortestTurn } from '@/lib/pocket/turn';
 import { makeTicket } from '@/lib/pocket/textures';
@@ -16,9 +17,12 @@ import { Hearts } from './Hearts';
 import { Sparks } from './Sparks';
 
 const SIZE = 0.82;
-/** 캐릭터가 이만큼 멀어지면 졸기 시작한다. 깨는 것은 말풍선이 뜨는 거리와 같다 */
+/** 캐릭터가 이보다 멀리 있으면 곁에서 움직인 것으로 치지 않는다. 놀라 깨는 것은 말풍선이 뜨는 거리와 같다 */
 const FAR = 2.1;
 /** 러그 위에 선 높이 */
+/** 곁에서 이만큼 가만히 있으면 함께 노는 것이 끝난다. 눈을 깜빡이는 시간(초) */
+const PLAY_SECONDS = 8;
+const BLINK = 0.13;
 const FLOOR = 0.024;
 /** 웅크려 잘 때 머리의 자리와 기울기 */
 const CURLED_HEAD = [-0.24, 0.05, 0.16] as const;
@@ -82,7 +86,7 @@ export function Raccoon() {
       s.since = t;
     };
     const showing = store.talk?.id === 'raccoon';
-    if (player.moving || showing) s.stirred = t;
+    if ((player.moving && distance < FAR) || showing) s.stirred = t;
     if (s.tickets !== raccoon.tickets) {
       s.tickets = raccoon.tickets;
       s.stirred = t;
@@ -90,14 +94,14 @@ export function Raccoon() {
       raccoon.playing = true;
       if (s.phase !== 'awake') turn('awake');
     } else if (s.phase === 'awake') {
-      if (distance > FAR || t - s.stirred > QUIET_SECONDS) {
-        turn('drowsy');
-        raccoon.playing = false;
-      }
+      // 치와와가 샘내는 것은 곁에서 놀 때뿐이다. 너구리는 그 뒤로도 한참 깨어 있다
+      if (distance > FAR || t - s.stirred > PLAY_SECONDS) raccoon.playing = false;
+      if (t - s.stirred > QUIET_SECONDS) turn('drowsy');
     } else if (s.phase === 'drowsy' && t - s.since > DOZE_SECONDS) {
       turn('asleep');
     }
     // 다가오면 언제나 깜짝 놀란 뒤 쳐다본다
+      s.stirred = t;
     const near = store.near === 'raccoon';
     if (near && player.moving && (s.phase !== 'awake' || (!s.wasNear && t - s.startledAt > STARTLE_GAP))) {
       if (s.phase !== 'awake') turn('awake');
@@ -108,13 +112,15 @@ export function Raccoon() {
     const up = s.phase !== 'asleep';
     // 놀라는 순간 한 번 폴짝 뛴다
     const shock = t - s.startledAt;
-    root.current.position.y = FLOOR + Math.sin(MathUtils.clamp(shock / 0.34, 0, 1) * Math.PI) * 0.14;
+    const { recoil, shake, hop } = flinchAt(shock);
+    root.current.position.y = FLOOR + hop * 0.06;
 
     mouth.current.visible = up && shock < STARTLED_SECONDS;
     if (s.phase === 'drowsy') {
       const { shut, nod, curl: k } = dozeAt(age);
       face.current.map = shut ? faces.asleep : faces.sleepy;
       joy.current.visible = ticket.current.visible = false;
+      standing.current.position.set(0, 0, 0);
       // 흥미를 잃고 앞으로 돌아앉아 졸다가, 다리를 접고 앞발 위로 머리를 내려놓는다
       standing.current.rotation.y += shortestTurn(standing.current.rotation.y, CAMERA_YAW) * Math.min(1, delta * 4);
       standing.current.scale.setScalar(1);
@@ -141,18 +147,20 @@ export function Raccoon() {
       standing.current.rotation.y += shortestTurn(standing.current.rotation.y, facing) * Math.min(1, delta * 7);
       const petted = t - raccoon.pettedAt < PET_SECONDS;
       const startled = shock < STARTLED_SECONDS;
-      standing.current.scale.set(1, petted ? 1 + Math.sin(t * 9) * 0.025 : 1, 1);
+      const { y: yaw } = standing.current.rotation;
+      standing.current.scale.set(1 + recoil * 0.05, (petted ? 1 + Math.sin(t * 9) * 0.025 : 1) - recoil * 0.12, 1 - recoil * 0.06);
+      standing.current.position.set(-Math.sin(yaw) * recoil * 0.12 + Math.cos(yaw) * shake * 0.012, 0, -Math.cos(yaw) * recoil * 0.12 - Math.sin(yaw) * shake * 0.012);
       // 티켓은 입에서 쏙 나와 물린 채로 살랑거린다
       const out = MathUtils.smoothstep(t - s.ticketFrom, 0.15, 0.55);
       ticket.current.visible = showing && store.talk?.step === 'start';
       ticket.current.scale.setScalar(Math.max(0.01, out + Math.sin(out * Math.PI) * 0.35));
       ticket.current.rotation.z = Math.sin(t * 2.6) * 0.07;
       // 웃는 것은 쓰다듬을 때뿐이다. 평소에는 가끔 눈을 깜빡이며 빤히 본다
-      face.current.map = petted ? faces.glad : startled ? faces.startled : t % 3.4 < 0.13 ? faces.asleep : faces.awake;
+      face.current.map = petted ? faces.glad : startled ? faces.startled : shock < STARTLED_SECONDS + BLINK || t % 3.4 < BLINK ? faces.asleep : faces.awake;
       joy.current.visible = startled && !petted;
-      head.current.rotation.x = startled ? -0.3 : -0.16 + Math.sin(t * 2.2) * 0.02;
+      head.current.rotation.x = -0.16 - recoil * 0.2 + (startled ? 0 : Math.sin(t * 2.2) * 0.02);
       head.current.rotation.y = 0;
-      head.current.rotation.z = petted ? Math.sin(t * 5) * 0.15 : 0;
+      head.current.rotation.z = petted ? Math.sin(t * 5) * 0.15 : shake * 0.03;
       tail.current.rotation.y = petted ? Math.sin(t * 12) * 0.4 : startled ? 0 : Math.sin(t * 2.4) * 0.16;
     } else {
       standing.current.visible = false;

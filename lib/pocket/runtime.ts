@@ -25,10 +25,10 @@ export const raccoon = { tickets: 0, playing: false, pettedAt: -100 };
 export const chihuahua = { pettedAt: -100, upset: false, asleep: true };
 
 /** 다가간 동물이 놀라는 시간과, 다시 놀라기까지 두는 틈(초) */
-export const STARTLED_SECONDS = 0.75;
+export const STARTLED_SECONDS = 1.2;
 export const STARTLE_GAP = 3;
-/** 곁에서 이만큼 가만히 있으면 동물이 졸기 시작한다(초) */
-export const QUIET_SECONDS = 8;
+/** 마지막으로 다가오거나 말을 건 뒤 이만큼 지나면 동물이 졸기 시작한다(초) */
+export const QUIET_SECONDS = 60;
 
 /** 사용자가 맞춘 화면. 배율과, 기본 시점에서 옆으로(yaw), 위로(pitch) 돌린 각도다 */
 export const lens = { zoom: 1, yaw: 0, pitch: 0 };

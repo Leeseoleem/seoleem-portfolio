@@ -187,11 +187,11 @@ function makeFace(mood: RaccoonMood) {
         // 동그랗게 뜬 눈
         ctx.fillStyle = c.eye;
         ctx.beginPath();
-        ctx.ellipse(s * 170, 412, 56, 66, 0, 0, Math.PI * 2);
+        ctx.ellipse(s * 170, 408, 70, 82, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = c.pupil;
         ctx.beginPath();
-        ctx.ellipse(s * 170, 412, 25, 31, 0, 0, Math.PI * 2);
+        ctx.ellipse(s * 168, 408, 25, 30, 0, 0, Math.PI * 2);
         ctx.fill();
       } else if (mood === 'awake' || mood === 'sleepy') {
         ctx.fillStyle = c.pupil;
