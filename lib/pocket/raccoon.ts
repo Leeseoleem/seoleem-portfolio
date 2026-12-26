@@ -1,5 +1,4 @@
 import { BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, MathUtils, SRGBColorSpace } from 'three';
-import { Clay, egg } from './clay';
 import { earLoops, Faces, mirror, pad, pipe, rib, ring, tube, uvAt, type V } from './faces';
 import { graft } from './graft';
 import { pocketPalette } from './palette';
@@ -22,7 +21,7 @@ export const raccoonPivots = {
 
 /** 입 선의 자리와, 볼 안의 먹을 것이 불룩해지는 자리. 모두 머리 관절에서 잰 값이다 */
 export const RACCOON_MOUTH: V = [0, 0.106, 0.515];
-export const RACCOON_CHEEK: V = [0.1, 0.118, 0.345];
+export const RACCOON_CHEEK: V = [0.232, 0.078, 0.245];
 
 /** 코끝. 머리 관절에서 잰 값이다 */
 export const RACCOON_NOSE: V = [0, 0.183, 0.55];
@@ -136,13 +135,29 @@ export function makeRaccoonGasp() {
   return faces.build([0, 0, 0]);
 }
 
-/** 우물거릴 때 볼을 불룩하게 만드는 덩이 */
-export const makeRaccoonCheek = () =>
-  new Clay([egg(c.muzzle, [0, 0, 0], [0.076, 0.056, 0.096], { melt: 0.02 })], false).build({
-    x: [-0.12, -0.06, -0.02, 0.02, 0.06, 0.12],
-    y: [-0.09, -0.044, -0.015, 0.015, 0.044, 0.09],
-    z: [-0.15, -0.075, -0.025, 0.025, 0.075, 0.15],
+/** 우물거릴 때 한쪽 볼을 불룩하게 만드는 덩이. 얼굴 무늬를 그대로 이어 입어 살이 부푼 것처럼 보인다 */
+export function makeRaccoonCheek(s: number) {
+  const faces = new Faces();
+  const [cx, cy, cz] = RACCOON_CHEEK.map((v, i) => v + raccoonPivots.head[i]);
+  const loops = [-0.8, -0.45, 0, 0.45, 0.8].map((h) => {
+    const wide = Math.sqrt(1 - h * h);
+    return Array.from({ length: 10 }, (_, i): V => {
+      const a = (i / 10) * Math.PI * 2;
+      return mirror([cx + Math.sin(a) * wide * 0.1, cy + h * 0.082, cz + Math.cos(a) * wide * 0.092], s);
+    });
   });
+  // 얼굴에 닿는 가장자리는 명암을 이어 경계가 보이지 않게 한다
+  faces.join(
+    skull().surface(),
+    0.045,
+    () => {
+      for (let j = 0; j < loops.length - 1; j++) faces.band('#ffffff', loops[j], loops[j + 1], true, faceUv);
+      faces.poly('#ffffff', loops[0], faceUv).poly('#ffffff', loops[loops.length - 1], faceUv);
+    },
+    'shade',
+  );
+  return faces.build([cx * s, cy, cz]);
+}
 
 /** 티켓 너비의 절반과, 늘어진 종이가 옆으로 기우는 각도 */
 const TICKET_HALF = 0.075;

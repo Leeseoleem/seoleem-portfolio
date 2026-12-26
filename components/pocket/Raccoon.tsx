@@ -53,6 +53,8 @@ const UNCURL = 0.9;
 
 const isAsleep = () => raccoon.asleep;
 
+const SIDES = [1, -1] as const;
+
 type Phase = 'asleep' | 'awake' | 'drowsy';
 
 /** 러그 위에서 자는 너구리. 캐릭터가 다가오면 놀라 깨서 쳐다보고, 이미 깨어 있으면 웃어 준다. 말을 걸면 무언가 우물거리고, 입을 확인하면 티켓이 나온다. 너무 많이 쓰다듬으면 귀찮아서 몸을 말아 버린다. 심심해지면 고개를 까딱이며 졸다가 웅크려 잔다 */
@@ -69,12 +71,12 @@ export function Raccoon() {
   const sleeper = useRef<Mesh>(null);
   const mouth = useRef<Mesh>(null);
   const gasp = useRef<Mesh>(null);
-  const cheek = useRef<Mesh>(null);
+  const cheeks = useRef<(Mesh | null)[]>([]);
   const body = useRef<Mesh>(null);
   const state = useRef({ phase: 'asleep' as Phase, since: -10, stirred: 0, tickets: raccoon.tickets, ticketFrom: -10, startledAt: -10, greetedAt: -10, wasNear: false });
 
   const geometry = useMemo(
-    () => ({ head: makeRaccoonHead(), body: makeRaccoonBody(), tail: makeRaccoonTail(), curl: makeRaccoonCurl(), mouth: makeRaccoonMouth(), gasp: makeRaccoonGasp(), cheek: makeRaccoonCheek(), ticket: makeRaccoonTicket() }),
+    () => ({ head: makeRaccoonHead(), body: makeRaccoonBody(), tail: makeRaccoonTail(), curl: makeRaccoonCurl(), mouth: makeRaccoonMouth(), gasp: makeRaccoonGasp(), cheeks: [makeRaccoonCheek(1), makeRaccoonCheek(-1)], ticket: makeRaccoonTicket() }),
     [],
   );
   const faces = useMemo(() => makeRaccoonFaces(), []);
@@ -83,14 +85,14 @@ export function Raccoon() {
     () => () => {
       raccoon.playing = false;
       ticketMap.dispose();
-      for (const g of Object.values(geometry)) g.dispose();
+      for (const g of Object.values(geometry).flat()) g.dispose();
       for (const map of Object.values(faces)) map.dispose();
     },
     [geometry, faces, ticketMap],
   );
 
   useFrame((_, delta) => {
-    if (!root.current || !standing.current || !curled.current || !head.current || !face.current || !tail.current || !curl.current || !joy.current || !ticket.current || !sleeper.current || !mouth.current || !gasp.current || !cheek.current || !body.current) return;
+    if (!root.current || !standing.current || !curled.current || !head.current || !face.current || !tail.current || !curl.current || !joy.current || !ticket.current || !sleeper.current || !mouth.current || !gasp.current || !body.current) return;
     const t = roomClock.now;
     const s = state.current;
     const dx = player.x - RACCOON_AT[0];
@@ -145,10 +147,13 @@ export function Raccoon() {
     mouth.current.scale.set(holding ? 2.2 : 1 - chew * 0.3, 1 + chew * 0.35, 1);
     // 입에 든 것이 양 볼을 오가며 불룩해진다
     const rolling = Math.sin(t * 2.2);
-    const bulge = chewing ? MathUtils.smoothstep(Math.abs(rolling), 0.15, 0.7) * (0.9 + chew * 0.2) : 0;
-    cheek.current.visible = bulge > 0.02;
-    cheek.current.position.x = Math.sign(rolling) * RACCOON_CHEEK[0];
-    cheek.current.scale.setScalar(Math.max(0.01, bulge));
+    const bulge = chewing ? MathUtils.smoothstep(Math.abs(rolling), 0.15, 0.7) * (1.05 + chew * 0.2) : 0;
+    for (const [i, side] of SIDES.entries()) {
+      const cheek = cheeks.current[i];
+      if (!cheek) continue;
+      cheek.visible = bulge > 0.02 && Math.sign(rolling) === side;
+      cheek.scale.setScalar(Math.max(0.01, bulge));
+    }
     if (s.phase === 'drowsy' || annoyed) {
       const { eyes, nod } = dozeAt(annoyed ? 0 : age);
       const k = annoyed ? MathUtils.smootherstep(sulking, 0, CURL_UP) * (1 - MathUtils.smootherstep(sulking, ANNOYED_SECONDS - UNCURL, ANNOYED_SECONDS)) : doze.curl;
@@ -230,9 +235,19 @@ export function Raccoon() {
           <mesh ref={gasp} geometry={geometry.gasp} position={RACCOON_MOUTH} visible={false}>
             {material}
           </mesh>
-          <mesh ref={cheek} geometry={geometry.cheek} position={RACCOON_CHEEK} visible={false}>
-            {material}
-          </mesh>
+          {SIDES.map((side, i) => (
+            <mesh
+              key={side}
+              ref={(mesh) => {
+                cheeks.current[i] = mesh;
+              }}
+              geometry={geometry.cheeks[i]}
+              position={[RACCOON_CHEEK[0] * side, RACCOON_CHEEK[1], RACCOON_CHEEK[2]]}
+              visible={false}
+            >
+              {material}
+            </mesh>
+          ))}
           <mesh ref={ticket} geometry={geometry.ticket} position={RACCOON_MOUTH} visible={false}>
             <meshBasicMaterial map={ticketMap} alphaTest={0.5} side={DoubleSide} />
           </mesh>
