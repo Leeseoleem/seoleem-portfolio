@@ -8,14 +8,14 @@ import { chihuahua, roomClock } from '@/lib/pocket/runtime';
 import { makeSteam } from '@/lib/pocket/steam';
 
 /** 한꺼번에 떠 있을 수 있는 김의 수 */
-const PUFFS = [0, 1, 2, 3] as const;
-/** 김을 내뿜는 간격과 피어올라 사라지기까지의 시간(초). 간격은 헐떡이는 숨 두 번이다 */
-const EVERY = (Math.PI * 4) / 21;
+const PUFFS = [0, 1] as const;
+/** 김을 내뿜는 간격과 피어올라 사라지기까지의 시간(초). 간격은 헐떡이는 숨 네 번이다 */
+const EVERY = (Math.PI * 8) / 21;
 const LIFE = 1.7;
 /** 김의 짙기. 뒤가 비치되 살짝 뽀얗다 */
-const HAZE = 0.5;
+const HAZE = 0.3;
 /** 다 피어났을 때의 크기 */
-const SIZE = 1.5;
+const SIZE = 1.05;
 /** 마지막 김은 숨이 거의 가라앉았을 때 나온다 */
 const LAST = FRENZY_SECONDS - 0.7;
 
