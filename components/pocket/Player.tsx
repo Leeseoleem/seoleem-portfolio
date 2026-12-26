@@ -100,11 +100,13 @@ type SparkKind = 'joy' | 'startle';
 /** 방의 가구에 비해 캐릭터를 크게 세워 표정이 읽히게 한다 */
 const SIZE = 1.4;
 
-const feeling = { mood: 'plain' as Mood, until: 0, idleSince: 0, shown: 'plain' as Mood };
+const feeling = { mood: 'plain' as Mood, until: 0, idleSince: 0, shown: 'plain' as Mood, sparkling: false };
 /** 이만큼 가만히 두면 시큰둥해진다(초) */
 const BORED_AFTER = 9;
 
-function feel(mood: Mood, now: number, seconds: number) {
+/** sparkling이 false면 머리 옆에 튀는 줄 없이 표정만 짓는다 */
+function feel(mood: Mood, now: number, seconds: number, sparkling = true) {
+  feeling.sparkling = sparkling;
   feeling.mood = mood;
   feeling.until = now + seconds;
 }
@@ -115,7 +117,7 @@ function feel(mood: Mood, now: number, seconds: number) {
  */
 function pickMood(now: number, before: Snapshot): Mood {
   const { arrived, opened, heading: goal } = usePocketStore.getState();
-  if (arrived && !before.arrived) feel('happy', now, 2.2);
+  if (arrived && !before.arrived) feel('happy', now, 2.2, false);
   if (goal && goal !== before.heading) feel('surprised', now, 0.55);
   if (raccoon.tickets !== before.tickets) feel('happy', now, 1.8);
   if (lastPet() > before.pettedAt) feel('smile', now, PET_SECONDS);
@@ -208,7 +210,7 @@ export function Player() {
     for (const kind of ['joy', 'startle'] as const) {
       const group = sparks.current[kind];
       if (!group) continue;
-      group.visible = sparksOf[mood] === kind;
+      group.visible = feeling.sparkling && sparksOf[mood] === kind;
       group.scale.setScalar(1 + Math.sin(t * 14) * 0.08);
     }
   });
