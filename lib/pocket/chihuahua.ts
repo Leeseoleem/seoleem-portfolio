@@ -20,7 +20,7 @@ export const chihuahuaPivots = {
   headSitting: [0, 0.49, -0.03],
   earL: [0.2, 0.36, 0],
   earR: [-0.2, 0.36, 0],
-  tongue: [-0.035, 0.085, 0.395],
+  tongue: [-0.03, 0.084, 0.382],
   tailStanding: [0, 0.27, -0.31],
   tailSitting: [0, 0.09, -0.33],
 } as const satisfies Record<string, V>;
@@ -42,17 +42,37 @@ const slice = (y: number, w: number, front: number, back: number): V[] => {
   return [...half, ...half.map((p) => mirror(p, -1)).reverse()];
 };
 
-/** 짖을 때는 턱을 내린 머리를 쓴다. 입을 그릴 자리가 정면을 향하게 된다 */
+/** 오른쪽 절반의 점을 위에서 아래 가운데까지 받아 한 바퀴를 만든다 */
+const around = (half: V[]): V[] => [...half, ...half.slice(0, -1).reverse().map((p) => mirror(p, -1))];
+
+/**
+ * 주둥이의 단면 셋. 얼굴에 박힌 밑동, 볼록한 입 둘레, 코 아래의 앞면 순서다.
+ * 짖을 때는 턱만 아래로 내려 입을 그릴 자리를 넓힌다.
+ */
+const muzzle = {
+  shut: [
+    around([[0.05, 0.575, 0.27], [0.112, 0.51, 0.25], [0.14, 0.44, 0.22], [0.112, 0.37, 0.18], [0, 0.345, 0.16]]),
+    around([[0.038, 0.538, 0.355], [0.086, 0.494, 0.358], [0.108, 0.434, 0.346], [0.09, 0.378, 0.312], [0, 0.358, 0.302]]),
+    around([[0.028, 0.522, 0.382], [0.06, 0.484, 0.394], [0.076, 0.434, 0.388], [0.062, 0.396, 0.362], [0, 0.384, 0.356]]),
+  ],
+  open: [
+    around([[0.05, 0.575, 0.27], [0.116, 0.51, 0.25], [0.142, 0.42, 0.22], [0.112, 0.335, 0.14], [0, 0.318, 0.1]]),
+    around([[0.038, 0.538, 0.355], [0.094, 0.492, 0.358], [0.114, 0.41, 0.346], [0.098, 0.32, 0.316], [0, 0.296, 0.3]]),
+    around([[0.028, 0.522, 0.382], [0.074, 0.478, 0.394], [0.092, 0.404, 0.386], [0.076, 0.334, 0.364], [0, 0.318, 0.354]]),
+  ],
+};
+
+/** 둥근 머리에 주둥이를 따로 세운다. 이마가 눈높이에서 한 번 꺼져야 옆에서 볼 때 얼굴과 주둥이가 나뉜다 */
 export function makeChihuahuaHead(jaw: 'shut' | 'open' = 'shut') {
   const faces = new Faces();
   const rings = [
-    slice(0.812, 0.13, 0.1, 0.1),
-    slice(0.768, 0.215, 0.225, 0.165),
-    slice(0.68, 0.27, 0.318, 0.205),
-    slice(0.475, 0.293, 0.385, 0.2),
-    ...(jaw === 'shut'
-      ? [slice(0.385, 0.236, 0.352, 0.135), slice(0.33, 0.14, 0.235, 0.07), slice(0.305, 0.07, 0.12, 0.03)]
-      : [slice(0.32, 0.225, 0.37, 0.12), slice(0.272, 0.14, 0.26, 0.07), slice(0.26, 0.07, 0.12, 0.03)]),
+    slice(0.82, 0.13, 0.1, 0.13),
+    slice(0.775, 0.215, 0.215, 0.2),
+    slice(0.69, 0.272, 0.292, 0.25),
+    slice(0.57, 0.3, 0.312, 0.265),
+    slice(0.455, 0.29, 0.294, 0.24),
+    slice(0.37, 0.225, 0.236, 0.17),
+    slice(0.315, 0.12, 0.13, 0.08),
   ];
   // 단면의 점은 오른쪽 앞에서 시작해 뒤로 돌아 왼쪽 앞에서 끝난다
   const front = (r: V[]) => [...r.slice(7), ...r.slice(0, 3)];
@@ -60,14 +80,22 @@ export function makeChihuahuaHead(jaw: 'shut' | 'open' = 'shut') {
   faces.poly(c.fur, rings[0]);
   for (let i = 0; i < rings.length - 1; i++) {
     faces.band('#ffffff', front(rings[i]), front(rings[i + 1]), false, faceUv);
-    faces.band(i < 3 ? c.fur : c.furMid, back(rings[i]), back(rings[i + 1]), false);
+    faces.band(i < 4 ? c.fur : c.furMid, back(rings[i]), back(rings[i + 1]), false);
   }
   faces.poly(c.furMid, rings[6]);
 
-  // 위가 넓은 코
+  const [root, lip, tip] = muzzle[jaw];
+  // 눈이 옆면에 묻어나지 않게 그림은 입 둘레부터 입힌다. 아래턱 쪽은 한 톤 어둡다
+  for (let i = 0; i < root.length; i++) {
+    const n = (i + 1) % root.length;
+    faces.poly(i === 2 || i === 3 || i === 4 || i === 5 ? c.furMid : c.fur, [root[i], lip[i], lip[n], root[n]]);
+  }
+  faces.band('#ffffff', lip, tip, true, faceUv).poly('#ffffff', tip, faceUv);
+
+  // 위가 넓은 코. 주둥이 끝의 윗모서리에 얹힌다
   const nose = (z: number, k: number): V[] =>
-    [[-0.034, 0.028], [0.034, 0.028], [0.047, 0.012], [0.042, -0.01], [0.014, -0.03], [-0.014, -0.03], [-0.042, -0.01], [-0.047, 0.012]].map(([x, y]) => [x * k, 0.52 + y * k, z] as const);
-  faces.band(c.dark, nose(0.34, 1.12), nose(0.402, 0.8)).poly(c.dark, nose(0.402, 0.8));
+    [[-0.034, 0.028], [0.034, 0.028], [0.047, 0.012], [0.042, -0.01], [0.014, -0.03], [-0.014, -0.03], [-0.042, -0.01], [-0.047, 0.012]].map(([x, y]) => [x * k, 0.522 + y * k, z] as const);
+  faces.band(c.dark, nose(0.35, 1), nose(0.404, 1)).band(c.dark, nose(0.404, 1), nose(0.424, 0.7)).poly(c.dark, nose(0.424, 0.7));
   return faces.build(neck);
 }
 
