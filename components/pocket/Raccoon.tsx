@@ -6,8 +6,9 @@ import { DoubleSide, MathUtils, type Group, type Mesh, type MeshLambertMaterial 
 import { RACCOON_AT } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
 import { makeRaccoonBody, makeRaccoonCurl, makeRaccoonFaces, makeRaccoonHead, makeRaccoonTail, makeSleepLetter, RACCOON_MOUTH, raccoonPivots } from '@/lib/pocket/raccoon';
-import { CAMERA_YAW, heading, player, raccoon, roomClock } from '@/lib/pocket/runtime';
-import { shortestTurn } from '@/lib/pocket/turn';
+import { DOZE_SECONDS, dozeAt } from '@/lib/pocket/doze';
+import { CAMERA_YAW, heading, player, QUIET_SECONDS, raccoon, roomClock, STARTLE_GAP, STARTLED_SECONDS } from '@/lib/pocket/runtime';
+import { glanceYaw, shortestTurn } from '@/lib/pocket/turn';
 import { makeTicket } from '@/lib/pocket/textures';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { FootShade } from './FootShade';
@@ -17,14 +18,13 @@ import { Sparks } from './Sparks';
 const SIZE = 0.82;
 /** 캐릭터가 이만큼 멀어지면 졸기 시작한다. 깨는 것은 말풍선이 뜨는 거리와 같다 */
 const FAR = 2.1;
-/** 가까이 있어도 이만큼 가만히 있으면 졸기 시작한다(초) */
-const QUIET_SECONDS = 8;
-/** 하품하는 시간, 그 뒤로 스르르 주저앉기까지 합친 시간, 몸을 말고 자리 잡는 시간(초) */
-const YAWN_SECONDS = 1.7;
-const DROWSY_SECONDS = 4.6;
-const SETTLE_SECONDS = 0.9;
-/** 깨거나 티켓을 줄 때 웃는 시간(초) */
-const GLAD_SECONDS = 1.8;
+/** 러그 위에 선 높이 */
+const FLOOR = 0.024;
+/** 웅크려 잘 때 머리의 자리와 기울기 */
+const CURLED_HEAD = [-0.24, 0.05, 0.16] as const;
+const CURLED_TILT = [-0.12, -0.1, 0.2] as const;
+/** 엎드릴 때 몸이 내려앉는 깊이. 다리가 바닥 아래로 접혀 들어간다 */
+const LIE_DOWN = 0.15;
 /** 쓰다듬으면 좋아하는 시간(초) */
 const PET_SECONDS = 2.6;
 
@@ -36,7 +36,7 @@ const letters = [
 
 type Phase = 'asleep' | 'awake' | 'drowsy';
 
-/** 러그 위에서 자는 너구리. 캐릭터가 다가오면 깨고, 말을 걸면 입에서 티켓을 꺼낸다. 심심해지면 졸다가 다시 잔다 */
+/** 러그 위에서 자는 너구리. 캐릭터가 다가오면 놀라 깨서 쳐다보고, 말을 걸면 입에서 티켓을 꺼낸다. 심심해지면 고개를 까딱이며 졸다가 웅크려 잔다 */
 export function Raccoon() {
   const root = useRef<Group>(null);
   const standing = useRef<Group>(null);
@@ -48,8 +48,10 @@ export function Raccoon() {
   const zs = useRef<Group>(null);
   const joy = useRef<Group>(null);
   const ticket = useRef<Mesh>(null);
-  const yawn = useRef<Mesh>(null);
-  const state = useRef({ phase: 'asleep' as Phase, since: -10, stirred: 0, tickets: raccoon.tickets, gladFrom: -10 });
+  const sleeper = useRef<Mesh>(null);
+  const mouth = useRef<Mesh>(null);
+  const body = useRef<Mesh>(null);
+  const state = useRef({ phase: 'asleep' as Phase, since: -10, stirred: 0, tickets: raccoon.tickets, ticketFrom: -10, startledAt: -10, wasNear: false });
 
   const geometry = useMemo(
     () => ({ head: makeRaccoonHead(), body: makeRaccoonBody(), tail: makeRaccoonTail(), curl: makeRaccoonCurl(), letter: makeSleepLetter() }),
@@ -68,7 +70,7 @@ export function Raccoon() {
   );
 
   useFrame((_, delta) => {
-    if (!root.current || !standing.current || !curled.current || !head.current || !face.current || !tail.current || !curl.current || !zs.current || !joy.current || !ticket.current || !yawn.current) return;
+    if (!root.current || !standing.current || !curled.current || !head.current || !face.current || !tail.current || !curl.current || !zs.current || !joy.current || !ticket.current || !sleeper.current || !mouth.current || !body.current) return;
     const t = roomClock.now;
     const s = state.current;
     const dx = player.x - RACCOON_AT[0];
@@ -84,7 +86,7 @@ export function Raccoon() {
     if (s.tickets !== raccoon.tickets) {
       s.tickets = raccoon.tickets;
       s.stirred = t;
-      s.gladFrom = t;
+      s.ticketFrom = t;
       raccoon.playing = true;
       if (s.phase !== 'awake') turn('awake');
     } else if (s.phase === 'awake') {
@@ -92,76 +94,88 @@ export function Raccoon() {
         turn('drowsy');
         raccoon.playing = false;
       }
-    } else if (store.near === 'raccoon' && player.moving) {
-      if (s.phase === 'asleep') s.gladFrom = t;
-      turn('awake');
-    } else if (s.phase === 'drowsy' && t - s.since > DROWSY_SECONDS) {
+    } else if (s.phase === 'drowsy' && t - s.since > DOZE_SECONDS) {
       turn('asleep');
     }
+    // 다가오면 언제나 깜짝 놀란 뒤 쳐다본다
+    const near = store.near === 'raccoon';
+    if (near && player.moving && (s.phase !== 'awake' || (!s.wasNear && t - s.startledAt > STARTLE_GAP))) {
+      if (s.phase !== 'awake') turn('awake');
+      s.startledAt = t;
+    }
+    s.wasNear = near;
     const age = t - s.since;
     const up = s.phase !== 'asleep';
-    standing.current.visible = up;
-    curled.current.visible = !up;
-    // 잠에서 깨는 순간 한 번 눌렸다 튀어 오른다
-    const bounce = age < 0.5 && s.phase === 'awake' ? Math.sin((age / 0.5) * Math.PI * 2) * 0.16 * (1 - age / 0.5) : 0;
-    root.current.scale.set(SIZE * (1 + bounce), SIZE * (1 - bounce), SIZE * (1 + bounce));
+    // 놀라는 순간 한 번 폴짝 뛴다
+    const shock = t - s.startledAt;
+    root.current.position.y = FLOOR + Math.sin(MathUtils.clamp(shock / 0.34, 0, 1) * Math.PI) * 0.14;
 
+    mouth.current.visible = up && shock < STARTLED_SECONDS;
     if (s.phase === 'drowsy') {
-      // 고개를 젖혀 크게 하품하고, 눈이 풀린 채 몸을 스르르 낮춘다. 끝까지 한 번에 이어지고 되돌아가지 않는다
-      const gape = Math.sin(MathUtils.clamp(age / YAWN_SECONDS, 0, 1) * Math.PI) ** 0.7;
-      const sink = MathUtils.smootherstep(age, YAWN_SECONDS * 0.8, DROWSY_SECONDS);
-      const blinking = age > YAWN_SECONDS + 0.7 && age < YAWN_SECONDS + 1;
-      face.current.map = gape > 0.35 || blinking || sink > 0.72 ? faces.asleep : faces.sleepy;
-      // 말고 누울 방향으로 미리 돌아서, 누울 때 얼굴이 튀지 않는다
+      const { shut, nod, curl: k } = dozeAt(age);
+      face.current.map = shut ? faces.asleep : faces.sleepy;
+      joy.current.visible = ticket.current.visible = false;
+      // 흥미를 잃고 앞으로 돌아앉아 졸다가, 다리를 접고 앞발 위로 머리를 내려놓는다
       standing.current.rotation.y += shortestTurn(standing.current.rotation.y, CAMERA_YAW) * Math.min(1, delta * 4);
-      yawn.current.visible = gape > 0.05;
-      yawn.current.scale.set(0.6 + gape * 0.4, gape, 1);
-      joy.current.visible = false;
-      ticket.current.visible = false;
-      standing.current.scale.set(1 + sink * 0.1, 1 - sink * 0.34 + gape * 0.04, 1 + sink * 0.06);
-      head.current.rotation.x = -0.16 - gape * 0.26 + sink * 0.06;
-      head.current.rotation.z = sink * 0.2;
-      tail.current.rotation.y = Math.sin(t * 1.6) * 0.16 * (1 - sink) + sink * 0.7;
-    } else if (up) {
-      // 캐릭터 쪽으로 돌아본다. 말을 걸었을 때는 얼굴과 티켓이 보이게 화면과 캐릭터의 중간을 본다
-      const toPlayer = Math.atan2(dx, dz);
-      const facing = showing ? heading.yaw + shortestTurn(heading.yaw, toPlayer) * 0.45 : toPlayer;
-      standing.current.rotation.y += shortestTurn(standing.current.rotation.y, facing) * Math.min(1, delta * 6);
       standing.current.scale.setScalar(1);
-      yawn.current.visible = false;
+      standing.current.visible = true;
+      body.current.visible = tail.current.visible = k < 0.62;
+      body.current.position.y = -LIE_DOWN * k;
+      const [px, py, pz] = raccoonPivots.head;
+      head.current.position.set(MathUtils.lerp(px, CURLED_HEAD[0], k), MathUtils.lerp(py, CURLED_HEAD[1], k), MathUtils.lerp(pz, CURLED_HEAD[2], k));
+      head.current.rotation.set(MathUtils.lerp(-0.16 + nod * 0.52, CURLED_TILT[0], k), CURLED_TILT[1] * k, MathUtils.lerp(nod * 0.1, CURLED_TILT[2], k));
+      const [tx, ty, tz] = raccoonPivots.tail;
+      tail.current.position.set(tx, ty - LIE_DOWN * k, tz);
+      tail.current.rotation.y = Math.sin(t * 1.6) * 0.12 * (1 - k) + k * 1.1;
+      // 몸이 내려앉는 동안 안쪽에서 둥글게 만 등이 부풀어 자리를 바꾼다
+      curled.current.visible = k > 0.25;
+      sleeper.current.visible = zs.current.visible = false;
+      curl.current.scale.setScalar(0.55 + MathUtils.smoothstep(k, 0.25, 0.95) * 0.45);
+    } else if (up) {
+      standing.current.visible = body.current.visible = tail.current.visible = true;
+      curled.current.visible = false;
+      body.current.position.y = 0;
+      head.current.position.set(...raccoonPivots.head);
+      tail.current.position.set(...raccoonPivots.tail);
+      const facing = glanceYaw(heading.yaw, Math.atan2(dx, dz), showing);
+      standing.current.rotation.y += shortestTurn(standing.current.rotation.y, facing) * Math.min(1, delta * 7);
       const petted = t - raccoon.pettedAt < PET_SECONDS;
-      const glad = petted || t - s.gladFrom < GLAD_SECONDS;
+      const startled = shock < STARTLED_SECONDS;
+      standing.current.scale.set(1, petted ? 1 + Math.sin(t * 9) * 0.025 : 1, 1);
       // 티켓은 입에서 쏙 나와 물린 채로 살랑거린다
-      const out = MathUtils.smoothstep(t - s.gladFrom, 0.15, 0.55);
+      const out = MathUtils.smoothstep(t - s.ticketFrom, 0.15, 0.55);
       ticket.current.visible = showing && store.talk?.step === 'start';
       ticket.current.scale.setScalar(Math.max(0.01, out + Math.sin(out * Math.PI) * 0.35));
       ticket.current.rotation.z = Math.sin(t * 2.6) * 0.07;
-      face.current.map = glad ? faces.glad : faces.awake;
-      joy.current.visible = glad && !petted;
-      if (petted) standing.current.scale.y = 1 + Math.sin(t * 9) * 0.025;
-      head.current.rotation.x = -0.16 + Math.sin(t * 2.2) * 0.02;
-      head.current.rotation.z = petted ? Math.sin(t * 5) * 0.15 : glad ? 0.12 : 0;
-      tail.current.rotation.y = Math.sin(t * (glad ? 12 : 3)) * (glad ? 0.4 : 0.22);
+      // 웃는 것은 쓰다듬을 때뿐이다. 평소에는 가끔 눈을 깜빡이며 빤히 본다
+      face.current.map = petted ? faces.glad : startled ? faces.startled : t % 3.4 < 0.13 ? faces.asleep : faces.awake;
+      joy.current.visible = startled && !petted;
+      head.current.rotation.x = startled ? -0.3 : -0.16 + Math.sin(t * 2.2) * 0.02;
+      head.current.rotation.y = 0;
+      head.current.rotation.z = petted ? Math.sin(t * 5) * 0.15 : 0;
+      tail.current.rotation.y = petted ? Math.sin(t * 12) * 0.4 : startled ? 0 : Math.sin(t * 2.4) * 0.16;
     } else {
-      // 주저앉은 높이에서 이어받아 천천히 자리를 잡는다
-      const settle = MathUtils.smoothstep(age, 0, SETTLE_SECONDS);
-      curled.current.scale.set(0.9 + settle * 0.1, 1.12 - settle * 0.12, 0.9 + settle * 0.1);
-      curl.current.scale.y = 1 + Math.sin(t * 1.8) * 0.025;
+      standing.current.visible = false;
+      curled.current.visible = sleeper.current.visible = zs.current.visible = true;
+      const breath = 1 + Math.sin(age * 1.8) * 0.025;
+      curl.current.scale.set(1, breath, 1);
       zs.current.children.forEach((z, i) => {
         z.position.y = letters[i].y + Math.sin(t * 1.4 - i * 0.8) * 0.03;
-        z.visible = age > SETTLE_SECONDS && (t * 0.7) % 4 > i * 0.8;
+        z.visible = (age * 0.7) % 4 > i * 0.8 + 0.4;
       });
     }
   });
 
   const material = <meshLambertMaterial map={faces.awake} vertexColors flatShading side={DoubleSide} />;
   return (
-    <group ref={root} position={[RACCOON_AT[0], 0.024, RACCOON_AT[1]]} scale={SIZE}>
+    <group ref={root} position={[RACCOON_AT[0], FLOOR, RACCOON_AT[1]]} scale={SIZE}>
       <group position={[0, 0, -0.1]}>
         <FootShade size={1.45} y={0.005} opacity={0.5} />
       </group>
       <group ref={standing} visible={false} rotation={[0, CAMERA_YAW, 0]}>
-        <mesh geometry={geometry.body}>{material}</mesh>
+        <mesh ref={body} geometry={geometry.body}>
+          {material}
+        </mesh>
         <mesh ref={tail} geometry={geometry.tail} position={raccoonPivots.tail}>
           {material}
         </mesh>
@@ -171,8 +185,8 @@ export function Raccoon() {
             <planeGeometry args={[0.6, 0.3]} />
             <meshBasicMaterial map={ticketMap} alphaTest={0.5} side={DoubleSide} />
           </mesh>
-          <mesh ref={yawn} position={[RACCOON_MOUTH[0], RACCOON_MOUTH[1] - 0.045, RACCOON_MOUTH[2] + 0.015]} visible={false}>
-            <circleGeometry args={[0.062, 8]} />
+          <mesh ref={mouth} position={[RACCOON_MOUTH[0], RACCOON_MOUTH[1] - 0.045, RACCOON_MOUTH[2] + 0.015]} visible={false}>
+            <circleGeometry args={[0.034, 8]} />
             <meshBasicMaterial color={pocketPalette.chihuahua.mouth} side={DoubleSide} />
           </mesh>
           <Hearts at={[0, 0.66, 0.1]} of={raccoon} />
@@ -183,7 +197,7 @@ export function Raccoon() {
         <mesh ref={curl} geometry={geometry.curl}>
           {material}
         </mesh>
-        <mesh geometry={geometry.head} position={[-0.24, 0.05, 0.16]} rotation={[-0.12, -0.1, 0.2]}>
+        <mesh ref={sleeper} geometry={geometry.head} position={[...CURLED_HEAD]} rotation={[...CURLED_TILT]}>
           <meshLambertMaterial map={faces.asleep} vertexColors flatShading side={DoubleSide} />
         </mesh>
         <group ref={zs}>

@@ -18,8 +18,9 @@ import {
 } from '@/lib/pocket/chihuahua';
 import { CUSHION_AT } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
-import { CAMERA_YAW, chihuahua, glance, heading, player, raccoon, roomClock } from '@/lib/pocket/runtime';
-import { shortestTurn } from '@/lib/pocket/turn';
+import { DOZE_SECONDS, dozeAt } from '@/lib/pocket/doze';
+import { CAMERA_YAW, chihuahua, glance, heading, player, QUIET_SECONDS, raccoon, roomClock, STARTLE_GAP, STARTLED_SECONDS } from '@/lib/pocket/runtime';
+import { glanceYaw, shortestTurn } from '@/lib/pocket/turn';
 import { isDogAsleep, waking } from '@/lib/pocket/waking';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { AngerMark } from './AngerMark';
@@ -30,8 +31,7 @@ import { Sparks } from './Sparks';
 const SIZE = 0.62;
 /** 화낼 때 너구리 쪽으로 트는 각도. 얼굴이 화면에서 사라지지 않을 만큼만 돈다 */
 const GLARE = 0.45;
-/** 너구리가 티켓을 준 것을 보고 놀라는 시간, 그 뒤 짖어 대는 시간, 너구리와 헤어진 뒤 뚱해 있는 시간(초) */
-const STARTLED_SECONDS = 0.7;
+/** 너구리가 티켓을 준 것을 보고 놀란 뒤 짖어 대는 시간, 너구리와 헤어진 뒤 뚱해 있는 시간(초) */
 const BARKING_SECONDS = 5.6;
 const SULK_SECONDS = 4;
 /** 너구리가 티켓을 꺼내는 것을 먼저 보여 준 뒤 카메라를 부르고, 이만큼 붙잡아 둔다(초) */
@@ -39,12 +39,15 @@ const GLANCE_AFTER = 1.9;
 const GLANCE_SECONDS = 3.2;
 /** 쓰다듬으면 좋아하는 시간(초) */
 const HAPPY_SECONDS = 2.6;
-/** 자다 깨서 놀란 얼굴로 있는 시간(초) */
-const WOKEN_SECONDS = 0.75;
 /** 캐릭터가 이만큼 가까우면 그쪽으로 돌아본다 */
 const NOTICE = 2.6;
 /** 웅크려 잘 때 머리의 자리. 앞발 위에 턱을 괸다 */
 const CURLED_HEAD = [-0.1, 0.045, 0.2] as const;
+const CURLED_TILT = [-0.06, -0.12, 0.2] as const;
+/** 엎드릴 때 몸이 내려앉는 깊이. 앞다리가 방석 아래로 접혀 들어간다 */
+const LIE_DOWN = 0.3;
+
+const isAsleep = () => chihuahua.asleep;
 
 /** 두 번 짖고 한 번 으르렁거리는 것이 한 묶음이다(초) */
 const ROUND = 1.6;
@@ -61,7 +64,7 @@ function rage(age: number): { mood: ChihuahuaMood; beat: number } {
   return { mood: 'growl', beat: 0 };
 }
 
-/** 침대 위 방석의 치와와. 처음에는 웅크려 자다가 캐릭터가 일어나는 기척에 깬다. 캐릭터가 너구리에게 티켓을 받으면 벌떡 일어나 짖고, 너구리가 졸기 시작하면 앉아서 뚱해 있다. 쓰다듬으면 금세 풀린다 */
+/** 침대 위 방석의 치와와. 웅크려 자다가 캐릭터가 다가오면 놀라 깨서 쳐다보고, 심심해지면 고개를 까딱이며 졸다가 다시 웅크려 잔다. 캐릭터가 너구리에게 티켓을 받으면 벌떡 일어나 짖고, 너구리가 졸기 시작하면 앉아서 뚱해 있다. 쓰다듬으면 금세 풀린다 */
 export function Chihuahua() {
   const dog = useRef<Group>(null);
   const sitting = useRef<Mesh>(null);
@@ -75,7 +78,7 @@ export function Chihuahua() {
   const tail = useRef<Mesh>(null);
   const bolts = useRef<Group>(null);
   const anger = useRef<Group>(null);
-  const state = useRef({ angry: false, since: -SULK_SECONDS, glanceFrom: null as number | null, wokeAt: null as number | null });
+  const state = useRef({ angry: false, since: -SULK_SECONDS, glanceFrom: null as number | null, phase: 'asleep' as 'asleep' | 'awake' | 'drowsy', risen: false, from: 0, stirred: 0, startledAt: -10, wasNear: false });
 
   const geometry = useMemo(
     () => ({
@@ -111,47 +114,91 @@ export function Chihuahua() {
       s.since = t;
       s.glanceFrom = null;
     }
-    // 캐릭터와 함께 웅크려 자다가, 침대가 들썩이면 깜짝 놀라 일어나 캐릭터를 본다
-    const asleep = isDogAsleep();
-    if (!asleep && s.wokeAt === null) s.wokeAt = waking.done ? t - WOKEN_SECONDS : t;
-    const woken = s.wokeAt === null ? 0 : t - s.wokeAt;
-    if (asleep) {
-      sitting.current.visible = standing.current.visible = tongue.current.visible = tail.current.visible = false;
-      bolts.current.visible = anger.current.visible = false;
-      curled.current.visible = true;
-      curled.current.scale.y = 1 + Math.sin(t * 2.1) * 0.03;
-      face.current.map = faces.asleep;
-      head.current.position.set(...CURLED_HEAD);
-      head.current.rotation.set(-0.06 + Math.sin(t * 2.1) * 0.012, -0.12, 0.2);
-      // 귀는 뒤로 눕힌다
-      earL.current.rotation.z = -0.34;
-      earR.current.rotation.z = 0.34;
-      dog.current.position.y = 0.11;
+    const { near: here, talk: talking } = usePocketStore.getState();
+    const age = t - s.since;
+    const gapX = player.x - CUSHION_AT[0];
+    const gapZ = player.z - CUSHION_AT[2];
+    const toPlayer = Math.atan2(gapX, gapZ);
+    const noticed = Math.hypot(gapX, gapZ) < NOTICE;
+
+    // 처음에는 캐릭터와 함께 자다가 침대가 들썩이면 깬다. 그 뒤로는 심심하면 졸고, 다가오면 깜짝 놀란 뒤 쳐다본다
+    const near = here === 'chihuahua';
+    const busy = s.angry || talking?.id === 'chihuahua' || age < SULK_SECONDS;
+    if ((noticed && player.moving) || busy) s.stirred = t;
+    if (!s.risen) {
+      if (!isDogAsleep()) {
+        s.risen = true;
+        s.phase = 'awake';
+        s.stirred = t;
+        if (!waking.done) s.startledAt = t;
+      }
+    } else {
+      const wakes = s.phase !== 'awake' && (busy || (near && player.moving));
+      if (wakes || (near && player.moving && !s.wasNear && !s.angry && t - s.startledAt > STARTLE_GAP)) s.startledAt = t;
+      if (wakes) {
+        s.phase = 'awake';
+      } else if (s.phase === 'awake' && (!noticed || t - s.stirred > QUIET_SECONDS) && !busy && t - s.stirred > 1) {
+        s.phase = 'drowsy';
+        s.from = t;
+      } else if (s.phase === 'drowsy' && t - s.from > DOZE_SECONDS) {
+        s.phase = 'asleep';
+      }
+    }
+    s.wasNear = near;
+    chihuahua.asleep = s.phase === 'asleep';
+    const shock = t - s.startledAt;
+
+    if (s.phase !== 'awake') {
+      const { shut, nod, curl: k } = dozeAt(chihuahua.asleep ? DOZE_SECONDS : t - s.from);
+      standing.current.visible = tongue.current.visible = bolts.current.visible = anger.current.visible = false;
+      sitting.current.visible = tail.current.visible = k < 0.6;
+      sitting.current.position.y = -LIE_DOWN * k;
+      const [tx, ty, tz] = chihuahuaPivots.tailSitting;
+      tail.current.position.set(tx, ty, tz);
+      tail.current.rotation.z = 0;
+      // 몸이 내려앉는 동안 안쪽에서 둥글게 만 몸이 부풀어 자리를 바꾼다
+      curled.current.visible = k > 0.2;
+      const grow = 0.55 + MathUtils.smoothstep(k, 0.2, 0.95) * 0.45;
+      curled.current.scale.set(grow, grow * (1 + Math.sin(t * 2.1) * 0.03 * k), grow);
+      face.current.map = shut ? faces.asleep : faces.sleepy;
+      head.current.geometry = geometry.headShut;
+      const [hx, hy, hz] = chihuahuaPivots.headSitting;
+      head.current.position.set(MathUtils.lerp(hx, CURLED_HEAD[0], k), MathUtils.lerp(hy, CURLED_HEAD[1], k), MathUtils.lerp(hz, CURLED_HEAD[2], k));
+      head.current.rotation.set(MathUtils.lerp(-0.16 + nod * 0.55, CURLED_TILT[0] + Math.sin(t * 2.1) * 0.012, k), CURLED_TILT[1] * k, MathUtils.lerp(nod * 0.1, CURLED_TILT[2], k));
+      // 귀는 졸수록 처지고, 잘 때는 뒤로 눕는다
+      const droop = Math.max(nod * 0.14, k * 0.34);
+      earL.current.rotation.z = -droop;
+      earR.current.rotation.z = droop;
+      dog.current.position.set(0, 0.11, 0);
+      dog.current.rotation.y += shortestTurn(dog.current.rotation.y, CAMERA_YAW) * Math.min(1, delta * 4);
       return;
     }
     curled.current.visible = false;
     tail.current.visible = true;
-    const talking = usePocketStore.getState().talk;
-    const age = t - s.since;
+    sitting.current.position.y = 0;
+    head.current.position.x = chihuahuaPivots.headSitting[0];
+    head.current.position.z = chihuahuaPivots.headSitting[2];
+    head.current.rotation.y = 0;
     // 삐진 채로 말을 걸었으면 달래 줄 때까지 풀지 않는다. 쓰다듬은 뒤로는 다시 뚱해지지 않는다
     const waiting = talking?.id === 'chihuahua' && talking.angry && talking.step === 'start';
     const petted = t - chihuahua.pettedAt;
     const content: ChihuahuaMood = petted < HAPPY_SECONDS ? 'happy' : (age < SULK_SECONDS && petted > age) || waiting ? 'sulk' : 'calm';
-    const { mood, beat }: { mood: ChihuahuaMood; beat: number } = s.angry ? rage(age) : { mood: woken < WOKEN_SECONDS ? 'startled' : content, beat: 0 };
+    const { mood, beat }: { mood: ChihuahuaMood; beat: number } = s.angry ? rage(age) : { mood: shock < STARTLED_SECONDS && content === 'calm' ? 'startled' : content === 'calm' && t % 3.1 < 0.13 ? 'asleep' : content, beat: 0 };
     // 화를 낼 때마다 한 번만, 대화를 마치고 멈춰 있을 때 비춘다. 걷기 시작하면 바로 놓아 준다
     if (s.angry && s.glanceFrom === null && !talking && !player.moving && age > GLANCE_AFTER) s.glanceFrom = t;
     if (glance.on && player.moving) s.glanceFrom = -GLANCE_SECONDS;
     glance.on = s.angry && s.glanceFrom !== null && t - s.glanceFrom < GLANCE_SECONDS;
-    chihuahua.upset = s.angry || mood === 'sulk';
+    chihuahua.upset = s.angry || content === 'sulk';
     const happy = mood === 'happy';
-    const calm = mood === 'calm' || happy;
+    const calm = !s.angry && (content === 'calm' || happy);
     const growling = mood === 'growl';
 
     sitting.current.visible = !s.angry;
     standing.current.visible = s.angry;
     head.current.geometry = mood === 'bark' ? geometry.headOpen : geometry.headShut;
     face.current.map = faces[mood];
-    tongue.current.visible = calm;
+    // 쳐다볼 때는 입을 다문다. 혀는 혼자 있거나 쓰다듬을 때만 내민다
+    tongue.current.visible = happy || (calm && mood !== 'startled' && !noticed && !talking);
     tongue.current.rotation.x = Math.sin(t * 5) * 0.08;
     bolts.current.visible = mood === 'startled' || mood === 'bark';
     bolts.current.scale.setScalar(1 + beat * 0.2);
@@ -161,16 +208,12 @@ export function Chihuahua() {
     const ease = Math.min(1, delta * 10);
     const snap = Math.min(1, delta * 22);
     // 깨는 순간 한 번 폴짝 뛴다
-    const jump = Math.sin(MathUtils.clamp(woken / 0.35, 0, 1) * Math.PI) * 0.12;
+    const jump = Math.sin(MathUtils.clamp(shock / 0.35, 0, 1) * Math.PI) * 0.12;
     dog.current.position.y = 0.11 + jump + beat * 0.09 + (happy ? Math.abs(Math.sin(t * 7)) * 0.025 : 0);
     // 으르렁거릴 때는 몸을 부르르 떤다
     dog.current.position.x = growling ? Math.sin(t * 46) * 0.006 : 0;
-    // 가까이 오면 캐릭터를 돌아본다. 말을 걸었을 때는 얼굴이 보이게 화면과 캐릭터의 중간을 본다
-    const gapX = player.x - CUSHION_AT[0];
-    const gapZ = player.z - CUSHION_AT[2];
-    const toPlayer = Math.atan2(gapX, gapZ);
-    const noticed = Math.hypot(gapX, gapZ) < NOTICE;
-    const facing = talking?.id === 'chihuahua' ? heading.yaw + shortestTurn(heading.yaw, toPlayer) * 0.45 : noticed ? toPlayer : CAMERA_YAW + (s.angry ? GLARE : 0);
+    // 가까이 오면 캐릭터를 돌아본다
+    const facing = talking?.id === 'chihuahua' || noticed ? glanceYaw(heading.yaw, toPlayer, talking?.id === 'chihuahua') : CAMERA_YAW + (s.angry ? GLARE : 0);
     dog.current.rotation.y += shortestTurn(dog.current.rotation.y, facing) * ease;
     const [, headY] = s.angry ? chihuahuaPivots.headStanding : chihuahuaPivots.headSitting;
     head.current.position.y += (headY - head.current.position.y) * snap;
@@ -184,7 +227,7 @@ export function Chihuahua() {
     earR.current.rotation.z += (fold - earR.current.rotation.z) * ease;
     const [tx, ty, tz] = s.angry ? chihuahuaPivots.tailStanding : chihuahuaPivots.tailSitting;
     tail.current.position.set(tx, ty, tz);
-    tail.current.rotation.z = calm ? Math.sin(t * (happy ? 18 : 7)) * (happy ? 0.6 : 0.45) : 0;
+    tail.current.rotation.z = calm ? Math.sin(t * (happy ? 18 : 4)) * (happy ? 0.6 : 0.3) : 0;
   });
 
   const material = <meshLambertMaterial map={faces.calm} vertexColors flatShading side={DoubleSide} />;
@@ -193,7 +236,7 @@ export function Chihuahua() {
       <mesh geometry={geometry.cushion} rotation={[0, CAMERA_YAW, 0]}>
         {material}
       </mesh>
-      <SleepLetters at={[-0.05, 0.72, 0.2]} scale={1.1} asleep={isDogAsleep} />
+      <SleepLetters at={[-0.05, 0.72, 0.2]} scale={1.1} asleep={isAsleep} />
       <group ref={dog} position={[0, 0.11, 0]} rotation={[0, CAMERA_YAW, 0]}>
         <group position={[0, 0, 0.09]}>
           <mesh ref={sitting} geometry={geometry.sitting}>
