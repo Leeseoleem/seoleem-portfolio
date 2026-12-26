@@ -1,5 +1,6 @@
 import { CanvasTexture, SRGBColorSpace, type BufferGeometry } from 'three';
 import { Faces, mirror, plump, ring, tube, uvAt, type V } from './faces';
+import { graft } from './graft';
 import { pocketPalette } from './palette';
 
 // 캐릭터의 면을 꼭짓점 단위로 직접 짠다. 앞은 +z, 발바닥이 y=0, 키는 1.2다.
@@ -119,15 +120,25 @@ function makeHead() {
   return faces.build(pivots.head);
 }
 
+const torsoRings = () => ({
+  collar: ring(10, 0.603, 0.135, 0.118, 0.085),
+  chest: ring(10, 0.5, 0.176, 0.152, 0.132),
+  waist: ring(10, 0.375, 0.208, 0.177, 0.163),
+});
+
+/** 소매와 모자를 붙일 후드티의 겉면 */
+function shirt() {
+  const { collar, chest, waist } = torsoRings();
+  return new Faces().band(c.hoodie, ring(10, 0.65, 0.1, 0.095, 0.07), collar).band(c.hoodie, collar, chest).band(c.hoodie, chest, waist).poly(c.hoodie, waist).surface();
+}
+
 function makeTorso() {
   const faces = new Faces();
   const front = (points: V[]) => [points[8], points[9], points[0], points[1], points[2]];
   const rest = (points: V[]) => points.slice(2, 9);
   const neck = ring(10, 0.65, 0.1, 0.095, 0.07);
   neck[0] = [0, 0.622, 0.108];
-  const collar = ring(10, 0.603, 0.135, 0.118, 0.085);
-  const chest = ring(10, 0.5, 0.176, 0.152, 0.132);
-  const waist = ring(10, 0.375, 0.208, 0.177, 0.163);
+  const { collar, chest, waist } = torsoRings();
   const band = ring(10, 0.345, 0.186, 0.16, 0.148);
   const hem = ring(10, 0.302, 0.18, 0.155, 0.144);
 
@@ -150,7 +161,9 @@ function makeTorso() {
       return [Math.cos(a) * w, y - drop * deep, z - out * deep] as const;
     });
   const folds = [fold(0.09, 0.655, 0, 0.02, 0.085), fold(0.128, 0.648, 0.006, 0.022, 0.15), fold(0.15, 0.618, 0.04, 0.014, 0.182), fold(0.146, 0.585, 0.082, 0.004, 0.182), fold(0.122, 0.56, 0.115, 0, 0.15), fold(0.09, 0.555, 0.11, 0, 0.09)];
-  for (let i = 0; i < folds.length - 1; i++) faces.band(i < 3 ? c.hoodie : c.hoodieDark, folds[i], folds[i + 1], false);
+  faces.join(shirt(), 0.05, () => {
+    for (let i = 0; i < folds.length - 1; i++) faces.band(i < 3 ? c.hoodie : c.hoodieDark, folds[i], folds[i + 1], false);
+  });
 
   return faces.build(pivots.torso);
 }
@@ -172,9 +185,7 @@ function makeArm(s: number) {
   // 소매는 손목 앞에서 부풀었다가 시보리에서 모인다
   const sleeve = [loop(0, 0.036, 0.05), loop(length * 0.45, 0.046, 0.058), loop(length - 0.05, 0.052, 0.063), loop(length - 0.028, 0.044, 0.054)];
   const wrist = loop(length, 0.044, 0.053);
-  faces.poly(c.hoodie, sleeve[0]);
-  for (let i = 0; i < 3; i++) faces.band(c.hoodie, sleeve[i], sleeve[i + 1]);
-  faces.band(c.hoodieLight, sleeve[3], wrist).poly(c.hoodieLight, wrist);
+  graft(faces, shirt(), [...sleeve, wrist], { color: (j) => (j < 3 ? c.hoodie : c.hoodieLight), gap: 0.012, spread: 0.018 });
 
   const palm = [loop(length - 0.006, 0.04, 0.044), loop(length + 0.022, 0.058, 0.06), loop(length + 0.052, 0.06, 0.062), loop(length + 0.08, 0.046, 0.048), loop(length + 0.094, 0.022, 0.024)];
   for (let i = 0; i < palm.length - 1; i++) faces.band(c.skin, palm[i], palm[i + 1]);

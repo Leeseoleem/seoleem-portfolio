@@ -1,5 +1,6 @@
-import { CanvasTexture, SRGBColorSpace } from 'three';
-import { Faces, mirror, pad, rib, ring, stack, tube, uvAt, type V } from './faces';
+import { CanvasTexture, Color, SRGBColorSpace } from 'three';
+import { earLoops, Faces, mirror, pad, pipe, rib, ring, tube, uvAt, type V } from './faces';
+import { graft } from './graft';
 import { pocketPalette } from './palette';
 
 // 너구리의 면. 앞은 +z, 바닥이 y=0, 서 있을 때 키가 1이다. 방에 놓을 때 줄인다.
@@ -21,8 +22,8 @@ export const raccoonPivots = {
 /** 티켓을 꺼내 무는 입의 위치. 머리 관절에서 잰 값이다 */
 export const RACCOON_MOUTH: V = [0, 0.13, 0.46];
 
-/** 얼굴 무늬는 앞에서 비춘 그림으로 입히고, 귀와 주둥이는 면으로 세운다 */
-export function makeRaccoonHead() {
+/** 귀와 주둥이를 붙이기 전의 머리. 얼굴 무늬는 앞에서 비춘 그림으로 입힌다 */
+function skull() {
   const faces = new Faces();
   const rings = [
     ring(12, 0.835, 0.19, 0.18, 0.18),
@@ -41,29 +42,45 @@ export function makeRaccoonHead() {
     faces.band(i < 3 ? c.fur : c.furDark, back(rings[i]), back(rings[i + 1]), false);
   }
   faces.poly(c.furDark, rings[5]);
+  return faces;
+}
+
+export function makeRaccoonHead() {
+  const faces = skull();
+  const host = faces.surface();
 
   for (const s of [1, -1]) {
-    const m = (p: V) => mirror(p, s);
-    // 귀. 앞은 테두리와 분홍 속살, 뒤는 두툼한 등
-    const rim = [[0.05, 0.84, 0.06], [0.095, 0.945, 0.068], [0.185, 1, 0.07], [0.285, 0.985, 0.055], [0.365, 0.92, 0.035], [0.41, 0.8, 0.01], [0.408, 0.672, 0]].map(([x, y, z]) => m([x, y, z]));
-    const inside = [[0.115, 0.84, 0.1], [0.142, 0.9, 0.074], [0.2, 0.93, 0.058], [0.265, 0.908, 0.046], [0.312, 0.85, 0.044], [0.328, 0.76, 0.05]].map(([x, y, z]) => m([x, y, z]));
-    faces.poly(c.earInner, [m([0.2, 0.76, 0.12]), ...inside]);
-    faces.band(c.dark, rim.slice(0, 6), inside, false);
-    faces.poly(c.dark, [rim[5], rim[6], inside[5]]);
-    const spine = [[0.08, 0.82, -0.07], [0.12, 0.905, -0.055], [0.195, 0.955, -0.05], [0.28, 0.94, -0.055], [0.345, 0.88, -0.062], [0.385, 0.775, -0.07], [0.385, 0.68, -0.07]].map(([x, y, z]) => m([x, y, z]));
-    faces.band(c.dark, rim, spine, false);
-    faces.poly(c.dark, [m([0.22, 0.7, -0.08]), ...spine]);
+    // 둥근 귀. 앞은 테두리와 분홍 속살, 뒤는 두툼한 등
+    const loops = earLoops(
+      [
+        { inner: [0.1, 0.7, 0], outer: [0.33, 0.57, -0.02], dip: 0.01, back: 0.12 },
+        { inner: [0.065, 0.85, 0.045], outer: [0.4, 0.69, 0.01], dip: 0.02, back: 0.13, edge: 0.17 },
+        { inner: [0.08, 0.91, 0.05], outer: [0.415, 0.785, 0.012], dip: 0.035, back: 0.125, edge: 0.18 },
+        { inner: [0.115, 0.96, 0.052], outer: [0.4, 0.87, 0.018], dip: 0.035, back: 0.11, edge: 0.23 },
+        { inner: [0.16, 0.99, 0.05], outer: [0.36, 0.93, 0.025], dip: 0.018, back: 0.09, edge: 0.36 },
+        { inner: [0.215, 1, 0.042], outer: [0.3, 0.975, 0.03], dip: 0.004, back: 0.055 },
+      ],
+      s,
+    );
+    graft(faces, host, loops, { color: (j, i) => (i === 1 && j < 3 ? c.earInner : c.dark), gap: 0.025, spread: 0.03 });
   }
 
   // 주둥이. 얼굴에 박힌 밑동에서 코끝으로 좁아진다
   const half = (points: V[]): V[] => [...points, ...points.slice(0, -1).reverse().map((p) => mirror(p, -1))];
   const root = half([[0.074, 0.536, 0.33], [0.15, 0.455, 0.3], [0.178, 0.386, 0.25], [0.15, 0.318, 0.2], [0, 0.3, 0.2]]);
   const end = half([[0.05, 0.52, 0.44], [0.115, 0.452, 0.42], [0.142, 0.4, 0.385], [0.115, 0.335, 0.33], [0, 0.322, 0.335]]);
-  for (let i = 0; i < root.length; i++) {
-    const j = (i + 1) % root.length;
-    const upper = i === root.length - 1 || i < 1 || i === root.length - 2;
-    faces.poly(upper ? c.muzzle : c.muzzleDark, [root[i], end[i], end[j], root[j]]);
-  }
+  faces.join(
+    host,
+    0.08,
+    () => {
+      for (let i = 0; i < root.length; i++) {
+        const j = (i + 1) % root.length;
+        const upper = i === root.length - 1 || i < 1 || i === root.length - 2;
+        faces.poly(upper ? c.muzzle : c.muzzleDark, [root[i], end[i], end[j], root[j]]);
+      }
+    },
+    'shade',
+  );
   // 앞면. 코 양옆은 밝고 턱은 한 톤 어둡다
   const bridge: V = [0, 0.446, 0.462];
   for (let i = 0; i < end.length; i++) {
@@ -75,7 +92,8 @@ export function makeRaccoonHead() {
   return faces.build(raccoonPivots.head);
 }
 
-export function makeRaccoonBody() {
+/** 다리와 꼬리를 붙이기 전의 몸통 */
+function trunk() {
   const faces = new Faces();
   // 앞가슴에서 엉덩이까지 z를 따라 세운 고리. 양 끝을 둥글게 오므리고 배 쪽은 어둡다
   const n = 12;
@@ -88,18 +106,27 @@ export function makeRaccoonBody() {
     rib(n, -0.46, 0.17, 0.29, 0.115),
     rib(n, -0.495, 0.08, 0.292, 0.055),
   ];
+  const flank = `#${new Color(c.fur).lerp(new Color(c.furDark), 0.5).getHexString()}`;
   faces.poly(c.furDark, ribs[0]).poly(c.fur, ribs[ribs.length - 1]);
   for (let i = 0; i < ribs.length - 1; i++) {
     for (let k = 0; k < n; k++) {
       const next = (k + 1) % n;
-      faces.poly(k < 3 || k > 8 ? c.fur : c.furDark, [ribs[i][k], ribs[i + 1][k], ribs[i + 1][next], ribs[i][next]]);
+      // 등과 배의 색이 옆구리에서 한 단계를 거쳐 바뀐다
+      faces.poly(k < 3 || k > 8 ? c.fur : k === 3 || k === 8 ? flank : c.furDark, [ribs[i][k], ribs[i + 1][k], ribs[i + 1][next], ribs[i][next]]);
     }
   }
+  return faces;
+}
+
+export function makeRaccoonBody() {
+  const faces = new Faces();
+  faces.join(skull().surface(), 0.14, () => faces.copy(trunk()), 'color');
+  const host = trunk().surface();
   // 짧은 다리와 앞으로 조금 나온 둥근 발
   for (const s of [1, -1]) {
     for (const z of [-0.02, -0.36]) {
       const foot = (y: number, r: number, toe: number) => pad(s, y, 0.138 - r, 0.138 + r, z - r, z + r + toe);
-      stack(faces, c.dark, [foot(0.22, 0.07, 0), foot(0.15, 0.093, 0), foot(0.075, 0.084, 0.006), foot(0.045, 0.092, 0.026), foot(0.016, 0.09, 0.026), foot(0, 0.07, 0.014)]);
+      graft(faces, host, [foot(0.24, 0.085, 0), foot(0.15, 0.093, 0), foot(0.075, 0.084, 0.006), foot(0.045, 0.092, 0.026), foot(0.016, 0.09, 0.026), foot(0, 0.07, 0.014)], { color: c.dark, gap: 0.02, spread: 0.035 });
     }
   }
   return faces.build([0, 0, 0]);
@@ -107,18 +134,17 @@ export function makeRaccoonBody() {
 
 export function makeRaccoonTail() {
   const faces = new Faces();
-  tube(
-    faces,
-    [
-      { at: [0, 0.31, -0.42], r: 0.1 },
-      { at: [0, 0.31, -0.46], r: 0.145 },
-      { at: [0, 0.3, -0.55], r: 0.165 },
-      { at: [0, 0.28, -0.65], r: 0.165 },
-      { at: [0, 0.26, -0.74], r: 0.14 },
-      { at: [0, 0.24, -0.79], r: 0.07 },
-    ],
-    [c.dark, c.dark, c.fur, c.dark, c.dark],
-  );
+  const colors = [c.fur, c.dark, c.dark, c.fur, c.dark, c.dark];
+  const loops = pipe([
+    { at: [0, 0.3, -0.36], r: 0.075 },
+    { at: [0, 0.31, -0.47], r: 0.095 },
+    { at: [0, 0.31, -0.53], r: 0.14 },
+    { at: [0, 0.3, -0.6], r: 0.158 },
+    { at: [0, 0.28, -0.69], r: 0.16 },
+    { at: [0, 0.26, -0.77], r: 0.135 },
+    { at: [0, 0.24, -0.82], r: 0.065 },
+  ]);
+  graft(faces, trunk().surface(), loops, { color: (j) => colors[j], gap: 0.02, spread: 0.035 });
   return faces.build(raccoonPivots.tail);
 }
 

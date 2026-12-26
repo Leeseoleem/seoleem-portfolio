@@ -20,6 +20,7 @@ import {
 } from '@/lib/pocket/chihuahua';
 import { CUSHION_AT } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
+import { swing } from '@/lib/pocket/bend';
 import { DOZE_SECONDS, dozeAt } from '@/lib/pocket/doze';
 import { boundAt, FRENZY_SECONDS, frenzyAt } from '@/lib/pocket/frenzy';
 import { flinchAt } from '@/lib/pocket/flinch';
@@ -56,9 +57,8 @@ const LIE_DOWN = 0.3;
 /** 빙글빙글 돌 때 그리는 원의 반지름과 안쪽으로 기우는 각도 */
 const SPIN_RADIUS = 0.2;
 const SPIN_LEAN = 0.24;
-/** 달리며 떠오르는 높이와, 달릴 때 다리를 앞뒤로 뻗는 각도 */
+/** 달리며 떠오르는 높이 */
 const HOP = 0.085;
-const LEG_SWING = 0.75;
 /** 쓰다듬는 동안 1초에 통통 튀는 횟수 */
 const HAPPY_HOPS = 2.2;
 
@@ -66,7 +66,7 @@ const HAPPY_HOPS = 2.2;
 function swingLegs(body: Group, stretch: number) {
   for (let i = 0; i < LEG_IDS.length; i++) {
     const side = i % 2 ? 0.8 : 1;
-    body.children[i + 1].rotation.x = (i < 2 ? -1 : 1) * stretch * side * LEG_SWING;
+    swing(body.children[i + 1] as Mesh, (i < 2 ? -1 : 1) * stretch * side);
   }
 }
 

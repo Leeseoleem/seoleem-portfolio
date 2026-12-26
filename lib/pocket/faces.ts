@@ -1,5 +1,6 @@
-import { BufferGeometry, Color, Float32BufferAttribute, type Vector3 } from 'three';
+import { BufferGeometry, Color, Float32BufferAttribute, MathUtils, Vector3 } from 'three';
 import { softNormals, windingsOf, type Softness } from './soften';
+import { Surface } from './surface';
 
 // 캐릭터를 면 단위로 짜는 도구. 명암은 꼭짓점의 방향으로 정하므로 재질에 flatShading을 켜지 않는다.
 
@@ -18,15 +19,51 @@ interface Polygon {
   color: string;
   points: V[];
   uvs?: UV[];
+  onto?: Joint;
 }
+
+/** 붙어 있는 몸. reach보다 가까운 꼭짓점은 몸과 같은 명암과 색을 띤다 */
+interface Joint {
+  host: Surface;
+  reach: number;
+  blend: Blend;
+}
+
+/** 이음매에서 이을 것. 턱 밑의 가슴처럼 서로 마주 보는 곳은 명암을 이으면 뒤집히므로 색만 잇는다 */
+type Blend = 'both' | 'shade' | 'color';
+
+const same = (a: V, b: V) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 1e-6;
 
 /** 다각형을 모아 하나의 도형으로 만든다 */
 export class Faces {
   private readonly polygons: Polygon[] = [];
+  private joint?: Joint;
 
   /** 볼록한 다각형 하나 */
   poly(color: string, points: V[], project?: (p: V) => UV) {
-    this.polygons.push({ color, points, uvs: project && points.map(project) });
+    // 한 점으로 모인 꼭짓점은 하나만 남긴다
+    const corners = points.filter((p, i) => !same(p, points[(i + 1) % points.length]));
+    if (corners.length > 2) this.polygons.push({ color, points: corners, uvs: project && corners.map(project), onto: this.joint });
+    return this;
+  }
+
+  /** 다른 것의 면을 옮겨 와서 그대로 더한다. 이음매는 지금 join으로 정한 것을 따른다 */
+  copy(other: Faces, move?: (p: V) => V) {
+    for (const p of other.polygons) this.polygons.push({ ...p, points: move ? p.points.map(move) : p.points, onto: this.joint });
+    return this;
+  }
+
+  /** 지금까지 만든 것의 겉면. 여기에 다른 부위를 붙인다 */
+  surface() {
+    return new Surface(this.polygons, SOFT);
+  }
+
+  /** draw로 그리는 면이 host에서 자라난 것처럼 이음매를 잇는다 */
+  join(host: Surface, reach: number, draw: () => void, blend: Blend = 'both') {
+    const before = this.joint;
+    this.joint = { host, reach, blend };
+    draw();
+    this.joint = before;
     return this;
   }
 
@@ -43,18 +80,38 @@ export class Faces {
   /** 관절 위치를 원점으로 옮겨 마무리한다. tone을 주면 꼭짓점이 보는 쪽에 따라 색에 농담을 곱한다 */
   build([x, y, z]: V, { soft = SOFT, tone }: { soft?: Softness; tone?: (normal: Vector3) => number } = {}) {
     const flips = windingsOf(this.polygons.map((p) => p.points));
-    const polygons = this.polygons.map((p, i) => (flips[i] ? { color: p.color, points: [...p.points].reverse(), uvs: p.uvs && [...p.uvs].reverse() } : p));
+    const polygons = this.polygons.map((p, i) => (flips[i] ? { ...p, points: [...p.points].reverse(), uvs: p.uvs && [...p.uvs].reverse() } : p));
     const normals = softNormals(polygons.map((p) => p.points), soft);
     const position: number[] = [];
     const normal: number[] = [];
     const color: number[] = [];
     const map: number[] = [];
     const tint = new Color();
-    polygons.forEach(({ color: base, points, uvs }, k) => {
+    const contacts = polygons.map(({ points, onto }) => (onto ? points.map((p) => onto.host.closest(new Vector3(...p))) : []));
+    // 이 부위의 면이 안쪽을 보게 짜였으면 몸의 방향도 뒤집어 맞춘다
+    const sides = new Map<Joint, number>();
+    polygons.forEach(({ onto }, k) => {
+      if (onto) contacts[k].forEach(({ normal: n, distance }, i) => sides.set(onto, (sides.get(onto) ?? 0) + n.dot(normals[k][i]) / (Math.abs(distance) + 0.01)));
+    });
+    const tints = polygons.map(({ color: base, points, onto }, k) =>
+      points.map((_, i) => {
+        const own = new Color(base);
+        if (!onto) return own;
+        const contact = contacts[k][i];
+        const near = 1 - MathUtils.smoothstep(Math.abs(contact.distance), onto.reach * 0.12, onto.reach);
+        if (near > 0) {
+          if ((sides.get(onto) ?? 0) < 0) contact.normal.negate();
+          if (onto.blend !== 'color') normals[k][i].lerp(contact.normal, near).normalize();
+          if (onto.blend !== 'shade' && contact.color) own.lerp(contact.color, near);
+        }
+        return own;
+      }),
+    );
+    polygons.forEach(({ points, uvs }, k) => {
       for (let i = 1; i < points.length - 1; i++) {
         for (const c of [0, i, i + 1]) {
           const n = normals[k][c];
-          tint.set(base).multiplyScalar(tone ? tone(n) : 1);
+          tint.copy(tints[k][c]).multiplyScalar(tone ? tone(n) : 1);
           position.push(...points[c]);
           normal.push(n.x, n.y, n.z);
           color.push(tint.r, tint.g, tint.b);
@@ -112,10 +169,10 @@ export function stack(faces: Faces, color: string, loops: V[][]) {
   faces.poly(color, loops[loops.length - 1]);
 }
 
-/** 길을 따라 굵기가 변하는 관. 단면은 늘 길에 수직이라 위로 휘어도 납작해지지 않는다. 마디마다 색을 따로 준다 */
-export function tube(faces: Faces, path: { at: V; r: number }[], colors: string[]) {
+/** 길을 따라 굵기가 변하는 고리들. 단면은 늘 길에 수직이라 위로 휘어도 납작해지지 않는다 */
+export function pipe(path: { at: V; r: number }[]): V[][] {
   let side = [path[1].at[2] - path[0].at[2], path[0].at[0] - path[1].at[0]];
-  const loops = path.map(({ at, r }, i) => {
+  return path.map(({ at, r }, i) => {
     const a = path[Math.max(0, i - 1)].at;
     const b = path[Math.min(path.length - 1, i + 1)].at;
     const [dx, dy, dz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
@@ -140,6 +197,27 @@ export function tube(faces: Faces, path: { at: V; r: number }[], colors: string[
       return [at[0] + sx * across + up[0] * over, at[1] + up[1] * over, at[2] + sz * across + up[2] * over] as const;
     });
   });
+}
+
+/** 고리를 이어 만든 관. 마디마다 색을 따로 준다 */
+export function tube(faces: Faces, path: { at: V; r: number }[], colors: string[]) {
+  const loops = pipe(path);
   for (let i = 0; i < loops.length - 1; i++) faces.band(colors[i], loops[i], loops[i + 1]);
   faces.poly(colors[0], loops[0]).poly(colors[colors.length - 1], loops[loops.length - 1]);
 }
+
+/** 귀의 한 단면. 안쪽 끝과 바깥쪽 끝, 앞으로 오목하게 들어간 깊이와 뒤로 볼록한 두께, 테두리의 폭(0.5면 속살이 사라진다) */
+export interface EarSlice {
+  inner: V;
+  outer: V;
+  dip: number;
+  back: number;
+  edge?: number;
+}
+
+/** 밑동에서 끝으로 가는 귀의 고리들. 둘레의 칸 가운데 1번이 앞의 속살이다 */
+export const earLoops = (slices: readonly EarSlice[], s: number): V[][] =>
+  slices.map(({ inner, outer, dip, back, edge = 0.2 }) => {
+    const at = (k: number, z: number): V => mirror([inner[0] + (outer[0] - inner[0]) * k, inner[1] + (outer[1] - inner[1]) * k, inner[2] + (outer[2] - inner[2]) * k + z], s);
+    return [at(0, 0), at(edge, -dip), at(1 - edge, -dip), at(1, 0), at(0.88, -back * 0.75), at(0.5, -back), at(0.12, -back * 0.75)];
+  });
