@@ -334,7 +334,7 @@ export function Chihuahua() {
       </mesh>
       <SleepBubbles head={head} nose={CHIHUAHUA_NOSE} asleep={isAsleep} />
       <Dust of={dog} />
-      <group ref={dog} position={[0, 0.11, 0]} rotation={[0, CAMERA_YAW, 0, 'YXZ']}>
+      <group ref={dog} position={[0, 0.11, 0]} rotation={[0, CAMERA_YAW, 0, 'YXZ']} userData={{ figure: true }}>
         <group position={[0, 0, 0.09]}>
           <mesh ref={sitting} geometry={geometry.sitting}>
             {material}

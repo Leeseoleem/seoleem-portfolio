@@ -215,7 +215,7 @@ export function Raccoon() {
 
   const material = <meshLambertMaterial map={faces.awake} vertexColors side={DoubleSide} />;
   return (
-    <group ref={root} position={[RACCOON_AT[0], FLOOR, RACCOON_AT[1]]} scale={SIZE}>
+    <group ref={root} position={[RACCOON_AT[0], FLOOR, RACCOON_AT[1]]} scale={SIZE} userData={{ figure: true }}>
       <SleepBubbles head={sleeper} nose={RACCOON_NOSE} scale={1.1} asleep={isAsleep} />
       <group position={[0, 0, -0.1]}>
         <FootShade size={1.45} y={0.005} opacity={0.5} />

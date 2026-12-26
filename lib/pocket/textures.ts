@@ -98,8 +98,17 @@ export const makeSunPatch = () =>
 
 /** 무늬 없이 폭이 넓은 면이 이어진 벽. 면마다 농담만 다르다 */
 export const makeWall = (repeat: [number, number]) =>
-  make(64, 4, (ctx) => {
-    c.wall.forEach((color, i) => rect(ctx, color, i * 16, 0, 16, 4));
+  make(64, 48, (ctx) => {
+    c.wall.forEach((color, i) => rect(ctx, color, i * 16, 0, 16, 48));
+    // 벽지의 작은 꽃. 줄마다 엇갈려 놓는다
+    for (let row = 0; row < 6; row++) {
+      for (let i = 0; i < 8; i++) {
+        const x = i * 8 + (row % 2) * 4 + 1;
+        const y = row * 8 + 3;
+        rect(ctx, c.wallFlower, x, y - 1, 1, 3);
+        rect(ctx, c.wallFlower, x - 1, y, 3, 1);
+      }
+    }
   }, { repeat });
 
 const round = (ctx: CanvasRenderingContext2D, color: string, x: number, y: number, w: number, h: number, r: number) => {

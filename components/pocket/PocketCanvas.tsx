@@ -7,10 +7,12 @@ import {
   Color,
   HalfFloatType,
   MathUtils,
+  Material,
   Mesh,
   MeshLambertMaterial,
   NearestFilter,
   NoToneMapping,
+  Object3D,
   OrthographicCamera,
   PlaneGeometry,
   Scene,
@@ -108,7 +110,7 @@ const OUTPUT_FRAGMENT = /* glsl */ `
 `;
 
 /**
- * 시험 중인 도트 화풍의 마지막 단계. 색 수를 줄이고 그 사이는 바둑판 점무늬로 섞는다.
+ * 도트 화풍의 마지막 단계. 색 수를 줄이고 그 사이는 바둑판 점무늬로 섞는다.
  * 2000년대 PC 게임처럼 대비와 채도를 높인다.
  */
 const PIXEL_FRAGMENT = /* glsl */ `
@@ -132,9 +134,31 @@ const PIXEL_FRAGMENT = /* glsl */ `
 /** 도트 화풍에서 점 하나의 크기(CSS 픽셀), 색 하나의 단계 수, 원근감을 누르는 정도 */
 const PIXEL = { dot: 2, dotTouch: 1.5, levels: 22, flatten: 5 } as const;
 /** 도트 화풍의 해. 한쪽에서 세게 비춰 그림자를 진하게 떨어뜨린다 */
-const PIXEL_SUN = { at: [5.5, 8, 4.5], sun: 3.6, sky: 1.15, reach: 6.5, map: 2048 } as const;
-/** 주소에 ?look=pixel을 붙이면 도트 화풍으로 그린다 */
-const isPixelLook = () => new URLSearchParams(window.location.search).get('look') === 'pixel';
+const PIXEL_SUN = { at: [5.5, 8, 4.5], sun: 3.6, sky: 1.35, reach: 6.5, map: 2048 } as const;
+/** 가구와 벽의 겉면에 뿌리는 점의 크기(1 길이에 들어가는 개수)와 농담의 폭 */
+const GRAIN = { cells: 26, amount: 0.15 } as const;
+
+/** 나무와 천의 결처럼 겉면에 점을 뿌린다. 물건에 붙어 있어 카메라가 움직여도 흐르지 않는다 */
+const addGrain: Material['onBeforeCompile'] = (shader) => {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vGrain;')
+    .replace('#include <project_vertex>', '#include <project_vertex>\nvGrain = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vGrain;')
+    .replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+      vec3 grainCell = floor(vGrain * ${GRAIN.cells.toFixed(1)} + 0.37);
+      float grain = fract(sin(dot(grainCell, vec3(12.99, 78.23, 37.72))) * 43758.55);
+      diffuseColor.rgb *= 1.0 + (grain - 0.5) * ${GRAIN.amount.toFixed(3)};`,
+    );
+};
+
+/** 사람과 동물에 달아 두는 표시(userData.figure) */
+const isFigure = (o: Object3D | null): boolean => o !== null && (o.userData.figure === true || isFigure(o.parent));
+
+/** 기본은 도트 화풍이다. 주소에 ?look=soft를 붙이면 매끈하던 예전 화풍으로 그려 비교할 수 있다 */
+const isPixelLook = () => new URLSearchParams(window.location.search).get('look') !== 'soft';
 
 /** 말을 건 상대에게 다가가는 시간(초) */
 const CLOSEUP_SECONDS = 0.65;
@@ -410,11 +434,14 @@ class PocketPipeline {
     gl.render(this.outputScene, this.outputCamera);
   }
 
-  /** 불투명한 물건이 서로 그림자를 드리우게 한다 */
-  castShadows() {
+  /** 물건이 서로 그림자를 드리우고 겉면에 결이 생기게 한다. 사람과 동물은 얼굴이 어두워지지 않게 그림자를 드리우기만 한다 */
+  dress() {
     this.room.traverse((o) => {
       if (!(o instanceof Mesh) || !(o.material instanceof MeshLambertMaterial) || o.material.transparent) return;
-      o.castShadow = o.receiveShadow = true;
+      o.castShadow = true;
+      if (isFigure(o)) return;
+      o.receiveShadow = true;
+      o.material.onBeforeCompile = addGrain;
     });
   }
 
@@ -452,7 +479,7 @@ function Stage({ pixel }: { pixel: boolean }) {
   const still = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)'), []);
   const pipeline = useMemo(() => new PocketPipeline(pixel), [pixel]);
   useEffect(() => {
-    if (pixel) pipeline.castShadows();
+    if (pixel) pipeline.dress();
   }, [pixel, pipeline]);
   useEffect(() => () => pipeline.dispose(), [pipeline]);
   useEffect(() => pipeline.resize(size.width * dpr, size.height * dpr, dpr, QUALITIES[quality]), [pipeline, size, dpr, quality]);

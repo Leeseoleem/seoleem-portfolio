@@ -221,7 +221,7 @@ export function Player() {
 
   return (
     <>
-      <group ref={root} scale={SIZE}>
+      <group ref={root} scale={SIZE} userData={{ figure: true }}>
         <FootShade ref={shadow} size={0.86} y={0.026} opacity={0.6} />
         <group ref={body}>
           {parts.map((part) => (

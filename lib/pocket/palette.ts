@@ -139,6 +139,7 @@ export const pocketTexture = {
   ticket: { paper: '#ffe7a3', edge: '#e2674f', ink: '#573d3e' },
   floor: { planks: ['#be9673', '#b58c67', '#c29b79', '#af8763'], seam: '#94704f', grain: '#a37d5b' },
   wall: ['#a3b5aa', '#99aca1', '#a8b9af', '#9db0a5'],
+  wallFlower: '#b6c5ba',
   screen: { sky: '#4a90e8', skyLow: '#7db4f0', cloud: '#f4f8ff', hill: '#58a83c', hillDark: '#3f8a30', bar: '#245edb', start: '#3fa63d', icon: '#ffe28a' },
   easel: { paper: '#ebe0ce', a: '#c25f4a', b: '#4c6ba3', c: '#d6a24c', line: '#453a37' },
   phone: { bg: '#e9ebee', paper: '#ffffff', line: '#b9bcc2', card: '#24262b', a: '#3182f6', b: '#e8553a', c: '#f2b83a' },
