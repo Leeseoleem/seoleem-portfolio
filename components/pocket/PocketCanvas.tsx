@@ -20,11 +20,11 @@ import {
 import { useDeskStore } from '@/stores/useDeskStore';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { pocketPalette } from '@/lib/pocket/palette';
-import { CUSHION_AT, type ThingId } from '@/lib/pocket/layout';
+import { CUSHION_AT, ROOM_D, ROOM_W, type ThingId } from '@/lib/pocket/layout';
 import { sideViewAt, waking } from '@/lib/pocket/waking';
 import { TOUCH_QUERY } from '@/lib/pocket/use-touch';
 import { closeupOf } from '@/lib/pocket/closeups';
-import { CAMERA_YAW, closeup, glance, heading, lens, player, roomCamera, roomClock } from '@/lib/pocket/runtime';
+import { CAMERA_YAW, closeup, glance, heading, lens, orbit, player, roomCamera, roomClock } from '@/lib/pocket/runtime';
 import { Player } from './Player';
 import { RoomModel } from './RoomModel';
 
@@ -104,7 +104,13 @@ const OUTPUT_FRAGMENT = /* glsl */ `
 `;
 
 /** 말을 건 상대에게 다가가는 시간(초) */
-const CLOSEUP_SECONDS = 0.85;
+const CLOSEUP_SECONDS = 0.65;
+/** 다가간 채로 돌릴 수 있는 방향과 높이. 카메라가 벽을 뚫고 나가지 않게 벽에서 WALL_GAP만큼 떨어진다 */
+const ORBIT_YAW = [-1, 1.5] as const;
+const ORBIT_PITCH = [0.04, 1.15] as const;
+const WALL_GAP = 0.25;
+/** 캐릭터가 선 방향에서 이만큼은 떨어져 돈다. 더 가면 캐릭터의 등이 동물을 가린다 */
+const CLEAR = 0.95;
 /** 상대가 차지할 화면 높이의 비율과, 대화창만큼 위로 올리는 비율 */
 const CLOSEUP_FILL = 0.56;
 const CLOSEUP_LIFT = 0.17;
@@ -179,6 +185,13 @@ class PocketPipeline {
   private readonly closeEye = new Vector3();
   private readonly closeView = new Vector3();
   private closeYaw = 0;
+  private closePitch = 0;
+  private closeDistance = 1;
+  /** 처음 자리에서 캐릭터의 등 뒤까지 남은 각도. 부호는 도는 방향이다 */
+  private untilBlocked = 0;
+  /** 사용자가 돌린 각도(orbit)를 부드럽게 따라가는 값 */
+  private orbitYaw = 0;
+  private orbitPitch = 0;
   private talked: ThingId | null = null;
   private approach = 0;
   private readonly dog = new Vector3(CUSHION_AT[0], CUSHION_AT[1] + 0.3, CUSHION_AT[2]);
@@ -264,6 +277,7 @@ class PocketPipeline {
     // 말을 걸면 상대에게 다가가고, 끝나면 보던 자리로 물러난다. 움직임을 줄이라는 설정이면 바로 바뀐다
     const { talk } = usePocketStore.getState();
     if (talk && talk.id !== this.talked) this.frame(talk.id, aspect);
+    if (talk) this.circle(turn);
     this.talked = talk?.id ?? null;
     const step = delta / CLOSEUP_SECONDS;
     this.approach = MathUtils.clamp(this.approach + (talk ? step : -step), 0, 1);
@@ -279,12 +293,32 @@ class PocketPipeline {
 
   /** 상대가 대화창 위쪽에 꽉 차게 들어오는 카메라 자리를 잡는다 */
   private frame(id: ThingId, aspect: number) {
-    const { at, w, h, yaw, pitch } = closeupOf(id, player.x, player.z);
+    const { at, w, h, yaw, pitch, blocked } = closeupOf(id, player.x, player.z);
     const tall = Math.max(h / CLOSEUP_FILL, w / aspect);
     this.closeYaw = yaw;
+    this.closePitch = pitch;
+    this.closeDistance = tall / 2 / Math.tan(MathUtils.degToRad(roomCamera.fov / 2));
+    this.orbitYaw = this.orbitPitch = 0;
+    this.untilBlocked = blocked === undefined ? 0 : Math.atan2(Math.sin(blocked - yaw), Math.cos(blocked - yaw));
     this.closeView.set(...at);
     this.closeView.y -= tall * CLOSEUP_LIFT;
-    this.place(this.closeEye, this.closeView, yaw, pitch, tall / 2 / Math.tan(MathUtils.degToRad(roomCamera.fov / 2)));
+  }
+
+  /** 다가간 자리에서 사용자가 돌린 만큼 상대를 끼고 돈다 */
+  private circle(ease: number) {
+    const flat = Math.cos(this.closePitch) * this.closeDistance;
+    // 왼쪽 벽과 뒤쪽 벽에 닿는 각도. 처음 잡은 자리는 언제나 범위 안에 둔다
+    const left = Math.asin(MathUtils.clamp((WALL_GAP - ROOM_W / 2 - this.closeView.x) / flat, -1, 1));
+    const back = Math.acos(MathUtils.clamp((WALL_GAP - ROOM_D / 2 - this.closeView.z) / flat, -1, 1));
+    let low = Math.max(left, ORBIT_YAW[0]) - this.closeYaw;
+    let high = Math.min(back, ORBIT_YAW[1]) - this.closeYaw;
+    if (this.untilBlocked < 0) low = Math.max(low, this.untilBlocked + CLEAR);
+    if (this.untilBlocked > 0) high = Math.min(high, this.untilBlocked - CLEAR);
+    orbit.yaw = MathUtils.clamp(orbit.yaw, Math.min(0, low), Math.max(0, high));
+    orbit.pitch = MathUtils.clamp(orbit.pitch, ORBIT_PITCH[0] - this.closePitch, ORBIT_PITCH[1] - this.closePitch);
+    this.orbitYaw = MathUtils.lerp(this.orbitYaw, orbit.yaw, ease);
+    this.orbitPitch = MathUtils.lerp(this.orbitPitch, orbit.pitch, ease);
+    this.place(this.closeEye, this.closeView, this.closeYaw + this.orbitYaw, this.closePitch + this.orbitPitch, this.closeDistance);
   }
 
   /** target에서 yaw, pitch 방향으로 distance만큼 떨어진 자리 */

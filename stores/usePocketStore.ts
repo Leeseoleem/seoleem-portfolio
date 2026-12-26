@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { findPath } from '@/lib/pocket/path';
 import { findThing, type ThingId } from '@/lib/pocket/layout';
-import { chihuahua, lens, player, raccoon, roomClock } from '@/lib/pocket/runtime';
+import { ANNOYED_SECONDS, chihuahua, lens, orbit, PETS_MAX, player, raccoon, roomClock } from '@/lib/pocket/runtime';
 import type { TalkAct, TalkStep } from '@/lib/pocket/talks';
 import type { ZoomTarget } from '@/stores/useDeskStore';
 
@@ -61,8 +61,10 @@ export const usePocketStore = create<PocketState>((set, get) => ({
   interact: (id) => {
     player.path = [];
     const angry = id === 'chihuahua' && chihuahua.upset;
+    const grumpy = id === 'chihuahua' && roomClock.now < chihuahua.annoyedUntil;
     if (id === 'raccoon') raccoon.tickets += 1;
-    set({ talk: { id, step: 'start', angry }, heading: null });
+    Object.assign(orbit, { yaw: 0, pitch: 0 });
+    set({ talk: { id, step: grumpy ? 'grumpy' : 'start', angry }, heading: null });
   },
   choose: (act) => {
     const { talk } = get();
@@ -72,6 +74,14 @@ export const usePocketStore = create<PocketState>((set, get) => ({
     } else {
       // 티켓을 돌려주거나 치와와를 달래면 치와와도 화를 푼다. 너구리를 쓰다듬으면 계속 샘낸다
       raccoon.playing = act === 'pet' && talk.id === 'raccoon';
+      if (act === 'pet' && talk.id === 'chihuahua') {
+        chihuahua.pets += 1;
+        if (chihuahua.pets >= PETS_MAX) {
+          Object.assign(chihuahua, { pets: 0, annoyedUntil: roomClock.now + ANNOYED_SECONDS, pettedAt: -100 });
+          set({ talk: { ...talk, step: 'annoyed' } });
+          return;
+        }
+      }
       if (act === 'pet') (talk.id === 'raccoon' ? raccoon : chihuahua).pettedAt = roomClock.now;
       set({ talk: { ...talk, step: act === 'pet' ? 'petted' : 'returned' } });
     }

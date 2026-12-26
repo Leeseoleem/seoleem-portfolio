@@ -8,6 +8,8 @@ interface Closeup {
   h: number;
   yaw: number;
   pitch: number;
+  /** 캐릭터가 서 있는 방향. 이쪽으로 돌면 캐릭터의 등이 상대를 가린다 */
+  blocked?: number;
 }
 
 const closeups: Record<ThingId, Closeup> = {
@@ -35,5 +37,5 @@ export function closeupOf(id: ThingId, x: number, z: number): Closeup {
   const sides = [line + BEHIND, line - BEHIND].map((a) => Math.atan2(Math.sin(a), Math.cos(a)));
   const yaw = MathUtils.clamp(Math.abs(sides[0] - base.yaw) < Math.abs(sides[1] - base.yaw) ? sides[0] : sides[1], ...SIDE_YAW);
   // 동물을 주인공으로 두고 캐릭터는 옆에 걸치게 한다
-  return { ...base, at: [ax + (x - ax) * 0.16, ay, az + (z - az) * 0.16], yaw };
+  return { ...base, at: [ax + (x - ax) * 0.16, ay, az + (z - az) * 0.16], yaw, blocked: line };
 }

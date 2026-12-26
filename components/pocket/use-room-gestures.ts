@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from 'react';
 import { MathUtils } from 'three';
-import { lens, PITCH_RANGE, YAW_RANGE, ZOOM_MAX, ZOOM_MIN } from '@/lib/pocket/runtime';
+import { lens, orbit, PITCH_RANGE, YAW_RANGE, ZOOM_MAX, ZOOM_MIN } from '@/lib/pocket/runtime';
 
 /** 누른 채 이만큼(px) 넘게 움직이면 걷기가 아니라 시점 돌리기로 본다 */
 const DRAG_START = 9;
@@ -21,17 +21,28 @@ const turnBy = (dx: number, dy: number) => {
   lens.pitch = MathUtils.clamp(lens.pitch + dy * TURN_SPEED, ...PITCH_RANGE);
 };
 
+/** 대화하느라 다가가 있을 때 돌린다. 벽에 막히는 범위는 카메라 쪽에서 정한다 */
+const orbitBy = (dx: number, dy: number) => {
+  orbit.yaw -= dx * TURN_SPEED;
+  orbit.pitch += dy * TURN_SPEED;
+};
+
+/** room은 방 전체를 볼 때, closeup은 다가가 있을 때다. 다가가 있을 때는 돌리기만 된다 */
+export type GestureMode = 'room' | 'closeup' | null;
+
 /** 휠과 두 손가락으로 확대하고, 누른 채 끌어서 시점을 돌린다. 끌지 않고 떼면 onTap을 부른다 */
-export function useRoomGestures(area: RefObject<HTMLElement | null>, enabled: boolean, onTap: (x: number, y: number) => void) {
+export function useRoomGestures(area: RefObject<HTMLElement | null>, mode: GestureMode, onTap: (x: number, y: number) => void) {
   useEffect(() => {
     const el = area.current;
-    if (!el || !enabled) return;
+    if (!el || !mode) return;
+    const turn = mode === 'room' ? turnBy : orbitBy;
     const fingers = new Map<number, { x: number; y: number }>();
     let start = { x: 0, y: 0 };
     let dragging = false;
 
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      if (mode !== 'room') return;
       zoomBy(Math.exp((-e.deltaY * (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_LINE : 1)) / WHEEL_SPAN));
     };
     const onDown = (e: PointerEvent) => {
@@ -53,8 +64,8 @@ export function useRoomGestures(area: RefObject<HTMLElement | null>, enabled: bo
       if (fingers.size === 1) {
         if (!dragging && Math.hypot(e.clientX - start.x, e.clientY - start.y) < DRAG_START) return;
         dragging = true;
-        turnBy(e.clientX - before.x, e.clientY - before.y);
-      } else {
+        turn(e.clientX - before.x, e.clientY - before.y);
+      } else if (mode === 'room') {
         for (const [id, other] of fingers) {
           if (id === e.pointerId) continue;
           const gap = Math.hypot(before.x - other.x, before.y - other.y);
@@ -65,7 +76,7 @@ export function useRoomGestures(area: RefObject<HTMLElement | null>, enabled: bo
       finger.y = e.clientY;
     };
     const onUp = (e: PointerEvent) => {
-      if (fingers.delete(e.pointerId) && !fingers.size && !dragging) onTap(e.clientX, e.clientY);
+      if (fingers.delete(e.pointerId) && !fingers.size && !dragging && mode === 'room') onTap(e.clientX, e.clientY);
     };
     const onCancel = (e: PointerEvent) => {
       fingers.delete(e.pointerId);
@@ -83,5 +94,5 @@ export function useRoomGestures(area: RefObject<HTMLElement | null>, enabled: bo
       el.removeEventListener('pointerup', onUp);
       el.removeEventListener('pointercancel', onCancel);
     };
-  }, [area, enabled, onTap]);
+  }, [area, mode, onTap]);
 }

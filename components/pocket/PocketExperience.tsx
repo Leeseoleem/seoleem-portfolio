@@ -42,7 +42,7 @@ const MOVE_KEYS: Record<string, readonly [number, number]> = {
 };
 
 /** 물건은 카메라가 다가가고 이만큼 지나 바로 연다(ms) */
-const OPEN_DELAY = 800;
+const OPEN_DELAY = 650;
 
 /** 앞에 있는 것에 반응하는 키 */
 const ACT_KEYS = ['Space', 'Enter', 'KeyE'];
@@ -79,7 +79,7 @@ export function PocketExperience() {
   const [phone, setPhone] = useState(false);
   const held = useRef(new Set<string>());
   const area = useRef<HTMLDivElement>(null);
-  useRoomGestures(area, arrived && !opened && !talk && !phone, walkToPointer);
+  useRoomGestures(area, !arrived || opened || phone ? null : talk ? 'closeup' : 'room', walkToPointer);
 
   const press = useCallback((action: () => void) => {
     getSound().play('click');
@@ -214,6 +214,7 @@ export function PocketExperience() {
     };
   }, [arrived, opened, talk, phone, close, interact, press]);
 
+  const endTalk = useCallback(() => choose('close'), [choose]);
   const nearThing = near ? findThing(near) : undefined;
 
   return (
@@ -222,6 +223,8 @@ export function PocketExperience() {
         ref={area}
         className="pk__canvas"
         aria-hidden="true"
+        // 대화 중에 시점을 돌려도 선택지에 놓인 커서를 잃지 않게 한다
+        onMouseDown={(e) => talk && e.preventDefault()}
       >
         <PocketCanvas />
       </div>
@@ -241,7 +244,7 @@ export function PocketExperience() {
         </header>
       )}
 
-      {talk && !opened && isAnimal(talk.id) && <TalkBox key={`${talk.id}-${talk.step}`} talk={talkOf(talk.id, talk.step, talk.angry)} onChoose={(choice) => choose(choice.act)} />}
+      {talk && !opened && isAnimal(talk.id) && <TalkBox key={`${talk.id}-${talk.step}`} talk={talkOf(talk.id, talk.step, talk.angry)} onChoose={(choice) => choose(choice.act)} onClose={endTalk} />}
 
       {arrived && !opened && !talk && !phone && (
         <>

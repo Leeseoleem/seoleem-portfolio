@@ -635,7 +635,7 @@
   box-shadow:
     0 0 0 6px var(--pk-ring),
     0 var(--space-3) var(--space-5) var(--pk-shade);
-  animation: pk-pop 0.3s 0.3s cubic-bezier(0.3, 1.4, 0.6, 1) backwards;
+  animation: pk-pop 0.22s cubic-bezier(0.3, 1.4, 0.6, 1) backwards;
 }
 
 .pk-talk__name {
@@ -675,15 +675,15 @@
 }
 
 .pk-talk__choices--on li {
-  animation: pk-pop 0.24s cubic-bezier(0.3, 1.5, 0.6, 1) backwards;
+  animation: pk-pop 0.18s cubic-bezier(0.3, 1.5, 0.6, 1) backwards;
 }
 
 .pk-talk__choices li:nth-child(2) {
-  animation-delay: 0.06s;
+  animation-delay: 0.04s;
 }
 
 .pk-talk__choices li:nth-child(3) {
-  animation-delay: 0.12s;
+  animation-delay: 0.08s;
 }
 
 .pk-choice {

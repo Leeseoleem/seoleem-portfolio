@@ -14,12 +14,12 @@ export interface Choice {
 export interface Talk {
   name: string;
   line: string;
-  /** 마지막 것은 언제나 그만두는 쪽이다. Esc와 B가 이것을 고른다 */
+  /** 마지막 것은 언제나 그만두는 쪽이다. Esc가 이것을 고른다. 비어 있으면 대사만 보여 주고 저절로 끝난다 */
   choices: readonly Choice[];
 }
 
-/** start는 말을 건 직후, returned는 티켓을 돌려준 뒤, petted는 쓰다듬은 뒤다 */
-export type TalkStep = 'start' | 'returned' | 'petted';
+/** start는 말을 건 직후, returned는 티켓을 돌려준 뒤, petted는 쓰다듬은 뒤다. annoyed는 치와와를 너무 많이 쓰다듬은 순간, grumpy는 아직 덜 풀렸을 때다 */
+export type TalkStep = 'start' | 'returned' | 'petted' | 'annoyed' | 'grumpy';
 
 const starts: Record<AnimalId, Talk> = {
   raccoon: {
@@ -39,8 +39,13 @@ const petted: Record<AnimalId, Talk> = {
   chihuahua: { name: '치와와', line: '치와와가 기분 좋은 듯 눈을 꼭 감는다.', choices: [{ label: '더 쓰다듬기', act: 'pet' }, { label: '그만하기', act: 'close' }] },
 };
 
+const annoyed: Talk = { name: '치와와', line: '치와와가 귀찮다는 듯 으르렁거린다…\n나중에 다시 오자.', choices: [] };
+const grumpy: Talk = { name: '치와와', line: '치와와가 여전히 귀찮아 보인다…', choices: [] };
+
 export function talkOf(id: AnimalId, step: TalkStep, angry: boolean): Talk {
   if (step === 'returned') return returned;
   if (step === 'petted') return petted[id];
+  if (step === 'annoyed') return annoyed;
+  if (step === 'grumpy') return grumpy;
   return id === 'chihuahua' && angry ? jealous : starts[id];
 }

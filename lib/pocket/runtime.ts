@@ -21,8 +21,11 @@ export const roomClock = { now: 0 };
 /** 너구리가 티켓을 준 횟수와, 그 뒤로 아직 함께 놀고 있는지(치와와가 이것을 보고 샘낸다), 쓰다듬은 때, 자고 있는지 */
 export const raccoon = { tickets: 0, playing: false, pettedAt: -100, asleep: true };
 
-/** 치와와를 쓰다듬은 때(아직이면 아주 먼 과거)와, 지금 화나거나 삐져 있는지, 자고 있는지 */
-export const chihuahua = { pettedAt: -100, upset: false, asleep: true };
+/** 치와와를 쓰다듬은 때(아직이면 아주 먼 과거)와 횟수, 귀찮아하기가 끝나는 때, 지금 화나거나 삐져 있는지, 자고 있는지 */
+export const chihuahua = { pettedAt: -100, pets: 0, annoyedUntil: -100, upset: false, asleep: true };
+/** 치와와가 참아 주는 횟수. 이만큼 쓰다듬으면 ANNOYED_SECONDS 동안 상대해 주지 않는다 */
+export const PETS_MAX = 10;
+export const ANNOYED_SECONDS = 30;
 
 /** 다가간 동물이 놀라는 시간과, 다시 놀라기까지 두는 틈(초) */
 export const STARTLED_SECONDS = 1.2;
@@ -40,6 +43,9 @@ export const PITCH_RANGE = [-0.32, 0.62] as const;
 
 /** 물건 앞으로 다가간 정도. 0이면 방 전체, 1이면 물건을 비춘다 */
 export const closeup = { k: 0 };
+
+/** 다가간 채로 사용자가 돌린 각도. 새로 말을 걸 때마다 0에서 시작한다 */
+export const orbit = { yaw: 0, pitch: 0 };
 
 /** 화난 치와와를 비출 때인지. 침대가 화면에 들어오지 않는 좁은 화면에서만 카메라가 따른다 */
 export const glance = { on: false };

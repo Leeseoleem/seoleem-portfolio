@@ -160,7 +160,9 @@ export function Chihuahua() {
     }
     s.wasNear = near;
     chihuahua.asleep = s.phase === 'asleep';
-    const shock = t - s.startledAt;
+    // 귀찮아하는 동안에는 다가가도 놀라지 않고, 가까이 있으면 으르렁거리고 멀어지면 뚱해 있다
+    const annoyed = t < chihuahua.annoyedUntil;
+    const shock = annoyed ? Infinity : t - s.startledAt;
 
     if (s.phase !== 'awake') {
       const { shut, nod, curl: k } = dozeAt(chihuahua.asleep ? DOZE_SECONDS : t - s.from);
@@ -197,13 +199,13 @@ export function Chihuahua() {
     // 삐진 채로 말을 걸었으면 달래 줄 때까지 풀지 않는다. 쓰다듬은 뒤로는 다시 뚱해지지 않는다
     const waiting = talking?.id === 'chihuahua' && talking.angry && talking.step === 'start';
     const petted = t - chihuahua.pettedAt;
-    const content: ChihuahuaMood = petted < HAPPY_SECONDS ? 'happy' : (age < SULK_SECONDS && petted > age) || waiting ? 'sulk' : 'calm';
+    const content: ChihuahuaMood = annoyed ? (noticed ? 'growl' : 'sulk') : petted < HAPPY_SECONDS ? 'happy' : (age < SULK_SECONDS && petted > age) || waiting ? 'sulk' : 'calm';
     const { mood, beat }: { mood: ChihuahuaMood; beat: number } = s.angry ? rage(age) : { mood: shock < STARTLED_SECONDS && content === 'calm' ? 'startled' : content === 'calm' && (shock < STARTLED_SECONDS + BLINK || t % 3.1 < BLINK) ? 'asleep' : content, beat: 0 };
     // 화를 낼 때마다 한 번만, 대화를 마치고 멈춰 있을 때 비춘다. 걷기 시작하면 바로 놓아 준다
     if (s.angry && s.glanceFrom === null && !talking && !player.moving && age > GLANCE_AFTER) s.glanceFrom = t;
     if (glance.on && player.moving) s.glanceFrom = -GLANCE_SECONDS;
     glance.on = s.angry && s.glanceFrom !== null && t - s.glanceFrom < GLANCE_SECONDS;
-    chihuahua.upset = s.angry || content === 'sulk';
+    chihuahua.upset = s.angry || content === 'sulk' || annoyed;
     const happy = mood === 'happy';
     const calm = !s.angry && (content === 'calm' || happy);
     const growling = mood === 'growl';
