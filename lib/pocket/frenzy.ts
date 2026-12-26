@@ -12,7 +12,8 @@ const STRIDES = 2;
 /** 가장 빠를 때 1초에 도는 각도(라디안) */
 const TOP_SPEED = 11.5;
 
-const SPIN_FROM = LEAP_SECONDS;
+/** 제자리에서 뛰기를 마치고 달리기 시작하는 때(초) */
+export const SPIN_FROM = LEAP_SECONDS;
 const SPIN_SECONDS = RAMP_SECONDS + RUN_SECONDS + SLOW_SECONDS;
 /** 다 돌고 앉아 헥헥거리기 시작하는 때(초) */
 export const PANT_FROM = SPIN_FROM + SPIN_SECONDS;

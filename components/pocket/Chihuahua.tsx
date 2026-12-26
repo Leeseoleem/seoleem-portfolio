@@ -27,6 +27,7 @@ import { glanceYaw, shortestTurn } from '@/lib/pocket/turn';
 import { isDogAsleep, waking } from '@/lib/pocket/waking';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { AngerMark } from './AngerMark';
+import { Dust } from './Dust';
 import { Hearts } from './Hearts';
 import { Pants } from './Pants';
 import { SleepBubbles } from './SleepBubbles';
@@ -330,6 +331,7 @@ export function Chihuahua() {
         {material}
       </mesh>
       <SleepBubbles head={head} nose={CHIHUAHUA_NOSE} asleep={isAsleep} />
+      <Dust of={dog} />
       <group ref={dog} position={[0, 0.11, 0]} rotation={[0, CAMERA_YAW, 0, 'YXZ']}>
         <group position={[0, 0, 0.09]}>
           <mesh ref={sitting} geometry={geometry.sitting}>
