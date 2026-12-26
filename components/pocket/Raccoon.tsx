@@ -138,7 +138,7 @@ export function Raccoon() {
     const chew = chewing ? (1 - Math.cos(t * 11)) / 2 : 0;
     const holding = up && !annoyed && showing && store.talk?.step === 'ticket';
     // 다문 턱을 옆으로 비비며 씹고, 놀라면 입이 벌어진다. 티켓은 살짝 벌린 입술로 문다
-    const gape = up && !annoyed && shock < STARTLED_SECONDS ? 0.42 * (1 - MathUtils.smoothstep(shock, STARTLED_SECONDS - 0.25, STARTLED_SECONDS)) : 0;
+    const gape = up && !annoyed && shock < STARTLED_SECONDS ? 0.3 * (1 - MathUtils.smoothstep(shock, STARTLED_SECONDS - 0.25, STARTLED_SECONDS)) : 0;
     jaw.current.rotation.x = gape + chew * 0.06 + (holding ? 0.07 : 0);
     jaw.current.position.x = RACCOON_JAW[0] + (chewing ? Math.sin(t * 5.5) * 0.014 : 0);
     // 입에 든 것이 양 볼을 오가며 불룩해진다
