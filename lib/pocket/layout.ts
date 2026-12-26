@@ -74,8 +74,8 @@ export const CUSHION_AT = [-2.95, 0.58, 1.95] as const;
 
 export const things: readonly Thing<ThingId>[] = [
   ...spots,
-  { id: 'raccoon', label: '너구리에게', action: '티켓 받기', stand: [1.1, 1.45], center: [RACCOON_AT[0], 0.35, RACCOON_AT[1]], size: [0.8, 0.8, 0.7] },
-  { id: 'chihuahua', label: '치와와', action: '쓰다듬기', stand: [-2.0, 1.95], center: [CUSHION_AT[0], 0.95, CUSHION_AT[2]], size: [0.75, 0.8, 0.75] },
+  { id: 'raccoon', label: '너구리에게', action: '말 걸기', stand: [1.1, 1.45], center: [RACCOON_AT[0], 0.35, RACCOON_AT[1]], size: [0.8, 0.8, 0.7] },
+  { id: 'chihuahua', label: '치와와에게', action: '말 걸기', stand: [-2.0, 1.95], center: [CUSHION_AT[0], 0.95, CUSHION_AT[2]], size: [0.75, 0.8, 0.75] },
 ];
 
 export const findThing = (id: ThingId) => things.find((thing) => thing.id === id);

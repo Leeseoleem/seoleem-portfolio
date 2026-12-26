@@ -4,9 +4,10 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { DoubleSide, MathUtils, type Group, type Mesh, type MeshLambertMaterial } from 'three';
 import { makeAvatar, makeAvatarTextures, pivots, type AvatarPart, type Mood } from '@/lib/pocket/avatar';
-import { CUSHION_AT, canStand, nearestThing, WALK_SPEED } from '@/lib/pocket/layout';
+import { isAnimal } from '@/lib/pocket/closeups';
+import { canStand, findThing, nearestThing, WALK_SPEED } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
-import { chihuahua, heading, input, player, raccoon, roomClock } from '@/lib/pocket/runtime';
+import { chihuahua, closeup, heading, input, player, raccoon, roomClock } from '@/lib/pocket/runtime';
 import { focusZ, poseAt, WAKE_SECONDS, waking, wakePose } from '@/lib/pocket/waking';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { FootShade } from './FootShade';
@@ -41,7 +42,7 @@ function step(dt: number) {
   }
   let dx = 0;
   let dz = 0;
-  if (store.arrived && !store.opened && (input.x || input.y)) {
+  if (store.arrived && !store.opened && !store.talk && (input.x || input.y)) {
     if (player.path.length || store.heading) {
       player.path = [];
       store.cancelWalk();
@@ -74,14 +75,14 @@ function step(dt: number) {
   const near = nearestThing(player.x, player.z);
   if (near !== store.near) store.setNear(near);
 
-  // 표정을 지을 때는 화면 쪽으로 돌아본다. 그 밖에는 걷던 쪽을 그대로 본다
+  // 말을 걸면 상대를 본다. 표정을 지을 때는 화면 쪽으로 돌아보고, 그 밖에는 걷던 쪽을 그대로 본다
+  const facing = store.talk && findThing(store.talk.id);
   const showing = feeling.shown !== 'plain' && !store.opened;
-  const petting = roomClock.now - chihuahua.pettedAt < PET_SECONDS;
-  const target = player.moving ? Math.atan2(dx, dz) : petting ? Math.atan2(CUSHION_AT[0] - player.x, CUSHION_AT[2] - player.z) : showing ? heading.yaw : player.yaw;
+  const target = player.moving ? Math.atan2(dx, dz) : facing ? Math.atan2(facing.center[0] - player.x, facing.center[2] - player.z) : showing ? heading.yaw : player.yaw;
   player.yaw += shortestTurn(player.yaw, target) * Math.min(1, dt * 12);
 
   if (store.heading && !player.path.length) {
-    if (near === store.heading) store.interact(store.heading);
+    if (near === store.heading) store.interact(store.heading, store.hurried);
     else store.cancelWalk();
   }
 }
@@ -167,8 +168,6 @@ export function Player() {
       root.current.rotation.x = p.pitch;
       body.current.scale.set(1 + p.squash * 0.6, 1 - p.squash, 1 + p.squash * 0.6);
       legL.rotation.x = legR.rotation.x = p.legs;
-      // 이불 속에서는 다리가 삐져나오지 않게 감춘다
-      legL.visible = legR.visible = p.pitch > -0.9;
       armL.rotation.x = armR.rotation.x = p.arms;
       head.rotation.set(p.nod - 0.1 * (1 + p.pitch / (Math.PI / 2)), 0, 0);
       face.current.map = maps[p.mood];
@@ -178,8 +177,11 @@ export function Player() {
       return;
     }
     root.current.rotation.x = 0;
+    // 물건을 들여다볼 때는 캐릭터의 눈으로 보는 셈이라, 등이 화면을 가리지 않게 비켜 준다
+    const talking = usePocketStore.getState().talk;
+    root.current.visible = !talking || isAnimal(talking.id) || closeup.k < 0.3;
     body.current.scale.setScalar(1);
-    legL.visible = legR.visible = shadow.current.visible = true;
+    shadow.current.visible = true;
     const swing = player.moving ? Math.sin(t * 11) * 0.6 : 0;
     legL.rotation.x = swing;
     legR.rotation.x = -swing;

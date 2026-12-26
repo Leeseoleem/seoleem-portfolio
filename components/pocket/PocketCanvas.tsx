@@ -20,10 +20,11 @@ import {
 import { useDeskStore } from '@/stores/useDeskStore';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { pocketPalette } from '@/lib/pocket/palette';
-import { CUSHION_AT } from '@/lib/pocket/layout';
+import { CUSHION_AT, type ThingId } from '@/lib/pocket/layout';
 import { sideViewAt, waking } from '@/lib/pocket/waking';
 import { TOUCH_QUERY } from '@/lib/pocket/use-touch';
-import { CAMERA_YAW, glance, heading, lens, player, roomCamera, roomClock } from '@/lib/pocket/runtime';
+import { closeupOf } from '@/lib/pocket/closeups';
+import { CAMERA_YAW, closeup, glance, heading, lens, player, roomCamera, roomClock } from '@/lib/pocket/runtime';
 import { Player } from './Player';
 import { RoomModel } from './RoomModel';
 
@@ -86,8 +87,17 @@ const OUTPUT_FRAGMENT = /* glsl */ `
   }
 `;
 
+/** 말을 건 상대에게 다가가는 시간(초) */
+const CLOSEUP_SECONDS = 0.85;
+/** 상대가 차지할 화면 높이의 비율과, 대화창만큼 위로 올리는 비율 */
+const CLOSEUP_FILL = 0.56;
+const CLOSEUP_LIFT = 0.17;
+
 /** 세로 화면에서 조작부 높이의 절반쯤 되는 거리 */
 const PAD_LIFT = 1.05;
+
+/** PC에서 아래쪽 안내와 메뉴에 캐릭터가 가리지 않게 방을 올리는 정도 */
+const MENU_LIFT = 0.75;
 
 /** 렌더 순서와 그림 버퍼를 한데 모은 것. 방 → 번짐 → 화면 순으로 그린다 */
 class PocketPipeline {
@@ -104,6 +114,13 @@ class PocketPipeline {
   /** 아래쪽 조작부에 가리지 않게 방을 화면 위로 올리는 정도 */
   private lift = 0;
   private readonly view = new Vector3();
+  private readonly eye = new Vector3();
+  /** 말을 건 상대를 비추는 자리. 대화가 끝난 뒤 물러나는 동안에도 쓴다 */
+  private readonly closeEye = new Vector3();
+  private readonly closeView = new Vector3();
+  private closeYaw = 0;
+  private talked: ThingId | null = null;
+  private approach = 0;
   private readonly dog = new Vector3(CUSHION_AT[0], CUSHION_AT[1] + 0.3, CUSHION_AT[2]);
   private readonly roomTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
   private readonly glowA = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
@@ -140,7 +157,7 @@ class PocketPipeline {
     this.roomTarget.setSize(w, h);
     for (const glow of [this.glowA, this.glowB]) glow.setSize(Math.round((width / short) * GLOW_SIDE), Math.round((height / short) * GLOW_SIDE));
     const aspect = w / h;
-    this.lift = touch ? PAD_LIFT * (1 - MathUtils.smoothstep(aspect, 0.8, 1.2)) : 0;
+    this.lift = touch ? PAD_LIFT * (1 - MathUtils.smoothstep(aspect, 0.8, 1.2)) : MENU_LIFT;
     roomCamera.aspect = aspect;
     roomCamera.updateProjectionMatrix();
   }
@@ -177,15 +194,39 @@ class PocketPipeline {
     this.view.y -= this.lift * reach;
     const distance = MathUtils.lerp(13, Math.max(12, 21 / aspect), wide) * reach;
     const pitch = BASE_PITCH + this.pitch;
-    heading.yaw = CAMERA_YAW + this.yaw + sideViewAt(waking.t);
-    const flat = Math.cos(pitch) * distance;
-    roomCamera.position.set(
-      this.view.x + Math.sin(heading.yaw) * flat,
-      this.view.y + Math.sin(pitch) * distance,
-      this.view.z + Math.cos(heading.yaw) * flat,
-    );
+    const yaw = CAMERA_YAW + this.yaw + sideViewAt(waking.t);
+    this.place(this.eye, this.view, yaw, pitch, distance);
+
+    // 말을 걸면 상대에게 다가가고, 끝나면 보던 자리로 물러난다. 움직임을 줄이라는 설정이면 바로 바뀐다
+    const { talk } = usePocketStore.getState();
+    if (talk && talk.id !== this.talked) this.frame(talk.id, aspect);
+    this.talked = talk?.id ?? null;
+    const step = delta / CLOSEUP_SECONDS;
+    this.approach = MathUtils.clamp(this.approach + (talk ? step : -step), 0, 1);
+    if (reduced) this.approach = talk ? 1 : 0;
+    const k = MathUtils.smootherstep(this.approach, 0, 1);
+    closeup.k = k;
+    heading.yaw = MathUtils.lerp(yaw, this.closeYaw, k);
+    roomCamera.position.lerpVectors(this.eye, this.closeEye, k);
+    this.view.lerp(this.closeView, k);
     roomCamera.lookAt(this.view);
     roomCamera.updateMatrixWorld();
+  }
+
+  /** 상대가 대화창 위쪽에 꽉 차게 들어오는 카메라 자리를 잡는다 */
+  private frame(id: ThingId, aspect: number) {
+    const { at, w, h, yaw, pitch } = closeupOf(id, player.x, player.z);
+    const tall = Math.max(h / CLOSEUP_FILL, w / aspect);
+    this.closeYaw = yaw;
+    this.closeView.set(...at);
+    this.closeView.y -= tall * CLOSEUP_LIFT;
+    this.place(this.closeEye, this.closeView, yaw, pitch, tall / 2 / Math.tan(MathUtils.degToRad(roomCamera.fov / 2)));
+  }
+
+  /** target에서 yaw, pitch 방향으로 distance만큼 떨어진 자리 */
+  private place(out: Vector3, target: Vector3, yaw: number, pitch: number, distance: number) {
+    const flat = Math.cos(pitch) * distance;
+    out.set(target.x + Math.sin(yaw) * flat, target.y + Math.sin(pitch) * distance, target.z + Math.cos(yaw) * flat);
   }
 
   render(gl: WebGLRenderer) {

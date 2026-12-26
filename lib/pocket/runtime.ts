@@ -21,8 +21,8 @@ export const roomClock = { now: 0 };
 /** 너구리가 티켓을 준 횟수와, 그 뒤로 아직 함께 놀고 있는지. 치와와가 이것을 보고 샘낸다 */
 export const raccoon = { tickets: 0, playing: false };
 
-/** 치와와를 쓰다듬은 때. 아직이면 아주 먼 과거다 */
-export const chihuahua = { pettedAt: -100 };
+/** 치와와를 쓰다듬은 때(아직이면 아주 먼 과거)와, 지금 화나거나 삐져 있는지 */
+export const chihuahua = { pettedAt: -100, upset: false };
 
 /** 사용자가 맞춘 화면. 배율과, 기본 시점에서 옆으로(yaw), 위로(pitch) 돌린 각도다 */
 export const lens = { zoom: 1, yaw: 0, pitch: 0 };
@@ -31,6 +31,9 @@ export const ZOOM_MAX = 3;
 /** 돌릴 수 있는 범위. 뒤쪽과 왼쪽 벽의 바깥이 보이기 전에 멈춘다 */
 export const YAW_RANGE = [-0.32, 1.05] as const;
 export const PITCH_RANGE = [-0.32, 0.62] as const;
+
+/** 물건 앞으로 다가간 정도. 0이면 방 전체, 1이면 물건을 비춘다 */
+export const closeup = { k: 0 };
 
 /** 화난 치와와를 비출 때인지. 침대가 화면에 들어오지 않는 좁은 화면에서만 카메라가 따른다 */
 export const glance = { on: false };

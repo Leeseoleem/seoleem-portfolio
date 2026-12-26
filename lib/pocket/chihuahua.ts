@@ -158,6 +158,28 @@ export function makeChihuahuaSitting() {
   return faces.build([0, 0, 0]);
 }
 
+/** 몸을 동그랗게 만 모습. 꼬리가 앞으로 돌아와 앞발에 닿는다 */
+export function makeChihuahuaCurl() {
+  const faces = new Faces();
+  const [x0, z0] = [0.05, -0.05];
+  const loop = (y: number, w: number, d: number) => ring(12, y, w, d, d).map(([x, py, z]) => [x + x0, py, z + z0] as const);
+  const loops = [loop(0.27, 0.1, 0.08), loop(0.235, 0.21, 0.17), loop(0.14, 0.29, 0.24), loop(0.05, 0.285, 0.235), loop(0, 0.23, 0.19)];
+  faces.poly(c.fur, loops[0]);
+  for (let i = 0; i < loops.length - 1; i++) faces.band(i < 2 ? c.fur : c.furMid, loops[i], loops[i + 1]);
+  tube(
+    faces,
+    [
+      { at: [0.33, 0.07, -0.1], r: 0.045 },
+      { at: [0.35, 0.07, 0.03], r: 0.055 },
+      { at: [0.28, 0.065, 0.15], r: 0.055 },
+      { at: [0.17, 0.06, 0.215], r: 0.045 },
+      { at: [0.08, 0.055, 0.23], r: 0.015 },
+    ],
+    [c.fur, c.fur, c.fur, c.fur],
+  );
+  return faces.build([0, 0, 0]);
+}
+
 /** 두툼하게 말려 올라간 꼬리 */
 export function makeChihuahuaTail() {
   const faces = new Faces();
@@ -185,7 +207,7 @@ export function makeCushion() {
   return faces.build([0, 0, 0]);
 }
 
-export type ChihuahuaMood = 'calm' | 'startled' | 'bark' | 'growl' | 'sulk' | 'happy';
+export type ChihuahuaMood = 'calm' | 'startled' | 'bark' | 'growl' | 'sulk' | 'happy' | 'asleep';
 
 type P = readonly [number, number];
 interface Look {
@@ -204,6 +226,7 @@ const looks: Record<ChihuahuaMood, Look> = {
   growl: { white: [80, 90], pupil: [142, 576], pupilSize: [50, 60], lid: [[232, 690], [76, 582]] },
   sulk: { white: [80, 90], pupil: [148, 556], pupilSize: [50, 56], lid: [[250, 622], [72, 572]] },
   happy: { white: [0, 0], pupil: [0, 0], pupilSize: [0, 0] },
+  asleep: { white: [0, 0], pupil: [0, 0], pupilSize: [0, 0] },
 };
 
 function makeFace(mood: ChihuahuaMood) {
@@ -239,12 +262,13 @@ function makeFace(mood: ChihuahuaMood) {
 
     const { white, pupil, pupilSize, lid } = looks[mood];
     for (const s of [1, -1]) {
-      if (mood === 'happy') {
-        // 기분 좋게 감은 눈
+      if (mood === 'happy' || mood === 'asleep') {
+        // 기분 좋으면 위로, 자면 아래로 휜 감은 눈
         ctx.strokeStyle = c.dark;
         ctx.lineWidth = 20;
         ctx.beginPath();
-        ctx.arc(s * 158, 540, 60, Math.PI * 0.12, Math.PI * 0.88);
+        if (mood === 'happy') ctx.arc(s * 158, 540, 60, Math.PI * 0.12, Math.PI * 0.88);
+        else ctx.arc(s * 158, 610, 60, Math.PI * 1.12, Math.PI * 1.88);
         ctx.stroke();
         continue;
       }
@@ -261,7 +285,7 @@ function makeFace(mood: ChihuahuaMood) {
       }
     }
 
-    if (mood === 'calm' || mood === 'happy') {
+    if (mood === 'calm' || mood === 'happy' || mood === 'asleep') {
       ctx.fillStyle = c.dark;
       ctx.fillRect(-8, 420, 16, 85);
     } else if (mood === 'startled') {
@@ -310,4 +334,5 @@ export const makeChihuahuaFaces = (): Record<ChihuahuaMood, CanvasTexture> => ({
   growl: makeFace('growl'),
   sulk: makeFace('sulk'),
   happy: makeFace('happy'),
+  asleep: makeFace('asleep'),
 });

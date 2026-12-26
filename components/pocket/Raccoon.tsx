@@ -32,7 +32,7 @@ const letters = [
 
 type Phase = 'asleep' | 'awake' | 'drowsy';
 
-/** 러그 위에서 자는 너구리. 캐릭터가 다가오면 깨고, 누르면 입에서 티켓을 꺼낸다. 심심해지면 졸다가 다시 잔다 */
+/** 러그 위에서 자는 너구리. 캐릭터가 다가오면 깨고, 말을 걸면 입에서 티켓을 꺼낸다. 심심해지면 졸다가 다시 잔다 */
 export function Raccoon() {
   const root = useRef<Group>(null);
   const standing = useRef<Group>(null);
@@ -75,7 +75,8 @@ export function Raccoon() {
       s.phase = phase;
       s.since = t;
     };
-    if (player.moving) s.stirred = t;
+    const showing = store.talk?.id === 'raccoon';
+    if (player.moving || showing) s.stirred = t;
     if (s.tickets !== raccoon.tickets) {
       s.tickets = raccoon.tickets;
       s.stirred = t;
@@ -86,7 +87,6 @@ export function Raccoon() {
       if (distance > FAR || t - s.stirred > QUIET_SECONDS) {
         turn('drowsy');
         raccoon.playing = false;
-        store.dropTicket();
       }
     } else if (store.near === 'raccoon' && player.moving) {
       if (s.phase === 'asleep') s.gladFrom = t;
@@ -119,16 +119,16 @@ export function Raccoon() {
       head.current.rotation.z = sink * 0.2;
       tail.current.rotation.y = Math.sin(t * 1.6) * 0.16 * (1 - sink) + sink * 0.7;
     } else if (up) {
-      // 화면 쪽과 캐릭터 쪽 사이를 본다. 얼굴이 가려지지 않을 만큼만 돌린다
+      // 화면 쪽과 캐릭터 쪽 사이를 본다. 얼굴이 가려지지 않을 만큼만 돌리고, 티켓을 보여 줄 때는 화면 쪽을 더 본다
       const toward = Math.atan2(dx, dz) - heading.yaw;
       const aim = MathUtils.clamp(Math.atan2(Math.sin(toward), Math.cos(toward)), -0.75, 0.75);
-      standing.current.rotation.y += (heading.yaw + aim - standing.current.rotation.y) * Math.min(1, delta * 6);
+      standing.current.rotation.y += (heading.yaw + (showing ? aim * 0.45 : aim) - standing.current.rotation.y) * Math.min(1, delta * 6);
       standing.current.scale.setScalar(1);
       yawn.current.visible = false;
       const glad = t - s.gladFrom < GLAD_SECONDS;
       // 티켓은 입에서 쏙 나와 물린 채로 살랑거린다
       const out = MathUtils.smoothstep(t - s.gladFrom, 0.15, 0.55);
-      ticket.current.visible = store.ticket;
+      ticket.current.visible = showing && store.talk?.step === 'start';
       ticket.current.scale.setScalar(Math.max(0.01, out + Math.sin(out * Math.PI) * 0.35));
       ticket.current.rotation.z = Math.sin(t * 2.6) * 0.07;
       face.current.map = glad ? faces.glad : faces.awake;

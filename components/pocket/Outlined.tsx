@@ -99,7 +99,7 @@ export function Outlined({ id, children }: { id: ThingId; children: ReactNode })
     };
   }, []);
 
-  useFrame(() => outline.current?.update(usePocketStore.getState().near === id, roomClock.now));
+  useFrame(() => outline.current?.update(usePocketStore.getState().near === id && !usePocketStore.getState().talk, roomClock.now));
 
   return <group ref={root}>{children}</group>;
 }

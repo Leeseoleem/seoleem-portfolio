@@ -15,9 +15,11 @@ import { WAKE_SECONDS, waking } from '@/lib/pocket/waking';
 import { useIsTouch } from '@/lib/pocket/use-touch';
 import { useDeskStore } from '@/stores/useDeskStore';
 import { usePocketStore } from '@/stores/usePocketStore';
+import { talkOf } from '@/lib/pocket/talks';
 import { GamePad } from './GamePad';
 import { MenuIcon } from './MenuIcon';
 import { PocketPanel } from './PocketPanel';
+import { TalkBox } from './TalkBox';
 import { useRoomGestures } from './use-room-gestures';
 import './pocket.css';
 
@@ -36,8 +38,8 @@ const MOVE_KEYS: Record<string, readonly [number, number]> = {
   KeyD: [1, 0],
 };
 
-/** 너구리가 문 티켓의 이름과, 눌렀을 때 하는 일 */
-const TICKET = { label: '티켓으로', action: 'GitHub 가기' };
+/** 바로 가기로 부르면 카메라가 다가간 뒤 이만큼 지나 바로 연다(ms) */
+const QUICK_OPEN = 950;
 
 /** 앞에 있는 것에 반응하는 키 */
 const ACT_KEYS = ['Space', 'Enter', 'KeyE'];
@@ -67,13 +69,13 @@ function walkToPointer(clientX: number, clientY: number) {
 
 /** 침대에서 일어난 캐릭터를 움직여 방을 둘러보는 포트폴리오 */
 export function PocketExperience() {
-  const { arrived, near, ticket, opened, resetView, approach, interact, open, close } = usePocketStore();
+  const { arrived, near, talk, opened, resetView, approach, interact, choose, open, close } = usePocketStore();
   const crashed = useDeskStore((s) => s.crashed);
   const mobile = useIsMobile();
   const touch = useIsTouch();
   const held = useRef(new Set<string>());
   const area = useRef<HTMLDivElement>(null);
-  useRoomGestures(area, arrived && !opened, walkToPointer);
+  useRoomGestures(area, arrived && !opened && !talk, walkToPointer);
 
   const press = useCallback((action: () => void) => {
     getSound().play('click');
@@ -105,6 +107,13 @@ export function PocketExperience() {
       window.removeEventListener('pointerdown', skip);
     };
   }, [arrived]);
+
+  // 바로 가기는 이미 볼 것을 고른 셈이라 다시 묻지 않는다
+  useEffect(() => {
+    if (!talk?.quick || opened) return;
+    const timer = window.setTimeout(() => choose('open'), QUICK_OPEN);
+    return () => window.clearTimeout(timer);
+  }, [talk, opened, choose]);
 
   // 가져온 화면들은 3D 책상의 스토어로 말한다. 폰이 "모니터로"라고 하면 컴퓨터를 열고, 컴퓨터를 끄면 방으로 돌아온다
   useEffect(
@@ -146,7 +155,7 @@ export function PocketExperience() {
       keys.clear();
       apply();
     };
-    if (!arrived || opened) {
+    if (!arrived || opened || talk) {
       release();
       if (!opened) return;
       const onEscape = (e: KeyboardEvent) => {
@@ -182,10 +191,9 @@ export function PocketExperience() {
       window.removeEventListener('keyup', onUp);
       window.removeEventListener('blur', release);
     };
-  }, [arrived, opened, close, interact, press]);
+  }, [arrived, opened, talk, close, interact, press]);
 
-  // 너구리가 티켓을 물고 있으면 다음에 누를 때 할 일이 바뀐다
-  const nearThing = near === 'raccoon' && ticket ? TICKET : near ? findThing(near) : undefined;
+  const nearThing = near ? findThing(near) : undefined;
 
   return (
     <main className="pk">
@@ -209,10 +217,12 @@ export function PocketExperience() {
         </header>
       )}
 
-      {arrived && !opened && (
+      {talk && !opened && !talk.quick && <TalkBox key={`${talk.id}-${talk.step}`} talk={talkOf(talk.id, talk.step, talk.angry)} onChoose={(choice) => choose(choice.act)} />}
+
+      {arrived && !opened && !talk && (
         <>
           <div className={`pk-hud${touch ? ' pk-hud--touch' : ''}`}>
-            <p className="pk-tip" role="status">
+            <p className={`pk-tip${nearThing ? ' pk-tip--on' : ''}`} role="status">
               {nearThing ? (
                 <>
                   <kbd className="pk-tip__key">{touch ? 'A' : 'Space'}</kbd>
@@ -226,7 +236,7 @@ export function PocketExperience() {
             </p>
             <nav className="pk-menu" aria-label="바로 가기">
               {spots.map((s) => (
-                <button key={s.id} type="button" className={`pk-menu__item pk-menu__item--${s.id}`} onClick={() => press(() => approach(s.id))} aria-current={near === s.id}>
+                <button key={s.id} type="button" className={`pk-menu__item pk-menu__item--${s.id}`} onClick={() => press(() => approach(s.id, true))} aria-current={near === s.id}>
                   <span className={`pk-menu__icon pk-menu__icon--${s.id}`}>
                     <MenuIcon id={s.id} />
                   </span>

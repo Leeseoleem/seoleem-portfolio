@@ -20,12 +20,13 @@ import { pocketPalette as p } from '@/lib/pocket/palette';
 import { roomClock } from '@/lib/pocket/runtime';
 import { CUSHION_AT, RACCOON_AT, ROOM_D, ROOM_W, spots, WALL_H, type Spot } from '@/lib/pocket/layout';
 import { makeEasel, makeFloor, makePhone, makePoster, makeResume, makeScreen, makeShade, makeSky, makeSunPatch, makeWall } from '@/lib/pocket/textures';
+import { isAsleep } from '@/lib/pocket/waking';
 import { usePocketStore } from '@/stores/usePocketStore';
-import { Bedding } from './Bedding';
 import { Bubble } from './Bubble';
 import { Chihuahua } from './Chihuahua';
 import { Outlined } from './Outlined';
 import { Raccoon } from './Raccoon';
+import { SleepLetters } from './SleepLetters';
 import { Soft, type Vec3 } from './Soft';
 
 /** 텍스처를 한 번 만들고, 사라질 때 함께 치운다 */
@@ -58,7 +59,7 @@ export function RoomModel() {
         <Nightstand />
       </Outlined>
       <Bed />
-      <Bedding />
+      <SleepLetters at={[-3.15, 1.4, 0.35]} asleep={isAsleep} />
       <Plant />
       <FloorLamp />
       <Raccoon />
@@ -252,7 +253,10 @@ function Marker({ spot }: { spot: Spot }) {
   const top = y + spot.size[1] / 2 + 0.42;
   useFrame(() => {
     if (!mesh.current || !material.current) return;
-    const near = usePocketStore.getState().near === spot.id;
+    const { near: here, talk } = usePocketStore.getState();
+    const near = here === spot.id;
+    // 물건을 들여다보는 동안에는 화면을 가리지 않게 숨긴다
+    mesh.current.visible = !talk;
     mesh.current.rotation.y = roomClock.now * 2;
     mesh.current.position.y = top + Math.sin(roomClock.now * 3 + x) * 0.07;
     mesh.current.scale.setScalar(near ? 1.35 : 1);

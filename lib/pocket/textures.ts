@@ -245,49 +245,47 @@ export const makeTicket = () =>
     }
   });
 
-/** 동물 머리 위의 말풍선 하나. 가운데 그림은 32×32 모눈에 그린다 */
+/** 말풍선의 모눈. 가로로 넉넉하게 잡아 그림 옆에 여백을 남긴다 */
+export const BUBBLE_SIZE = [56, 42] as const;
+
+/** 동물 머리 위의 말풍선 하나. 몸통과 꼬리를 한 붓으로 이어 사이에 선이 생기지 않는다. 그림은 (28, 17)을 가운데로 그린다 */
 const makeBubble = (icon: (ctx: CanvasRenderingContext2D) => void) =>
-  make(32, 32, (ctx) => {
+  make(...BUBBLE_SIZE, (ctx) => {
+    const [left, right, top, bottom, r] = [3, 53, 3, 31, 13];
     ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.roundRect(3, 2, 26, 21, 8);
-    ctx.moveTo(12, 22.5);
-    ctx.lineTo(16, 29);
-    ctx.lineTo(20, 22.5);
+    ctx.moveTo(left + r, top);
+    ctx.arcTo(right, top, right, bottom, r);
+    ctx.arcTo(right, bottom, left, bottom, r);
+    // 끝이 둥근 꼬리
+    ctx.lineTo(34.5, bottom);
+    ctx.bezierCurveTo(32, bottom, 31.6, 38.6, 28, 38.6);
+    ctx.bezierCurveTo(24.4, 38.6, 24, bottom, 21.5, bottom);
+    ctx.arcTo(left, bottom, left, top, r);
+    ctx.arcTo(left, top, right, top, r);
+    ctx.closePath();
     ctx.strokeStyle = c.bubble.edge;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.6;
     ctx.stroke();
     ctx.fillStyle = c.bubble.paper;
     ctx.fill();
     icon(ctx);
   });
 
-/** 발바닥은 쓰다듬기, 티켓은 티켓 받기, 화살표는 티켓에 적힌 곳으로 가기 */
+/** 발바닥은 치와와, 티켓은 너구리 */
 export const makeBubbles = () => ({
   paw: makeBubble((ctx) => {
     ctx.fillStyle = c.bubble.paw;
-    oval(ctx, 16, 15.5, 4.6, 3.8);
-    for (const [x, y] of [[9.6, 11.6], [13.6, 8], [18.4, 8], [22.4, 11.6]]) oval(ctx, x, y, 1.9, 2.4);
+    oval(ctx, 28, 20.2, 4.8, 3.9);
+    for (const [x, y] of [[21.4, 16.2], [25.5, 12.4], [30.5, 12.4], [34.6, 16.2]]) oval(ctx, x, y, 1.9, 2.5);
   }),
   ticket: makeBubble((ctx) => {
-    rect(ctx, c.ticket.edge, 7, 7.5, 18, 10);
-    rect(ctx, c.ticket.paper, 8.5, 9, 15, 7);
-    for (const y of [9.5, 12, 14.5]) rect(ctx, c.ticket.edge, 19, y, 1.2, 1.4);
+    round(ctx, c.ticket.edge, 18, 11.2, 20, 11.6, 2);
+    round(ctx, c.ticket.paper, 19.8, 13, 16.4, 8, 0.8);
+    for (const y of [13.8, 16.3, 18.8]) round(ctx, c.ticket.edge, 31.2, y, 1.2, 1.4, 0.4);
     ctx.fillStyle = c.bubble.paper;
-    oval(ctx, 7, 12.5, 1.9, 1.9);
-    oval(ctx, 25, 12.5, 1.9, 1.9);
-  }),
-  go: makeBubble((ctx) => {
-    ctx.strokeStyle = c.bubble.go;
-    ctx.lineWidth = 2.6;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(11.5, 17);
-    ctx.lineTo(20.5, 8);
-    ctx.moveTo(13.5, 8);
-    ctx.lineTo(20.5, 8);
-    ctx.lineTo(20.5, 15);
-    ctx.stroke();
+    oval(ctx, 18, 17, 2, 2);
+    oval(ctx, 38, 17, 2, 2);
   }),
 });
 

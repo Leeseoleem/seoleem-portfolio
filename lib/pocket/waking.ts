@@ -16,14 +16,13 @@ export interface WakePose {
   /** 고개를 더 숙인 각도 */
   nod: number;
   mood: Mood;
-  /** 이불이 부푼 정도. 1이면 몸을 덮고 0이면 꺼진다 */
-  blanket: number;
   /** 착지할 때 눌리는 정도 */
   squash: number;
 }
 
 /** 베개를 벤 자리. 발은 방석에 닿지 않게 벽 쪽에 붙인다 */
 const LYING = { x: -3.4, y: 0.78, z: 1.82 };
+const LIE_LEGS = 0.16;
 const SITTING = { x: -3.4, y: 0.2, z: 1.02 };
 const EDGE = { x: -2.62, y: 0.2, z: 1.06 };
 
@@ -34,7 +33,7 @@ export const WAKE_SECONDS = at.land;
 /** 방에 처음 들어왔을 때 한 번만 흐르는 시간 */
 export const waking = { t: 0, done: false };
 
-export const wakePose: WakePose = { ...LYING, pitch: -Math.PI / 2, yaw: 0, legs: 0, arms: 0, nod: 0, mood: 'asleep', blanket: 1, squash: 0 };
+export const wakePose: WakePose = { ...LYING, pitch: -Math.PI / 2, yaw: 0, legs: LIE_LEGS, arms: 0, nod: 0, mood: 'asleep', squash: 0 };
 
 /** 자는 동안 카메라를 침대 옆으로 돌려 두는 각도. 앞에서 보면 치와와에게 가린다 */
 export const SIDE_VIEW = 0.72;
@@ -51,13 +50,13 @@ export function poseAt(t: number): WakePose {
   p.y = MathUtils.lerp(MathUtils.lerp(LYING.y, SITTING.y, sit) + Math.sin(edge * Math.PI) * 0.06, 0, hop) + Math.sin(hop * Math.PI) * 0.34;
   p.pitch = (-Math.PI / 2) * (1 - sit);
   p.yaw = (Math.PI / 2) * edge;
-  p.legs = -1.5 * sit * (1 - hop);
+  // 누워 있을 때는 다리를 이불에 붙인다
+  p.legs = (LIE_LEGS * (1 - sit) - 1.5 * sit) * (1 - hop);
   // 두 팔을 번쩍 들어 기지개를 켜고, 뛰어내릴 때는 살짝 벌린다
   const stretch = between(t, at.sit, at.sit + 0.35) * (1 - between(t, at.stretch - 0.35, at.stretch));
   p.arms = -2.9 * stretch - 0.9 * Math.sin(hop * Math.PI);
   p.nod = -0.18 * stretch + 0.16 * Math.sin(sit * Math.PI);
   p.mood = t < at.sleep || stretch > 0.5 ? 'asleep' : t < at.sit + 0.35 ? 'bored' : 'plain';
-  p.blanket = 1 - between(t, at.sit, at.edge);
   p.squash = t > at.hop ? Math.sin(MathUtils.clamp((t - at.hop) / (at.land - at.hop), 0, 1) * Math.PI) * 0.14 : 0;
   return p;
 }
@@ -67,3 +66,9 @@ export const focusZ = (p: WakePose) => MathUtils.lerp(p.z, 0.75, p.pitch / (-Mat
 
 /** 지금 카메라를 옆으로 돌려 둘 각도. 침대에서 내려오는 동안 0으로 돌아간다 */
 export const sideViewAt = (t: number) => SIDE_VIEW * (1 - between(t, at.stretch, at.land));
+
+/** 캐릭터가 눈을 뜨기 전인지. 잠꼬대 글자를 띄울 때 본다 */
+export const isAsleep = () => waking.t < at.sleep;
+
+/** 치와와가 아직 웅크려 자고 있을 때인지. 캐릭터가 몸을 일으키는 기척에 깬다 */
+export const isDogAsleep = () => waking.t < at.sit - 0.25;

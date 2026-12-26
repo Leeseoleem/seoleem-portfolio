@@ -55,7 +55,7 @@ export function PocketPanel({ id, onClose }: { id: ZoomTarget; onClose: () => vo
       <section className="pk-panel__frame" style={{ width: w * scale + RIM * 2 }}>
         <header className="pk-panel__bar">
           <h2>{label}</h2>
-          <button ref={closeButton} type="button" className="pk-btn" onClick={onClose}>
+          <button ref={closeButton} type="button" className="pk-btn pk-btn--small" onClick={onClose}>
             방으로
           </button>
         </header>
