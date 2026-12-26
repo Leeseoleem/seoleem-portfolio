@@ -8,7 +8,7 @@ import { pocketPalette } from '@/lib/pocket/palette';
 import { makeRaccoonBody, makeRaccoonCurl, makeRaccoonFaces, makeRaccoonHead, makeRaccoonTail, RACCOON_MOUTH, raccoonPivots } from '@/lib/pocket/raccoon';
 import { DOZE_SECONDS, dozeAt } from '@/lib/pocket/doze';
 import { flinchAt } from '@/lib/pocket/flinch';
-import { CAMERA_YAW, heading, player, QUIET_SECONDS, raccoon, roomClock, STARTLE_GAP, STARTLED_SECONDS } from '@/lib/pocket/runtime';
+import { CAMERA_YAW, GREET_SECONDS, heading, player, QUIET_SECONDS, raccoon, roomClock, STARTLED_SECONDS } from '@/lib/pocket/runtime';
 import { glanceYaw, shortestTurn } from '@/lib/pocket/turn';
 import { makeTicket } from '@/lib/pocket/textures';
 import { usePocketStore } from '@/stores/usePocketStore';
@@ -37,7 +37,7 @@ const isAsleep = () => raccoon.asleep;
 
 type Phase = 'asleep' | 'awake' | 'drowsy';
 
-/** 러그 위에서 자는 너구리. 캐릭터가 다가오면 놀라 깨서 쳐다보고, 말을 걸면 입에서 티켓을 꺼낸다. 심심해지면 고개를 까딱이며 졸다가 웅크려 잔다 */
+/** 러그 위에서 자는 너구리. 캐릭터가 다가오면 놀라 깨서 쳐다보고, 이미 깨어 있으면 웃어 준다. 말을 걸면 무언가 우물거리고, 입을 확인하면 티켓이 나온다. 심심해지면 고개를 까딱이며 졸다가 웅크려 잔다 */
 export function Raccoon() {
   const root = useRef<Group>(null);
   const standing = useRef<Group>(null);
@@ -51,7 +51,7 @@ export function Raccoon() {
   const sleeper = useRef<Mesh>(null);
   const mouth = useRef<Mesh>(null);
   const body = useRef<Mesh>(null);
-  const state = useRef({ phase: 'asleep' as Phase, since: -10, stirred: 0, tickets: raccoon.tickets, ticketFrom: -10, startledAt: -10, wasNear: false });
+  const state = useRef({ phase: 'asleep' as Phase, since: -10, stirred: 0, tickets: raccoon.tickets, ticketFrom: -10, startledAt: -10, greetedAt: -10, wasNear: false });
 
   const geometry = useMemo(
     () => ({ head: makeRaccoonHead(), body: makeRaccoonBody(), tail: makeRaccoonTail(), curl: makeRaccoonCurl() }),
@@ -85,23 +85,23 @@ export function Raccoon() {
     if ((player.moving && distance < FAR) || showing) s.stirred = t;
     if (s.tickets !== raccoon.tickets) {
       s.tickets = raccoon.tickets;
-      s.stirred = t;
       s.ticketFrom = t;
-      raccoon.playing = true;
-      if (s.phase !== 'awake') turn('awake');
-    } else if (s.phase === 'awake') {
+    }
+    if (s.phase === 'awake') {
       // 치와와가 샘내는 것은 곁에서 놀 때뿐이다. 너구리는 그 뒤로도 한참 깨어 있다
       if (distance > FAR || t - s.stirred > PLAY_SECONDS) raccoon.playing = false;
       if (t - s.stirred > QUIET_SECONDS) turn('drowsy');
     } else if (s.phase === 'drowsy' && t - s.since > DOZE_SECONDS) {
       turn('asleep');
     }
-    // 다가오면 언제나 깜짝 놀란 뒤 쳐다본다
+    // 자거나 졸고 있었으면 깜짝 놀라고, 깨어 있었으면 반갑게 웃는다
     const near = store.near === 'raccoon';
-    if (near && player.moving && (s.phase !== 'awake' || (!s.wasNear && t - s.startledAt > STARTLE_GAP))) {
-      if (s.phase !== 'awake') turn('awake');
+    if (s.phase !== 'awake' && (showing || (near && player.moving))) {
+      turn('awake');
       s.startledAt = t;
       s.stirred = t;
+    } else if (near && !s.wasNear) {
+      s.greetedAt = t;
     }
     s.wasNear = near;
     const age = t - s.since;
@@ -112,7 +112,12 @@ export function Raccoon() {
     const { recoil, shake, hop } = flinchAt(shock);
     root.current.position.y = FLOOR + hop * 0.06;
 
-    mouth.current.visible = up && shock < STARTLED_SECONDS;
+    // 입에 든 것을 확인하기 전까지 오물오물 씹는다
+    const chewing = showing && store.talk?.step === 'start' && shock > STARTLED_SECONDS;
+    const chew = chewing ? (1 - Math.cos(t * 11)) / 2 : 0;
+    mouth.current.visible = up && (chewing || shock < STARTLED_SECONDS);
+    mouth.current.scale.set(chewing ? 1.15 - chew * 0.3 : 1, chewing ? 0.25 + chew * 0.6 : 1, 1);
+    mouth.current.position.x = RACCOON_MOUTH[0] + (chewing ? Math.sin(t * 5.5) * 0.014 : 0);
     if (s.phase === 'drowsy') {
       const { shut, nod, curl: k } = dozeAt(age);
       face.current.map = shut ? faces.asleep : faces.sleepy;
@@ -125,6 +130,7 @@ export function Raccoon() {
       body.current.visible = tail.current.visible = k < 0.62;
       body.current.position.y = -LIE_DOWN * k;
       const [px, py, pz] = raccoonPivots.head;
+      head.current.scale.setScalar(1);
       head.current.position.set(MathUtils.lerp(px, CURLED_HEAD[0], k), MathUtils.lerp(py, CURLED_HEAD[1], k), MathUtils.lerp(pz, CURLED_HEAD[2], k));
       head.current.rotation.set(MathUtils.lerp(-0.16 + nod * 0.52, CURLED_TILT[0], k), CURLED_TILT[1] * k, MathUtils.lerp(nod * 0.1, CURLED_TILT[2], k));
       const [tx, ty, tz] = raccoonPivots.tail;
@@ -144,21 +150,23 @@ export function Raccoon() {
       standing.current.rotation.y += shortestTurn(standing.current.rotation.y, facing) * Math.min(1, delta * 7);
       const petted = t - raccoon.pettedAt < PET_SECONDS;
       const startled = shock < STARTLED_SECONDS;
+      const greeting = !startled && !chewing && t - s.greetedAt < GREET_SECONDS;
       const { y: yaw } = standing.current.rotation;
       standing.current.scale.set(1 + recoil * 0.05, (petted ? 1 + Math.sin(t * 9) * 0.025 : 1) - recoil * 0.12, 1 - recoil * 0.06);
       standing.current.position.set(-Math.sin(yaw) * recoil * 0.12 + Math.cos(yaw) * shake * 0.012, 0, -Math.cos(yaw) * recoil * 0.12 - Math.sin(yaw) * shake * 0.012);
       // 티켓은 입에서 쏙 나와 물린 채로 살랑거린다
       const out = MathUtils.smoothstep(t - s.ticketFrom, 0.15, 0.55);
-      ticket.current.visible = showing && store.talk?.step === 'start';
+      ticket.current.visible = showing && store.talk?.step === 'ticket';
       ticket.current.scale.setScalar(Math.max(0.01, out + Math.sin(out * Math.PI) * 0.35));
       ticket.current.rotation.z = Math.sin(t * 2.6) * 0.07;
-      // 웃는 것은 쓰다듬을 때뿐이다. 평소에는 가끔 눈을 깜빡이며 빤히 본다
-      face.current.map = petted ? faces.glad : startled ? faces.startled : shock < STARTLED_SECONDS + BLINK || t % 3.4 < BLINK ? faces.asleep : faces.awake;
+      // 웃는 것은 쓰다듬을 때와 반길 때뿐이다. 평소에는 가끔 눈을 깜빡이며 빤히 본다
+      face.current.map = petted || greeting ? faces.glad : startled ? faces.startled : shock < STARTLED_SECONDS + BLINK || t % 3.4 < BLINK ? faces.asleep : faces.awake;
       joy.current.visible = startled && !petted;
-      head.current.rotation.x = -0.16 - recoil * 0.2 + (startled ? 0 : Math.sin(t * 2.2) * 0.02);
+      head.current.scale.set(1 + chew * 0.035, 1 - chew * 0.035, 1);
+      head.current.rotation.x = -0.16 + chew * 0.05 - recoil * 0.2 + (startled ? 0 : Math.sin(t * 2.2) * 0.02);
       head.current.rotation.y = 0;
-      head.current.rotation.z = petted ? Math.sin(t * 5) * 0.15 : shake * 0.03;
-      tail.current.rotation.y = petted ? Math.sin(t * 12) * 0.4 : startled ? 0 : Math.sin(t * 2.4) * 0.16;
+      head.current.rotation.z = petted ? Math.sin(t * 5) * 0.15 : greeting ? Math.sin(t * 4) * 0.07 : shake * 0.03;
+      tail.current.rotation.y = petted || greeting ? Math.sin(t * 12) * 0.4 : startled ? 0 : Math.sin(t * 2.4) * 0.16;
     } else {
       standing.current.visible = false;
       curled.current.visible = sleeper.current.visible = true;

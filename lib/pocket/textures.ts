@@ -275,20 +275,17 @@ const makeBubble = (icon: (ctx: CanvasRenderingContext2D) => void) =>
     icon(ctx);
   });
 
-/** 발바닥은 치와와, 티켓은 너구리 */
+/** 발바닥은 치와와, 우물거리는 점은 너구리. 무엇을 물고 있는지는 입을 확인할 때까지 알려 주지 않는다 */
 export const makeBubbles = () => ({
   paw: makeBubble((ctx) => {
     ctx.fillStyle = c.bubble.paw;
     oval(ctx, 28, 20.2, 4.8, 3.9);
     for (const [x, y] of [[21.4, 16.2], [25.5, 12.4], [30.5, 12.4], [34.6, 16.2]]) oval(ctx, x, y, 1.9, 2.5);
   }),
-  ticket: makeBubble((ctx) => {
-    round(ctx, c.ticket.edge, 18, 11.2, 20, 11.6, 2);
-    round(ctx, c.ticket.paper, 19.8, 13, 16.4, 8, 0.8);
-    for (const y of [13.8, 16.3, 18.8]) round(ctx, c.ticket.edge, 31.2, y, 1.2, 1.4, 0.4);
-    ctx.fillStyle = c.bubble.paper;
-    oval(ctx, 18, 17, 2, 2);
-    oval(ctx, 38, 17, 2, 2);
+  munch: makeBubble((ctx) => {
+    // 우물거리는 점 세 개
+    ctx.fillStyle = c.ticket.ink;
+    for (const x of [19.5, 28, 36.5]) oval(ctx, x, 17.4, 2.7, 2.7);
   }),
 });
 

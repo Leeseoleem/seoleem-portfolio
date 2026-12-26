@@ -37,7 +37,7 @@ export function Bubble({ id, at }: { id: 'raccoon' | 'chihuahua'; at: readonly [
 
   return (
     <sprite ref={sprite} position={[...at]} scale={0.001} visible={false} renderOrder={5}>
-      <spriteMaterial ref={material} map={id === 'chihuahua' ? maps.paw : maps.ticket} transparent depthTest={false} />
+      <spriteMaterial ref={material} map={id === 'chihuahua' ? maps.paw : maps.munch} transparent depthTest={false} />
     </sprite>
   );
 }

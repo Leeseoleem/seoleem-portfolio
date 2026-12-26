@@ -62,7 +62,7 @@ export const usePocketStore = create<PocketState>((set, get) => ({
     player.path = [];
     const angry = id === 'chihuahua' && chihuahua.upset;
     const grumpy = id === 'chihuahua' && roomClock.now < chihuahua.annoyedUntil;
-    if (id === 'raccoon') raccoon.tickets += 1;
+    if (id === 'raccoon') raccoon.playing = true;
     Object.assign(orbit, { yaw: 0, pitch: 0 });
     set({ talk: { id, step: grumpy ? 'grumpy' : 'start', angry }, heading: null });
   },
@@ -72,8 +72,9 @@ export const usePocketStore = create<PocketState>((set, get) => ({
     if (act === 'close') {
       set({ talk: null });
     } else {
-      // 티켓을 돌려주거나 치와와를 달래면 치와와도 화를 푼다. 너구리를 쓰다듬으면 계속 샘낸다
-      raccoon.playing = act === 'pet' && talk.id === 'raccoon';
+      // 티켓을 돌려주거나 치와와를 달래면 치와와도 화를 푼다. 너구리와 더 놀면 계속 샘낸다
+      raccoon.playing = act !== 'giveBack' && talk.id === 'raccoon';
+      if (act === 'look') raccoon.tickets += 1;
       if (act === 'pet' && talk.id === 'chihuahua') {
         chihuahua.pets += 1;
         if (chihuahua.pets >= PETS_MAX) {
@@ -83,7 +84,7 @@ export const usePocketStore = create<PocketState>((set, get) => ({
         }
       }
       if (act === 'pet') (talk.id === 'raccoon' ? raccoon : chihuahua).pettedAt = roomClock.now;
-      set({ talk: { ...talk, step: act === 'pet' ? 'petted' : 'returned' } });
+      set({ talk: { ...talk, step: act === 'pet' ? 'petted' : act === 'look' ? 'ticket' : 'returned' } });
     }
   },
   cancelWalk: () => set({ heading: null }),

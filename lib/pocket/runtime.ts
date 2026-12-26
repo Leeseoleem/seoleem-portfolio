@@ -27,9 +27,9 @@ export const chihuahua = { pettedAt: -100, pets: 0, annoyedUntil: -100, upset: f
 export const PETS_MAX = 10;
 export const ANNOYED_SECONDS = 30;
 
-/** 다가간 동물이 놀라는 시간과, 다시 놀라기까지 두는 틈(초) */
+/** 자다 깬 동물이 놀라는 시간과, 깨어 있던 동물이 다가온 캐릭터를 보고 웃는 시간(초) */
 export const STARTLED_SECONDS = 1.2;
-export const STARTLE_GAP = 3;
+export const GREET_SECONDS = 3;
 /** 마지막으로 다가오거나 말을 건 뒤 이만큼 지나면 동물이 졸기 시작한다(초) */
 export const QUIET_SECONDS = 60;
 
