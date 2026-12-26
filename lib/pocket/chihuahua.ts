@@ -242,7 +242,7 @@ export function makeCushion() {
   return faces.build([0, 0, 0]);
 }
 
-export type ChihuahuaMood = 'calm' | 'startled' | 'bark' | 'growl' | 'sulk' | 'happy' | 'sleepy' | 'asleep';
+export type ChihuahuaMood = 'calm' | 'startled' | 'bark' | 'growl' | 'sulk' | 'happy' | 'sleepy' | 'heavy' | 'asleep';
 
 type P = readonly [number, number];
 interface Look {
@@ -261,7 +261,8 @@ const looks: Record<ChihuahuaMood, Look> = {
   growl: { white: [80, 90], pupil: [142, 576], pupilSize: [50, 60], lid: [[232, 690], [76, 582]] },
   sulk: { white: [80, 90], pupil: [148, 556], pupilSize: [50, 56], lid: [[250, 622], [72, 572]] },
   happy: { white: [0, 0], pupil: [0, 0], pupilSize: [0, 0] },
-  sleepy: { white: [80, 90], pupil: [152, 556], pupilSize: [50, 54], lid: [[250, 584], [70, 592]] },
+  sleepy: { white: [80, 90], pupil: [152, 556], pupilSize: [50, 54], lid: [[250, 574], [70, 602]] },
+  heavy: { white: [80, 90], pupil: [152, 548], pupilSize: [50, 50], lid: [[250, 526], [70, 552]] },
   asleep: { white: [0, 0], pupil: [0, 0], pupilSize: [0, 0] },
 };
 
@@ -327,7 +328,7 @@ function makeFace(mood: ChihuahuaMood) {
       }
     }
 
-    if (mood === 'calm' || mood === 'happy' || mood === 'sleepy' || mood === 'asleep') {
+    if (mood === 'calm' || mood === 'happy' || mood === 'sleepy' || mood === 'heavy' || mood === 'asleep') {
       ctx.fillStyle = c.dark;
       ctx.fillRect(-8, 420, 16, 85);
     } else if (mood === 'startled') {
@@ -377,5 +378,6 @@ export const makeChihuahuaFaces = (): Record<ChihuahuaMood, CanvasTexture> => ({
   sulk: makeFace('sulk'),
   happy: makeFace('happy'),
   sleepy: makeFace('sleepy'),
+  heavy: makeFace('heavy'),
   asleep: makeFace('asleep'),
 });

@@ -257,7 +257,7 @@ export function makeRaccoonCurl() {
   return faces.build([0, 0, 0]);
 }
 
-export type RaccoonMood = 'awake' | 'startled' | 'glad' | 'sleepy' | 'annoyed' | 'asleep';
+export type RaccoonMood = 'awake' | 'startled' | 'glad' | 'sleepy' | 'heavy' | 'annoyed' | 'asleep';
 
 /** 그림 원본을 네 배로 키워 잰 좌표의 눈금. 가운데가 432, 발바닥이 915다 */
 const RULER = 1 / 880;
@@ -296,25 +296,18 @@ function makeFace(mood: RaccoonMood) {
         ctx.beginPath();
         ctx.ellipse(s * 168, 408, 25, 30, 0, 0, Math.PI * 2);
         ctx.fill();
-      } else if (mood === 'awake' || mood === 'sleepy') {
+      } else if (mood === 'awake' || mood === 'sleepy' || mood === 'heavy') {
+        // 졸릴수록 동글납작하게 줄어든다
+        const [wide, tall] = mood === 'awake' ? [42, 108] : mood === 'sleepy' ? [50, 62] : [60, 26];
+        const y = 410 + (108 - tall) * 0.2;
         ctx.fillStyle = c.pupil;
         ctx.beginPath();
-        ctx.ellipse(s * 160, 410, 38, 60, 0, 0, Math.PI * 2);
+        ctx.ellipse(s * 160, y, 38, 6 + tall / 2, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = c.eye;
         ctx.beginPath();
-        ctx.roundRect(s * 181 - 21, 356, 42, 108, 10);
+        ctx.roundRect(s * (mood === 'awake' ? 181 : 175) - wide / 2, y - tall / 2, wide, tall, mood === 'awake' ? 10 : Math.min(wide, tall) / 2);
         ctx.fill();
-        if (mood === 'sleepy') {
-          // 눈꺼풀이 절반 넘게 내려온다
-          shape(c.mask, [[108, 340], [216, 340], [216, 424], [108, 418]], s);
-          ctx.strokeStyle = c.lid;
-          ctx.lineWidth = 15;
-          ctx.beginPath();
-          ctx.moveTo(s * 116, 418);
-          ctx.lineTo(s * 208, 426);
-          ctx.stroke();
-        }
       } else if (mood === 'annoyed') {
         // 눈을 일자로 감고 못 본 체한다
         ctx.strokeStyle = c.lid;
@@ -324,11 +317,13 @@ function makeFace(mood: RaccoonMood) {
         ctx.lineTo(s * 226, 412);
         ctx.stroke();
       } else {
-        ctx.strokeStyle = c.lid;
-        ctx.lineWidth = 17;
+        // 웃으면 위로, 감으면 아래로 넓고 완만하게 휜 눈
+        ctx.strokeStyle = c.shut;
+        ctx.lineWidth = 19;
         ctx.beginPath();
-        if (mood === 'glad') ctx.arc(s * 175, 440, 48, Math.PI * 1.15, Math.PI * 1.85);
-        else ctx.arc(s * 175, 385, 48, Math.PI * 0.15, Math.PI * 0.85);
+        const [ends, bow] = mood === 'glad' ? [432, 362] : [402, 458];
+        ctx.moveTo(s * 116, ends);
+        ctx.quadraticCurveTo(s * 170, bow, s * 224, ends);
         ctx.stroke();
       }
     }
@@ -347,6 +342,7 @@ export const makeRaccoonFaces = (): Record<RaccoonMood, CanvasTexture> => ({
   startled: makeFace('startled'),
   glad: makeFace('glad'),
   sleepy: makeFace('sleepy'),
+  heavy: makeFace('heavy'),
   annoyed: makeFace('annoyed'),
   asleep: makeFace('asleep'),
 });

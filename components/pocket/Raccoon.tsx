@@ -36,7 +36,7 @@ const SIZE = 0.82;
 const FAR = 2.1;
 /** 곁에서 이만큼 가만히 있으면 함께 노는 것이 끝난다. 눈을 깜빡이는 시간(초) */
 const PLAY_SECONDS = 8;
-const BLINK = 0.13;
+const BLINK = 0.24;
 /** 러그 위에 선 높이 */
 const FLOOR = 0.024;
 /** 웅크려 잘 때 머리의 자리와 기울기 */
@@ -148,9 +148,9 @@ export function Raccoon() {
     cheek.current.position.x = Math.sign(rolling) * RACCOON_CHEEK[0];
     cheek.current.scale.setScalar(Math.max(0.01, bulge));
     if (s.phase === 'drowsy' || annoyed) {
-      const { shut, nod } = dozeAt(annoyed ? 0 : age);
+      const { eyes, nod } = dozeAt(annoyed ? 0 : age);
       const k = annoyed ? MathUtils.smootherstep(sulking, 0, CURL_UP) * (1 - MathUtils.smootherstep(sulking, ANNOYED_SECONDS - UNCURL, ANNOYED_SECONDS)) : doze.curl;
-      face.current.map = annoyed ? faces.annoyed : shut ? faces.asleep : faces.sleepy;
+      face.current.map = annoyed ? faces.annoyed : faces[eyes];
       joy.current.visible = ticket.current.visible = false;
       // 흥미를 잃고 앞으로 돌아앉아 졸다가, 다리를 접고 앞발 위로 머리를 내려놓는다
       standing.current.rotation.y += shortestTurn(standing.current.rotation.y, CAMERA_YAW) * Math.min(1, delta * 4);

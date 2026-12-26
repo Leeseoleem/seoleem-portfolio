@@ -99,6 +99,7 @@ export const pocketPalette = {
     eye: '#f8ebe6',
     pupil: '#54403b',
     lid: '#b58d74',
+    shut: '#dcb898',
   },
   chihuahua: {
     fur: '#fbd6b2',

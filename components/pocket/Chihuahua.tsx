@@ -47,7 +47,7 @@ const HAPPY_SECONDS = 2.6;
 /** 캐릭터가 이만큼 가까우면 그쪽으로 돌아본다 */
 const NOTICE = 2.6;
 /** 눈을 깜빡이는 시간(초) */
-const BLINK = 0.13;
+const BLINK = 0.24;
 /** 웅크려 잘 때 머리의 자리. 앞발 위에 턱을 괸다 */
 const CURLED_HEAD = [-0.1, 0.01, 0.14] as const;
 const CURLED_TILT = [-0.06, -0.12, 0.2] as const;
@@ -189,7 +189,7 @@ export function Chihuahua() {
     const shock = t - s.startledAt;
 
     if (s.phase !== 'awake') {
-      const { shut, nod, curl: k } = dozeAt(chihuahua.asleep ? DOZE_SECONDS : t - s.from);
+      const { eyes, nod, curl: k } = dozeAt(chihuahua.asleep ? DOZE_SECONDS : t - s.from);
       standing.current.visible = tongue.current.visible = bolts.current.visible = anger.current.visible = false;
       sitting.current.visible = tail.current.visible = k < 0.6;
       sitting.current.position.y = -LIE_DOWN * k;
@@ -200,7 +200,7 @@ export function Chihuahua() {
       curled.current.visible = k > 0.2;
       const grow = 0.55 + MathUtils.smoothstep(k, 0.2, 0.95) * 0.45;
       curled.current.scale.set(grow, grow * (1 + Math.sin(t * 2.1) * 0.03 * k), grow);
-      face.current.map = shut ? faces.asleep : faces.sleepy;
+      face.current.map = faces[eyes];
       head.current.geometry = geometry.headShut;
       const [hx, hy, hz] = chihuahuaPivots.headSitting;
       head.current.position.set(MathUtils.lerp(hx, CURLED_HEAD[0], k), MathUtils.lerp(hy, CURLED_HEAD[1], k), MathUtils.lerp(hz, CURLED_HEAD[2], k));
