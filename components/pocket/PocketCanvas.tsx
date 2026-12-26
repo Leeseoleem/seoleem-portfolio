@@ -37,9 +37,11 @@ const SUPERSAMPLE = 1.5;
 const GLANCE_ZOOM = 0.46;
 /** 화면 픽셀 밀도의 상한. 2를 넘기면 눈에 띄는 차이 없이 무거워지기만 한다 */
 const DPR_MAX = 2;
-/** 한 프레임이 평균 이보다 오래 걸리는 채로 SLOW_SECONDS가 지나면 해상도를 한 단계 낮춘다(초) */
+/** 이만큼의 구간마다 속도를 재서, 한 프레임이 평균 SLOW_FRAME보다 오래 걸리면 해상도를 낮춘다(초) */
+const WINDOW = 1.2;
 const SLOW_FRAME = 1 / 42;
-const SLOW_SECONDS = 1.2;
+/** 처음과 해상도를 바꾼 직후에는 준비하느라 느리므로 이만큼의 프레임을 재지 않는다 */
+const WARMUP = 2;
 /** 해상도의 배율과 모서리를 다듬는 횟수. 뒤로 갈수록 흐리지만 가볍다. 마지막 두 단계는 그래픽 가속이 없는 기기를 위한 것이다 */
 const QUALITIES = [
   { scale: 1, samples: 2 },
@@ -52,8 +54,8 @@ const QUALITIES = [
 const FAR_TOO_SLOW = 2.5;
 /** 한 단계 낮췄는데 이만큼도 빨라지지 않으면 해상도 탓이 아니다. 되돌리고 더 낮추지 않는다 */
 const WORTH = 0.9;
-/** 평균을 낼 때 한 프레임을 이보다 길게 치지 않는다(초) */
-const SPIKE = 0.6;
+/** 멈췄다 돌아온 프레임처럼 튀는 값은 이만큼으로 친다(초) */
+const SPIKE = 0.5;
 /** 이보다 자주 그리지 않는다(초). 주사율이 높은 화면에서 같은 그림을 두 배로 그리지 않게 한다 */
 const SHORTEST_FRAME = 1 / 75;
 /** 방을 내려다보는 기본 각도(라디안) */
@@ -112,6 +114,50 @@ const PAD_LIFT = 1.05;
 
 /** PC에서 아래쪽 안내와 메뉴에 캐릭터가 가리지 않게 방을 올리는 정도 */
 const MENU_LIFT = 0.75;
+
+/** 기기에 맞는 해상도의 단계를 찾는다 */
+class Pace {
+  private skip = WARMUP;
+  private time = 0;
+  private frames = 0;
+  private slow = 0;
+  /** 낮추기 전의 단계와 그때 한 프레임에 걸린 시간 */
+  private last = 0;
+  private before = Infinity;
+  private settled = false;
+
+  /** 프레임마다 부른다. 단계를 바꿔야 할 때만 새 단계를 돌려준다 */
+  next(delta: number, quality: number): number | null {
+    if (this.settled) return null;
+    if (this.skip > 0) {
+      this.skip -= 1;
+      return null;
+    }
+    const took = Math.min(delta, SPIKE);
+    this.time += took;
+    this.frames += 1;
+    if (took > SLOW_FRAME) this.slow += 1;
+    if (this.time < WINDOW) return null;
+    const mean = this.time / this.frames;
+    // 몇 번 튄 것이 아니라 대부분의 프레임이 느릴 때만 낮춘다
+    const steady = this.slow > this.frames * 0.5;
+    this.time = this.frames = this.slow = 0;
+    if (mean < SLOW_FRAME || !steady) {
+      this.before = Infinity;
+      return null;
+    }
+    this.skip = WARMUP;
+    if (mean > this.before * WORTH) {
+      // 절전 모드처럼 낮춰도 소용이 없으면 또렷한 쪽을 택한다
+      this.settled = true;
+      return this.last;
+    }
+    if (quality === QUALITIES.length - 1) return null;
+    this.before = mean;
+    this.last = quality;
+    return Math.min(QUALITIES.length - 1, quality + (mean > SLOW_FRAME * FAR_TOO_SLOW ? 2 : 1));
+  }
+}
 
 /** 렌더 순서와 그림 버퍼를 한데 모은 것. 방 → 번짐 → 화면 순으로 그린다 */
 class PocketPipeline {
@@ -282,7 +328,8 @@ function Stage() {
   const size = useThree((s) => s.size);
   const dpr = useThree((s) => s.viewport.dpr);
   const [quality, setQuality] = useState(0);
-  const pace = useRef({ frame: 1 / 60, slowFor: 0, before: Infinity, last: 0, settled: false, waited: 0 });
+  const pace = useMemo(() => new Pace(), []);
+  const waited = useRef(0);
   const still = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)'), []);
   const pipeline = useMemo(() => new PocketPipeline(), []);
   useEffect(() => () => pipeline.dispose(), [pipeline]);
@@ -290,29 +337,15 @@ function Stage() {
 
   // 우선순위를 주면 R3F가 스스로 그리지 않는다. 버퍼를 거쳐 직접 그린다
   useFrame(({ gl }, delta) => {
-    // 멈췄다 돌아온 첫 프레임처럼 튀는 값은 눌러서 평균을 낸다
-    const p = pace.current;
-    p.frame += (Math.min(delta, SPIKE) - p.frame) * 0.15;
-    p.slowFor = p.frame > SLOW_FRAME ? p.slowFor + Math.min(delta, SPIKE / 2) : 0;
-    if (p.slowFor > SLOW_SECONDS && !p.settled) {
-      p.slowFor = 0;
-      if (p.frame > p.before * WORTH) {
-        // 기기가 절전 모드로 느리게 도는 경우처럼, 낮춰도 소용이 없으면 또렷한 쪽을 택한다
-        p.settled = true;
-        setQuality(p.last);
-      } else if (quality < QUALITIES.length - 1) {
-        p.before = p.frame;
-        p.last = quality;
-        setQuality(Math.min(QUALITIES.length - 1, quality + (p.frame > SLOW_FRAME * FAR_TOO_SLOW ? 2 : 1)));
-      }
-    }
+    const better = pace.next(delta, quality);
+    if (better !== null) setQuality(better);
 
     const { arrived, setArrived } = usePocketStore.getState();
     if (waking.done && !arrived) setArrived(true);
     pipeline.aim(delta, still.matches);
-    p.waited += delta;
-    if (p.waited < SHORTEST_FRAME) return;
-    p.waited = 0;
+    waited.current += delta;
+    if (waited.current < SHORTEST_FRAME) return;
+    waited.current = 0;
     pipeline.render(gl);
   }, 1);
 
