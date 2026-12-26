@@ -1,4 +1,5 @@
-import { CanvasTexture, Color, SRGBColorSpace } from 'three';
+import { BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, MathUtils, SRGBColorSpace } from 'three';
+import { Clay, egg } from './clay';
 import { earLoops, Faces, mirror, pad, pipe, rib, ring, tube, uvAt, type V } from './faces';
 import { graft } from './graft';
 import { pocketPalette } from './palette';
@@ -19,8 +20,10 @@ export const raccoonPivots = {
   tail: [0, 0.3, -0.42],
 } as const satisfies Record<string, V>;
 
-/** 티켓을 꺼내 무는 입의 위치. 머리 관절에서 잰 값이다 */
-export const RACCOON_MOUTH: V = [0, 0.13, 0.46];
+/** 아래턱이 도는 관절, 볼 안의 먹을 것이 불룩해지는 자리, 티켓을 문 입술의 자리. 모두 머리 관절에서 잰 값이다 */
+export const RACCOON_JAW: V = [0, 0.06, 0.25];
+export const RACCOON_CHEEK: V = [0.1, 0.13, 0.345];
+export const RACCOON_LIPS: V = [0, 0.092, 0.45];
 
 /** 코끝. 머리 관절에서 잰 값이다 */
 export const RACCOON_NOSE: V = [0, 0.183, 0.55];
@@ -48,6 +51,9 @@ function skull() {
   return faces;
 }
 
+/** 윗입술. 가운데가 살짝 들려 웃는 입 모양이 된다 */
+const upperLip: V[] = [[0.075, 0.384, 0.418], [0, 0.402, 0.432], [-0.075, 0.384, 0.418]];
+
 export function makeRaccoonHead() {
   const faces = skull();
   const host = faces.surface();
@@ -68,33 +74,91 @@ export function makeRaccoonHead() {
     graft(faces, host, loops, { color: (j, i) => (i === 1 && j < 3 ? c.earInner : c.dark), gap: 0.025, spread: 0.03 });
   }
 
-  // 주둥이. 얼굴에 박힌 밑동에서 코끝으로 좁아진다
-  const half = (points: V[]): V[] => [...points, ...points.slice(0, -1).reverse().map((p) => mirror(p, -1))];
-  const root = half([[0.074, 0.536, 0.33], [0.15, 0.455, 0.3], [0.178, 0.386, 0.25], [0.15, 0.318, 0.2], [0, 0.3, 0.2]]);
-  const end = half([[0.05, 0.52, 0.44], [0.115, 0.452, 0.42], [0.142, 0.4, 0.385], [0.115, 0.335, 0.33], [0, 0.322, 0.335]]);
+  // 주둥이의 위쪽. 얼굴에 박힌 밑동에서 코끝으로 좁아지고, 아랫변이 윗입술이다
+  const across = (points: V[]): V[] => [...points, ...points.slice().reverse().map((p) => mirror(p, -1))];
+  const root = across([[0.074, 0.536, 0.33], [0.15, 0.455, 0.3], [0.178, 0.386, 0.25]]);
+  const end = across([[0.05, 0.52, 0.44], [0.115, 0.452, 0.42], [0.142, 0.4, 0.385]]);
   faces.join(
     host,
     0.08,
     () => {
-      for (let i = 0; i < root.length; i++) {
-        const j = (i + 1) % root.length;
-        const upper = i === root.length - 1 || i < 1 || i === root.length - 2;
-        faces.poly(upper ? c.muzzle : c.muzzleDark, [root[i], end[i], end[j], root[j]]);
-      }
+      for (let i = 0; i < root.length; i++) if (i !== 2) faces.poly(c.muzzle, [root[i], end[i], end[(i + 1) % end.length], root[(i + 1) % root.length]]);
     },
     'shade',
   );
-  // 앞면. 코 양옆은 밝고 턱은 한 톤 어둡다
   const bridge: V = [0, 0.446, 0.462];
-  for (let i = 0; i < end.length; i++) {
-    const j = (i + 1) % end.length;
-    faces.poly(i === 0 || i >= end.length - 2 ? c.muzzle : c.muzzleDark, [bridge, end[i], end[j]]);
+  const lip: V[] = [end[2], ...upperLip, end[3]];
+  for (const [a, b] of [[end[5], end[0]], [end[0], end[1]], [end[1], end[2]], [end[4], end[5]], [end[3], end[4]]]) faces.poly(c.muzzle, [bridge, a, b]);
+  for (let i = 0; i < lip.length - 1; i++) {
+    faces.poly(c.muzzle, [bridge, lip[i], lip[i + 1]]);
+    // 다문 입의 선
+    const [a, b] = [lip[i], lip[i + 1]];
+    const line = ([x, y, z]: V, drop: number): V => [x, y - drop, z + 0.004];
+    faces.poly(c.nose, [line(a, 0), line(b, 0), line(b, 0.013), line(a, 0.013)]);
   }
+  // 입천장
+  faces.poly(c.mouth, [root[2], ...lip, root[3]]);
+  const half = (points: V[]): V[] => [...points, ...points.slice(0, -1).reverse().map((p) => mirror(p, -1))];
   const nose = (z: number, k: number): V[] => half([[0.036 * k, 0.483 + 0.033 * k, z], [0.054 * k, 0.483, z], [0.036 * k, 0.483 - 0.033 * k, z], [0, 0.483 - 0.034 * k, z]]);
   faces.band(c.nose, nose(0.42, 1.12), nose(0.468, 1.08)).band(c.nose, nose(0.468, 1.08), nose(0.484, 0.7)).poly(c.nose, nose(0.484, 0.7));
   return faces.build(raccoonPivots.head);
 }
 
+/** 따로 움직이는 아래턱. 다물면 윗입술에 꼭 맞는다 */
+export function makeRaccoonJaw() {
+  const faces = new Faces();
+  const [back, corner, front, middle]: V[] = [[0.17, 0.384, 0.24], [0.137, 0.394, 0.378], [0.073, 0.378, 0.41], [0, 0.396, 0.42]];
+  const [heel, chin, tip, throat]: V[] = [[0.145, 0.318, 0.2], [0.106, 0.336, 0.34], [0, 0.322, 0.362], [0, 0.3, 0.2]];
+  for (const s of [1, -1]) {
+    const poly = (points: V[]) => faces.poly(c.muzzleDark, points.map((p) => mirror(p, s)));
+    poly([back, corner, chin, heel]);
+    poly([corner, front, chin]);
+    poly([front, middle, tip, chin]);
+    poly([heel, chin, tip, throat]);
+  }
+  faces.poly(c.mouth, [back, corner, front, middle, ...[front, corner, back].map((p) => mirror(p, -1))]);
+  return faces.build([RACCOON_JAW[0], RACCOON_JAW[1] + raccoonPivots.head[1], RACCOON_JAW[2] + raccoonPivots.head[2]]);
+}
+
+/** 우물거릴 때 볼을 불룩하게 만드는 덩이 */
+export const makeRaccoonCheek = () =>
+  new Clay([egg(c.muzzle, [0, 0, 0], [0.082, 0.062, 0.1], { melt: 0.02 })], false).build({ x: [-0.13, -0.035, 0.035, 0.13], y: [-0.1, -0.028, 0.028, 0.1], z: [-0.16, -0.045, 0.045, 0.16] });
+
+/** 티켓 너비의 절반과, 늘어진 종이가 옆으로 기우는 각도 */
+const TICKET_HALF = 0.098;
+const TICKET_LEAN = 0.38;
+
+/** 입에 문 티켓. 한쪽 끝은 입술 사이로 들어가 있고, 밖으로 나온 종이는 무게에 휘어 비스듬히 늘어진다. 원점은 입술이다 */
+export function makeRaccoonTicket() {
+  const path = [[0.004, -0.1], [0.002, 0], [-0.008, 0.045], [-0.045, 0.075], [-0.11, 0.09], [-0.18, 0.092], [-0.25, 0.08], [-0.315, 0.058]] as const;
+  const position: number[] = [];
+  const uvs: number[] = [];
+  const index: number[] = [];
+  const lengths = path.map((p, i) => (i ? Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : 0));
+  const total = lengths.reduce((a, b) => a + b, 0);
+  let gone = 0;
+  let [cx, cy] = [0, path[0][0]];
+  path.forEach(([y, z], i) => {
+    gone += lengths[i];
+    // 입술을 벗어나면서 옆으로 조금씩 기울어진다
+    const lean = TICKET_LEAN * MathUtils.smoothstep(gone, 0.1, 0.24);
+    if (i) {
+      const down = y - path[i - 1][0];
+      cx += down * Math.sin(lean);
+      cy += down * Math.cos(lean);
+    }
+    for (const side of [1, -1]) {
+      position.push(cx + side * TICKET_HALF * Math.cos(lean), cy - side * TICKET_HALF * Math.sin(lean), z);
+      uvs.push(1 - gone / total, side > 0 ? 0 : 1);
+    }
+    if (i) index.push(i * 2 - 2, i * 2, i * 2 - 1, i * 2 - 1, i * 2, i * 2 + 1);
+  });
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(position, 3));
+  geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(index);
+  return geometry;
+}
 /** 다리와 꼬리를 붙이기 전의 몸통 */
 function trunk() {
   const faces = new Faces();

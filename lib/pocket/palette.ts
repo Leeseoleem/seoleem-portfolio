@@ -85,6 +85,7 @@ export const pocketPalette = {
     startle: '#fff8f0',
   },
   raccoon: {
+    mouth: '#7a3f42',
     fur: '#c9a184',
     furDark: '#a07c66',
     mask: '#624b45',
