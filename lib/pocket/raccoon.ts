@@ -51,8 +51,12 @@ function skull() {
   return faces;
 }
 
-/** 윗입술. 가운데가 살짝 들려 웃는 입 모양이 된다 */
-const upperLip: V[] = [[0.078, 0.392, 0.412], [0.04, 0.383, 0.426], [0, 0.396, 0.434], [-0.04, 0.383, 0.426], [-0.078, 0.392, 0.412]];
+/** 윗입술의 오른쪽 절반. 가운데가 살짝 들려 웃는 입 모양이 되고, 끝은 주둥이 옆면에 닿는다 */
+const lipHalf: V[] = [[0, 0.394, 0.434], [0.02, 0.3885, 0.4325], [0.04, 0.385, 0.428], [0.06, 0.3865, 0.42], [0.08, 0.3915, 0.411], [0.104, 0.3995, 0.399], [0.128, 0.408, 0.385]];
+/** 턱이 맞닿는 입의 반쪽에 든 칸의 수 */
+const MOUTH_SPAN = 4;
+/** 가운데부터 적은 오른쪽 절반을 오른쪽 끝에서 왼쪽 끝까지 잇는다 */
+const wholeOf = (half: readonly V[]): V[] => [...half.slice(1).reverse(), ...half.map((p) => mirror(p, -1))];
 
 export function makeRaccoonHead() {
   const faces = skull();
@@ -86,17 +90,23 @@ export function makeRaccoonHead() {
     },
     'shade',
   );
-  const bridge: V = [0, 0.446, 0.462];
-  const lip: V[] = [end[2], ...upperLip, end[3]];
-  for (const [a, b] of [[end[5], end[0]], [end[0], end[1]], [end[1], end[2]], [end[4], end[5]], [end[3], end[4]]]) faces.poly(c.muzzle, [bridge, a, b]);
-  for (let i = 0; i < lip.length - 1; i++) faces.poly(c.muzzle, [bridge, lip[i], lip[i + 1]]);
-  // 다문 입의 선. 주둥이보다 조금 어두운 색으로 가운데에만 짧게 긋는다
-  for (let i = 0; i < upperLip.length - 1; i++) {
-    const line = ([x, y, z]: V, drop: number): V => [x, y - drop, z + 0.003];
-    faces.poly(c.lip, [line(upperLip[i], 0), line(upperLip[i + 1], 0), line(upperLip[i + 1], 0.007), line(upperLip[i], 0.007)]);
+  // 주둥이의 앞면. 콧등 아래에서 윗입술까지 둥글게 내려온다
+  const lip = wholeOf(lipHalf);
+  const brim = wholeOf(lipHalf.map(([x], i): V => [(x / 0.128) * 0.115, 0.446 + i * 0.001, 0.462 - 0.042 * (i / 6) ** 2]));
+  const swell = lip.map((p, i): V => [(p[0] + brim[i][0]) / 2, (p[1] + brim[i][1]) / 2, (p[2] + brim[i][2]) / 2 + 0.005 * (1 - (i / 6 - 1) ** 2)]);
+  faces.poly(c.muzzle, [end[0], ...brim, end[5]]);
+  for (const [upper, lower] of [[brim, swell], [swell, lip]]) {
+    for (let i = 0; i < lip.length - 1; i++) faces.poly(c.muzzle, [upper[i], upper[i + 1], lower[i + 1], lower[i]]);
   }
-  // 입천장
-  faces.poly(c.muzzleDark, [root[2], ...lip, root[3]]);
+  // 다문 입의 선. 주둥이보다 조금 어두운 색으로 가운데에만 짧게 긋고, 양 끝은 가늘게 뺀다
+  const crease = wholeOf(lipHalf.slice(0, MOUTH_SPAN + 1));
+  for (let i = 0; i < crease.length - 1; i++) {
+    const line = (k: number, drop: number): V => [crease[k][0], crease[k][1] - drop, crease[k][2] + 0.003];
+    const thick = (k: number) => 0.006 * (1 - (Math.abs(k - MOUTH_SPAN) / MOUTH_SPAN) ** 3);
+    faces.poly(c.lip, [line(i, 0), line(i + 1, 0), line(i + 1, thick(i + 1)), line(i, thick(i))]);
+  }
+  // 입천장. 살짝 안으로 들여 앞면의 명암과 섞이지 않게 한다
+  faces.poly(c.muzzleDark, [root[2], ...lip.map(([x, y, z]): V => [x, y + 0.002, z - 0.002]), root[3]]);
   const half = (points: V[]): V[] => [...points, ...points.slice(0, -1).reverse().map((p) => mirror(p, -1))];
   const nose = (z: number, k: number): V[] => half([[0.036 * k, 0.483 + 0.033 * k, z], [0.054 * k, 0.483, z], [0.036 * k, 0.483 - 0.033 * k, z], [0, 0.483 - 0.034 * k, z]]);
   faces.band(c.nose, nose(0.42, 1.12), nose(0.468, 1.08)).band(c.nose, nose(0.468, 1.08), nose(0.484, 0.7)).poly(c.nose, nose(0.484, 0.7));
@@ -106,22 +116,32 @@ export function makeRaccoonHead() {
 /** 따로 움직이는 아래턱. 다물면 윗입술에 꼭 맞는다 */
 export function makeRaccoonJaw() {
   const faces = new Faces();
-  const [back, corner, front, middle]: V[] = [[0.1, 0.39, 0.24], [0.08, 0.392, 0.402], [0.04, 0.38, 0.417], [0, 0.392, 0.424]];
-  const [heel, chin, tip, throat]: V[] = [[0.084, 0.345, 0.2], [0.05, 0.357, 0.388], [0, 0.35, 0.398], [0, 0.325, 0.2]];
-  for (const s of [1, -1]) {
-    const poly = (points: V[]) => faces.poly(c.muzzle, points.map((p) => mirror(p, s)));
-    poly([back, corner, chin, heel]);
-    poly([corner, front, chin]);
-    poly([front, middle, tip, chin]);
-    poly([heel, chin, tip, throat]);
+  const lips = lipHalf.slice(0, MOUTH_SPAN + 1);
+  const row = (shape: (x: number, y: number, z: number, k: number) => V) => wholeOf(lips.map(([x, y, z], i) => shape(x, y, z, (i / MOUTH_SPAN) ** 2)));
+  const top = row((x, y, z) => [x, y - 0.002, z - 0.008]);
+  const rows = [
+    top,
+    row((x, _, z, k) => [x * 0.96, 0.37 + k * 0.012, z - 0.01]),
+    row((x, _, z, k) => [x * 0.84, 0.355 + k * 0.014, z - 0.024]),
+    row((x, _, z, k) => [x * 0.66, 0.346 + k * 0.012, z - 0.05]),
+    row((x, _y, _z, k) => [x * 0.9, 0.328 + k * 0.014, 0.2]),
+  ];
+  for (let j = 0; j < rows.length - 1; j++) {
+    for (let i = 0; i < top.length - 1; i++) faces.poly(c.muzzle, [rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]]);
   }
-  faces.poly(c.mouth, [back, corner, front, middle, ...[front, corner, back].map((p) => mirror(p, -1))]);
+  const back: V = [0.09, 0.39, 0.24];
+  for (const [s, i] of [[1, 0], [-1, top.length - 1]]) faces.poly(c.muzzle, [mirror(back, s), ...rows.map((points) => points[i])]);
+  faces.poly(c.mouth, [back, ...top, mirror(back, -1)]);
   return faces.build([RACCOON_JAW[0], RACCOON_JAW[1] + raccoonPivots.head[1], RACCOON_JAW[2] + raccoonPivots.head[2]]);
 }
 
 /** 우물거릴 때 볼을 불룩하게 만드는 덩이 */
 export const makeRaccoonCheek = () =>
-  new Clay([egg(c.muzzle, [0, 0, 0], [0.082, 0.062, 0.1], { melt: 0.02 })], false).build({ x: [-0.13, -0.035, 0.035, 0.13], y: [-0.1, -0.028, 0.028, 0.1], z: [-0.16, -0.045, 0.045, 0.16] });
+  new Clay([egg(c.muzzle, [0, 0, 0], [0.076, 0.056, 0.096], { melt: 0.02 })], false).build({
+    x: [-0.12, -0.06, -0.02, 0.02, 0.06, 0.12],
+    y: [-0.09, -0.044, -0.015, 0.015, 0.044, 0.09],
+    z: [-0.15, -0.075, -0.025, 0.025, 0.075, 0.15],
+  });
 
 /** 티켓 너비의 절반과, 늘어진 종이가 옆으로 기우는 각도 */
 const TICKET_HALF = 0.09;
