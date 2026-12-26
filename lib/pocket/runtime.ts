@@ -18,8 +18,8 @@ export const player = {
  */
 export const roomClock = { now: 0 };
 
-/** 너구리가 티켓을 준 횟수와, 그 뒤로 아직 함께 놀고 있는지(치와와가 이것을 보고 샘낸다), 쓰다듬은 때 */
-export const raccoon = { tickets: 0, playing: false, pettedAt: -100 };
+/** 너구리가 티켓을 준 횟수와, 그 뒤로 아직 함께 놀고 있는지(치와와가 이것을 보고 샘낸다), 쓰다듬은 때, 자고 있는지 */
+export const raccoon = { tickets: 0, playing: false, pettedAt: -100, asleep: true };
 
 /** 치와와를 쓰다듬은 때(아직이면 아주 먼 과거)와, 지금 화나거나 삐져 있는지, 자고 있는지 */
 export const chihuahua = { pettedAt: -100, upset: false, asleep: true };

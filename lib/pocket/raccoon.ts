@@ -145,15 +145,6 @@ export function makeRaccoonCurl() {
   return faces.build([0, 0, 0]);
 }
 
-/** 잠잘 때 떠오르는 z 한 글자. 한 변이 1이다 */
-export function makeSleepLetter() {
-  const faces = new Faces();
-  faces.poly(c.sleep, [[-0.5, 0.5, 0], [0.5, 0.5, 0], [0.5, 0.26, 0], [-0.5, 0.26, 0]]);
-  faces.poly(c.sleep, [[0.14, 0.28, 0], [0.5, 0.28, 0], [-0.14, -0.28, 0], [-0.5, -0.28, 0]]);
-  faces.poly(c.sleep, [[-0.5, -0.26, 0], [0.5, -0.26, 0], [0.5, -0.5, 0], [-0.5, -0.5, 0]]);
-  return faces.build([0, 0, 0]);
-}
-
 export type RaccoonMood = 'awake' | 'startled' | 'glad' | 'sleepy' | 'asleep';
 
 /** 그림 원본을 네 배로 키워 잰 좌표의 눈금. 가운데가 432, 발바닥이 915다 */

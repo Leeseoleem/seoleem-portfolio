@@ -5,7 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import { DoubleSide, MathUtils, type Group, type Mesh, type MeshLambertMaterial } from 'three';
 import { RACCOON_AT } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
-import { makeRaccoonBody, makeRaccoonCurl, makeRaccoonFaces, makeRaccoonHead, makeRaccoonTail, makeSleepLetter, RACCOON_MOUTH, raccoonPivots } from '@/lib/pocket/raccoon';
+import { makeRaccoonBody, makeRaccoonCurl, makeRaccoonFaces, makeRaccoonHead, makeRaccoonTail, RACCOON_MOUTH, raccoonPivots } from '@/lib/pocket/raccoon';
 import { DOZE_SECONDS, dozeAt } from '@/lib/pocket/doze';
 import { flinchAt } from '@/lib/pocket/flinch';
 import { CAMERA_YAW, heading, player, QUIET_SECONDS, raccoon, roomClock, STARTLE_GAP, STARTLED_SECONDS } from '@/lib/pocket/runtime';
@@ -14,15 +14,16 @@ import { makeTicket } from '@/lib/pocket/textures';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { FootShade } from './FootShade';
 import { Hearts } from './Hearts';
+import { SleepBubbles } from './SleepBubbles';
 import { Sparks } from './Sparks';
 
 const SIZE = 0.82;
 /** 캐릭터가 이보다 멀리 있으면 곁에서 움직인 것으로 치지 않는다. 놀라 깨는 것은 말풍선이 뜨는 거리와 같다 */
 const FAR = 2.1;
-/** 러그 위에 선 높이 */
 /** 곁에서 이만큼 가만히 있으면 함께 노는 것이 끝난다. 눈을 깜빡이는 시간(초) */
 const PLAY_SECONDS = 8;
 const BLINK = 0.13;
+/** 러그 위에 선 높이 */
 const FLOOR = 0.024;
 /** 웅크려 잘 때 머리의 자리와 기울기 */
 const CURLED_HEAD = [-0.24, 0.05, 0.16] as const;
@@ -32,11 +33,7 @@ const LIE_DOWN = 0.15;
 /** 쓰다듬으면 좋아하는 시간(초) */
 const PET_SECONDS = 2.6;
 
-const letters = [
-  { x: -0.12, y: 0.82, size: 0.1 },
-  { x: 0.04, y: 0.95, size: 0.12 },
-  { x: 0.24, y: 1.1, size: 0.17 },
-] as const;
+const isAsleep = () => raccoon.asleep;
 
 type Phase = 'asleep' | 'awake' | 'drowsy';
 
@@ -49,7 +46,6 @@ export function Raccoon() {
   const face = useRef<MeshLambertMaterial>(null);
   const tail = useRef<Mesh>(null);
   const curl = useRef<Mesh>(null);
-  const zs = useRef<Group>(null);
   const joy = useRef<Group>(null);
   const ticket = useRef<Mesh>(null);
   const sleeper = useRef<Mesh>(null);
@@ -58,7 +54,7 @@ export function Raccoon() {
   const state = useRef({ phase: 'asleep' as Phase, since: -10, stirred: 0, tickets: raccoon.tickets, ticketFrom: -10, startledAt: -10, wasNear: false });
 
   const geometry = useMemo(
-    () => ({ head: makeRaccoonHead(), body: makeRaccoonBody(), tail: makeRaccoonTail(), curl: makeRaccoonCurl(), letter: makeSleepLetter() }),
+    () => ({ head: makeRaccoonHead(), body: makeRaccoonBody(), tail: makeRaccoonTail(), curl: makeRaccoonCurl() }),
     [],
   );
   const faces = useMemo(() => makeRaccoonFaces(), []);
@@ -74,7 +70,7 @@ export function Raccoon() {
   );
 
   useFrame((_, delta) => {
-    if (!root.current || !standing.current || !curled.current || !head.current || !face.current || !tail.current || !curl.current || !zs.current || !joy.current || !ticket.current || !sleeper.current || !mouth.current || !body.current) return;
+    if (!root.current || !standing.current || !curled.current || !head.current || !face.current || !tail.current || !curl.current || !joy.current || !ticket.current || !sleeper.current || !mouth.current || !body.current) return;
     const t = roomClock.now;
     const s = state.current;
     const dx = player.x - RACCOON_AT[0];
@@ -101,16 +97,17 @@ export function Raccoon() {
       turn('asleep');
     }
     // 다가오면 언제나 깜짝 놀란 뒤 쳐다본다
-      s.stirred = t;
     const near = store.near === 'raccoon';
     if (near && player.moving && (s.phase !== 'awake' || (!s.wasNear && t - s.startledAt > STARTLE_GAP))) {
       if (s.phase !== 'awake') turn('awake');
       s.startledAt = t;
+      s.stirred = t;
     }
     s.wasNear = near;
     const age = t - s.since;
     const up = s.phase !== 'asleep';
-    // 놀라는 순간 한 번 폴짝 뛴다
+    raccoon.asleep = !up;
+    // 놀라는 순간 움찔하며 물러난다
     const shock = t - s.startledAt;
     const { recoil, shake, hop } = flinchAt(shock);
     root.current.position.y = FLOOR + hop * 0.06;
@@ -120,10 +117,10 @@ export function Raccoon() {
       const { shut, nod, curl: k } = dozeAt(age);
       face.current.map = shut ? faces.asleep : faces.sleepy;
       joy.current.visible = ticket.current.visible = false;
-      standing.current.position.set(0, 0, 0);
       // 흥미를 잃고 앞으로 돌아앉아 졸다가, 다리를 접고 앞발 위로 머리를 내려놓는다
       standing.current.rotation.y += shortestTurn(standing.current.rotation.y, CAMERA_YAW) * Math.min(1, delta * 4);
       standing.current.scale.setScalar(1);
+      standing.current.position.set(0, 0, 0);
       standing.current.visible = true;
       body.current.visible = tail.current.visible = k < 0.62;
       body.current.position.y = -LIE_DOWN * k;
@@ -135,7 +132,7 @@ export function Raccoon() {
       tail.current.rotation.y = Math.sin(t * 1.6) * 0.12 * (1 - k) + k * 1.1;
       // 몸이 내려앉는 동안 안쪽에서 둥글게 만 등이 부풀어 자리를 바꾼다
       curled.current.visible = k > 0.25;
-      sleeper.current.visible = zs.current.visible = false;
+      sleeper.current.visible = false;
       curl.current.scale.setScalar(0.55 + MathUtils.smoothstep(k, 0.25, 0.95) * 0.45);
     } else if (up) {
       standing.current.visible = body.current.visible = tail.current.visible = true;
@@ -164,19 +161,16 @@ export function Raccoon() {
       tail.current.rotation.y = petted ? Math.sin(t * 12) * 0.4 : startled ? 0 : Math.sin(t * 2.4) * 0.16;
     } else {
       standing.current.visible = false;
-      curled.current.visible = sleeper.current.visible = zs.current.visible = true;
+      curled.current.visible = sleeper.current.visible = true;
       const breath = 1 + Math.sin(age * 1.8) * 0.025;
       curl.current.scale.set(1, breath, 1);
-      zs.current.children.forEach((z, i) => {
-        z.position.y = letters[i].y + Math.sin(t * 1.4 - i * 0.8) * 0.03;
-        z.visible = (age * 0.7) % 4 > i * 0.8 + 0.4;
-      });
     }
   });
 
   const material = <meshLambertMaterial map={faces.awake} vertexColors side={DoubleSide} />;
   return (
     <group ref={root} position={[RACCOON_AT[0], FLOOR, RACCOON_AT[1]]} scale={SIZE}>
+      <SleepBubbles at={[-0.02, 0.62, 0.24]} scale={1.15} asleep={isAsleep} />
       <group position={[0, 0, -0.1]}>
         <FootShade size={1.45} y={0.005} opacity={0.5} />
       </group>
@@ -208,13 +202,6 @@ export function Raccoon() {
         <mesh ref={sleeper} geometry={geometry.head} position={[...CURLED_HEAD]} rotation={[...CURLED_TILT]}>
           <meshLambertMaterial map={faces.asleep} vertexColors side={DoubleSide} />
         </mesh>
-        <group ref={zs}>
-          {letters.map(({ x, y, size }) => (
-            <mesh key={x} geometry={geometry.letter} position={[x, y, 0.1]} rotation={[-0.4, 0, 0.1]} scale={size}>
-              <meshBasicMaterial vertexColors side={DoubleSide} />
-            </mesh>
-          ))}
-        </group>
       </group>
     </group>
   );

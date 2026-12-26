@@ -97,7 +97,6 @@ export const pocketPalette = {
     eye: '#f8ebe6',
     pupil: '#54403b',
     lid: '#b58d74',
-    sleep: '#fff8f4',
   },
   chihuahua: {
     fur: '#fbd6b2',
@@ -114,6 +113,12 @@ export const pocketPalette = {
     cushion: '#c08a4c',
     cushionTop: '#d9ab68',
     cushionTrim: '#f0dcb4',
+  },
+  // 잘 때 떠오르는 물방울
+  bubble: {
+    body: '#a9dcf0',
+    shade: '#6fb9dc',
+    rim: '#f4fcff',
   },
   // 컴퓨터가 켜져 있음을 알리는 불빛
   powerLight: '#86cf86',

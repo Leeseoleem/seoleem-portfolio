@@ -26,7 +26,7 @@ import { Bubble } from './Bubble';
 import { Chihuahua } from './Chihuahua';
 import { Outlined } from './Outlined';
 import { Raccoon } from './Raccoon';
-import { SleepLetters } from './SleepLetters';
+import { SleepBubbles } from './SleepBubbles';
 import { Soft, type Vec3 } from './Soft';
 
 /** 텍스처를 한 번 만들고, 사라질 때 함께 치운다 */
@@ -62,7 +62,7 @@ export function RoomModel() {
         <Nightstand />
       </Outlined>
       <Bed />
-      <SleepLetters at={[-3.15, 1.4, 0.35]} asleep={isAsleep} />
+      <SleepBubbles at={[-3.15, 1.4, 0.35]} asleep={isAsleep} />
       <Plant />
       <FloorLamp />
       <Raccoon />

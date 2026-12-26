@@ -26,7 +26,7 @@ import { isDogAsleep, waking } from '@/lib/pocket/waking';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { AngerMark } from './AngerMark';
 import { Hearts } from './Hearts';
-import { SleepLetters } from './SleepLetters';
+import { SleepBubbles } from './SleepBubbles';
 import { Sparks } from './Sparks';
 
 const SIZE = 0.62;
@@ -256,7 +256,7 @@ export function Chihuahua() {
       <mesh geometry={geometry.cushion} rotation={[0, CAMERA_YAW, 0]}>
         {material}
       </mesh>
-      <SleepLetters at={[-0.05, 0.72, 0.2]} scale={1.1} asleep={isAsleep} />
+      <SleepBubbles at={[-0.05, 0.72, 0.2]} scale={1.1} asleep={isAsleep} />
       <group ref={dog} position={[0, 0.11, 0]} rotation={[0, CAMERA_YAW, 0]}>
         <group position={[0, 0, 0.09]}>
           <mesh ref={sitting} geometry={geometry.sitting}>
