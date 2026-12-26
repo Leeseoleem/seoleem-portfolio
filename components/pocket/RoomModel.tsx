@@ -41,6 +41,9 @@ const makeFurnitureShade = () => makeShade();
 const makeBackWall = () => makeWall([2, 1]);
 const makeSideWall = () => makeWall([1.5, 1]);
 
+/** 그늘 판을 물건보다 이만큼 크게 잡는다. 가장자리가 번질 자리다 */
+const SHADE_SPREAD = 1.35;
+
 /** 방 한 칸. 앞과 오른쪽 벽을 잘라 낸 모형이라 카메라가 그쪽에서 들여다본다 */
 export function RoomModel() {
   return (
@@ -102,12 +105,18 @@ function Shell() {
         <meshBasicMaterial color={p.room.void} />
       </mesh>
       <Shade map={shade} at={[-1.35, -2.3]} size={[2.3, 1.3]} />
-      <Shade map={shade} at={[-0.4, -1.32]} size={[0.65, 0.65]} />
+      <Shade map={shade} at={[-0.4, -1.35]} size={[0.8, 0.8]} />
+      <Shade map={shade} at={[-3.5, -2.5]} size={[0.6, 0.6]} />
       <Shade map={shade} at={[1.15, -2.2]} size={[1, 0.9]} />
       <Shade map={shade} at={[3.02, -2.45]} size={[1.15, 1]} />
       <Shade map={shade} at={[-3.45, -0.72]} size={[0.95, 0.95]} />
       <Shade map={shade} at={[-3.05, 1.42]} size={[1.85, 2.95]} />
       <Shade map={shade} at={[3.52, 2.32]} size={[0.65, 0.65]} />
+      {/* 벽과 바닥이 만나는 구석, 선반 아래, 액자 둘레의 그늘 */}
+      <Shade map={shade} at={[0, -halfD]} size={[ROOM_W / SHADE_SPREAD, 0.75]} />
+      <Shade map={shade} at={[-halfW, 0]} size={[0.75, ROOM_D / SHADE_SPREAD]} />
+      <WallShade map={shade} at={[-2.72, 1.8]} size={[2.1, 0.5]} />
+      <WallShade map={shade} at={[2.08, 1.98]} size={[1.12, 1.4]} />
       {/* 창으로 든 햇빛. 창살 자리만큼 갈라져 있다 */}
       {[0.55, 1.25].map((z) => (
         <mesh key={z} position={[-1.35, 0.018, z + 0.55]} rotation={[-Math.PI / 2, 0, 0.12]}>
@@ -130,7 +139,7 @@ function Piece({ make, glow = false }: { make: () => BufferGeometry; glow?: bool
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
     <mesh geometry={geometry}>
-      <Soft flat toned glow={glow} />
+      <Soft toned glow={glow} />
     </mesh>
   );
 }
@@ -218,8 +227,18 @@ function Plant() {
 function Shade({ at, size, map }: { at: [number, number]; size: [number, number]; map: Texture }) {
   return (
     <mesh position={[at[0], 0.014, at[1]]} rotation={[-Math.PI / 2, 0, 0]}>
-      <planeGeometry args={[size[0] * 1.35, size[1] * 1.35]} />
+      <planeGeometry args={[size[0] * SHADE_SPREAD, size[1] * SHADE_SPREAD]} />
       <meshBasicMaterial map={map} transparent opacity={0.55} depthWrite={false} />
+    </mesh>
+  );
+}
+
+/** 뒷벽에 걸린 것 뒤로 비치는 그늘 */
+function WallShade({ at, size, map }: { at: [number, number]; size: [number, number]; map: Texture }) {
+  return (
+    <mesh position={[at[0], at[1], 0.008 - ROOM_D / 2]}>
+      <planeGeometry args={size} />
+      <meshBasicMaterial map={map} transparent opacity={0.45} depthWrite={false} />
     </mesh>
   );
 }
@@ -264,8 +283,8 @@ function Marker({ spot }: { spot: Spot }) {
   });
   return (
     <mesh ref={mesh} position={[x, top, z]}>
-      <latheGeometry args={[markerProfile, 8]} />
-      <meshLambertMaterial ref={material} flatShading emissive={p.marker.glow} />
+      <latheGeometry args={[markerProfile, 12]} />
+      <meshLambertMaterial ref={material} emissive={p.marker.glow} />
     </mesh>
   );
 }

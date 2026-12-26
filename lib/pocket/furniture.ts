@@ -288,8 +288,13 @@ export function makeFittings() {
   k.place({ at: [0, 0, -halfD] }, () => boards(ROOM_W, 20));
   k.place({ at: [-halfW, 0, 0], turn: [0, Math.PI / 2, 0] }, () => boards(ROOM_D, 15));
   // 벽의 두께와 방의 받침
-  k.block(r.wallTrim, [-0.075, 3.05, -halfD - 0.075], [ROOM_W + 0.17, 0.12, 0.17], { bevel: 0.03 });
-  k.block(r.wallTrim, [-halfW - 0.075, 3.05, 0], [0.17, 0.12, ROOM_D], { bevel: 0.03 });
+  k.block(r.wallTrim, [-0.02, 3.05, -halfD - 0.065], [ROOM_W + 0.28, 0.12, 0.21], { bevel: 0.03 });
+  k.block(r.wallTrim, [-halfW - 0.065, 3.05, 0.06], [0.21, 0.12, ROOM_D + 0.12], { bevel: 0.03 });
+  // 잘라 낸 벽 끝을 막는 기둥. 벽이 종잇장처럼 보이지 않게 한다
+  for (const [x, z, w, d] of [[halfW + 0.045, -halfD - 0.055, 0.11, 0.23], [-halfW - 0.055, halfD + 0.045, 0.23, 0.11]]) {
+    k.block(r.wallTrim, [x, 1.5, z], [w, 3, d], { bevel: 0.022 });
+    k.block([r.wallTrim, r.wallTrim, r.wallTrimDark], [x, 0.1, z], [w + 0.03, 0.2, d + 0.03], { bevel: 0.022 });
+  }
   k.block([r.baseLight, r.base, r.base], [0, -0.18, 0], [ROOM_W + 0.34, 0.34, ROOM_D + 0.34], { bevel: 0.05 });
 
   k.place({ at: [-halfW, 1.75, 1.2], turn: [0, Math.PI / 2, 0] }, () => addWindow(k));
@@ -312,11 +317,12 @@ function addWindow(k: Carver) {
   for (const s of [1, -1]) {
     k.turned(f.brass, [s * 1.1, 0.8, 0.16], [[0.02, 0.05], [0.05, 0.02], [0.05, -0.02], [0.02, -0.05]], { sides: 8, turn: [0, 0, Math.PI / 2] });
     const levels = [[0.82, 0.24, 0.84], [0.45, 0.23, 0.86], [-0.02, 0.15, 0.95], [-0.16, 0.1, 0.99], [-0.32, 0.15, 0.96], [-0.78, 0.2, 0.93]] as const;
-    const folds = 8;
+    // 주름 네 개를 물결로 굽힌다. 묶은 허리에서는 주름이 얕아진다
+    const folds = 24;
     for (let i = 0; i < folds; i++) {
-      const point = ([y, w, x]: (typeof levels)[number], n: number): V => [s * x - w + (n / folds) * w * 2, y, 0.13 + (n % 2 ? 0.055 : 0)];
+      const point = ([y, w, x]: (typeof levels)[number], n: number): V => [s * x - w + (n / folds) * w * 2, y, 0.158 - Math.cos((n / folds) * Math.PI * 8) * (0.012 + w * 0.09)];
       for (let l = 0; l < levels.length - 1; l++) {
-        k.face(i % 2 ? r.curtainDark : r.curtain, [point(levels[l], i), point(levels[l + 1], i), point(levels[l + 1], i + 1), point(levels[l], i + 1)]);
+        k.face(Math.cos(((i + 0.5) / folds) * Math.PI * 8) > 0.5 ? r.curtainDark : r.curtain, [point(levels[l], i), point(levels[l + 1], i), point(levels[l + 1], i + 1), point(levels[l], i + 1)]);
       }
     }
     k.block(f.brass, [s * 0.99, -0.16, 0.16], [0.23, 0.055, 0.1], { bevel: 0.016 });
