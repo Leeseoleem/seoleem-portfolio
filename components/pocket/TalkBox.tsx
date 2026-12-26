@@ -79,7 +79,7 @@ export function TalkBox({ talk, onChoose }: TalkBoxProps) {
         {choices.map((choice) => (
           <li key={choice.label}>
             {choice.href ? (
-              <a className="pk-choice" href={choice.href} download={choice.download} target={choice.download ? undefined : '_blank'} rel="noopener noreferrer" onClick={() => choose(choice)}>
+              <a className="pk-choice" href={choice.href} target="_blank" rel="noopener noreferrer" onClick={() => choose(choice)}>
                 {choice.label}
               </a>
             ) : (

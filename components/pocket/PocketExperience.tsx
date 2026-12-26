@@ -8,6 +8,7 @@ import { useWindowStore } from '@/components/desk/surfaces/window-state';
 import { getSound } from '@/lib/desk/sound';
 import { useIsMobile } from '@/lib/desk/use-mobile';
 import { RESUME } from '@/lib/desk/xp-apps';
+import { isAnimal } from '@/lib/pocket/closeups';
 import { findThing, spots, things } from '@/lib/pocket/layout';
 import { findPath } from '@/lib/pocket/path';
 import { input, player, roomCamera } from '@/lib/pocket/runtime';
@@ -40,8 +41,8 @@ const MOVE_KEYS: Record<string, readonly [number, number]> = {
   KeyD: [1, 0],
 };
 
-/** 바로 가기로 부르면 카메라가 다가간 뒤 이만큼 지나 바로 연다(ms) */
-const QUICK_OPEN = 950;
+/** 물건은 카메라가 다가가고 이만큼 지나 바로 연다(ms) */
+const OPEN_DELAY = 800;
 
 /** 앞에 있는 것에 반응하는 키 */
 const ACT_KEYS = ['Space', 'Enter', 'KeyE'];
@@ -119,12 +120,13 @@ export function PocketExperience() {
     };
   }, [arrived]);
 
-  // 바로 가기는 이미 볼 것을 고른 셈이라 다시 묻지 않는다
+  // 물건은 묻지 않고 한 번에 연다. 대화창은 동물에게만 띄운다
   useEffect(() => {
-    if (!talk?.quick || opened) return;
-    const timer = window.setTimeout(() => choose('open'), QUICK_OPEN);
+    if (!talk || opened || isAnimal(talk.id)) return;
+    const target = talk.id;
+    const timer = window.setTimeout(() => open(target), OPEN_DELAY);
     return () => window.clearTimeout(timer);
-  }, [talk, opened, choose]);
+  }, [talk, opened, open]);
 
   // 가져온 화면들은 3D 책상의 스토어로 말한다. 폰이 "모니터로"라고 하면 컴퓨터를 열고, 컴퓨터를 끄면 방으로 돌아온다
   useEffect(
@@ -150,13 +152,13 @@ export function PocketExperience() {
     if (!windows.wins.length) windows.open('projects');
   }, [opened, mobile]);
 
-  // 휴대폰에서는 프로젝트 창이 화면을 다 덮는다. 폰에서 연 창을 닫으면 빈 바탕화면을 거치지 않고 폰으로 돌아온다
+  // 휴대폰에서는 프로젝트 창이 화면을 다 덮는다. 창을 닫으면 빈 바탕화면을 거치지 않고 보던 곳(방이나 폰)으로 돌아온다
   useEffect(() => {
-    if (opened !== 'monitor' || !mobile || !phone) return;
+    if (opened !== 'monitor' || !mobile) return;
     return useWindowStore.subscribe((s) => {
       if (!s.wins.length) close();
     });
-  }, [opened, mobile, phone, close]);
+  }, [opened, mobile, close]);
 
   useEffect(() => {
     const keys = held.current;
@@ -239,7 +241,7 @@ export function PocketExperience() {
         </header>
       )}
 
-      {talk && !opened && !talk.quick && <TalkBox key={`${talk.id}-${talk.step}`} talk={talkOf(talk.id, talk.step, talk.angry)} onChoose={(choice) => choose(choice.act)} />}
+      {talk && !opened && isAnimal(talk.id) && <TalkBox key={`${talk.id}-${talk.step}`} talk={talkOf(talk.id, talk.step, talk.angry)} onChoose={(choice) => choose(choice.act)} />}
 
       {arrived && !opened && !talk && !phone && (
         <>
@@ -258,7 +260,7 @@ export function PocketExperience() {
             </p>
             <nav className="pk-menu" aria-label="바로 가기">
               {spots.map((s) => (
-                <button key={s.id} type="button" className={`pk-menu__item pk-menu__item--${s.id}`} onClick={() => press(() => approach(s.id, true))} aria-current={near === s.id}>
+                <button key={s.id} type="button" className={`pk-menu__item pk-menu__item--${s.id}`} onClick={() => press(() => approach(s.id))} aria-current={near === s.id}>
                   <span className={`pk-menu__icon pk-menu__icon--${s.id}`}>
                     <MenuIcon id={s.id} />
                   </span>

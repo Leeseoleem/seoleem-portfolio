@@ -80,7 +80,7 @@ function step(dt: number) {
   player.yaw += shortestTurn(player.yaw, target) * Math.min(1, dt * 12);
 
   if (store.heading && !player.path.length) {
-    if (near === store.heading) store.interact(store.heading, store.hurried);
+    if (near === store.heading) store.interact(store.heading);
     else store.cancelWalk();
   }
 }

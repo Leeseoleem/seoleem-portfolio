@@ -1,5 +1,5 @@
 import { MathUtils } from 'three';
-import { CUSHION_AT, RACCOON_AT, type ThingId } from './layout';
+import { CUSHION_AT, RACCOON_AT, type AnimalId, type ThingId } from './layout';
 
 /** 말을 걸었을 때 카메라가 비출 자리와 방향. w, h는 화면에 꼭 들어와야 하는 크기다 */
 interface Closeup {
@@ -24,7 +24,7 @@ const BEHIND = 1.95;
 /** 동물을 비출 때 카메라가 놓일 수 있는 방향. 벽 뒤로 넘어가지 않는다 */
 const SIDE_YAW = [-0.7, 1.35] as const;
 
-export const isAnimal = (id: ThingId) => id === 'raccoon' || id === 'chihuahua';
+export const isAnimal = (id: ThingId): id is AnimalId => id === 'raccoon' || id === 'chihuahua';
 
 /** 물건은 정해 둔 방향에서, 동물은 캐릭터와 나란히 보이는 옆쪽에서 비춘다 */
 export function closeupOf(id: ThingId, x: number, z: number): Closeup {

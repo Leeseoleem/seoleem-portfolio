@@ -7,8 +7,10 @@ export const WALL_H = 3;
 
 export type Point = readonly [x: number, z: number];
 
-/** 말을 걸 수 있는 것. 볼 것의 id는 기존 책상의 확대 대상과 같다 */
-export type ThingId = ZoomTarget | 'raccoon' | 'chihuahua';
+export type AnimalId = 'raccoon' | 'chihuahua';
+
+/** 눌러서 반응하는 것. 물건의 id는 기존 책상의 확대 대상과 같다 */
+export type ThingId = ZoomTarget | AnimalId;
 
 /** 앞에 서면 표시가 켜지고(물건은 테두리, 동물은 말풍선), 누르면 반응하는 것 */
 interface Thing<Id extends ThingId> {
