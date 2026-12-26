@@ -76,7 +76,7 @@ function step(dt: number) {
 
   // 말을 걸면 상대를 본다. 표정을 지을 때는 화면 쪽으로 돌아보고, 그 밖에는 걷던 쪽을 그대로 본다
   const facing = store.talk && findThing(store.talk.id);
-  const showing = feeling.shown !== 'plain' && !store.opened;
+  const showing = feeling.shown !== 'plain' && !feeling.company && !store.opened;
   const target = player.moving ? Math.atan2(dx, dz) : facing ? Math.atan2(facing.center[0] - player.x, facing.center[2] - player.z) : showing ? heading.yaw : player.yaw;
   player.yaw += shortestTurn(player.yaw, target) * Math.min(1, dt * 12);
 
@@ -100,7 +100,7 @@ type SparkKind = 'joy' | 'startle';
 /** 방의 가구에 비해 캐릭터를 크게 세워 표정이 읽히게 한다 */
 const SIZE = 1.4;
 
-const feeling = { mood: 'plain' as Mood, until: 0, idleSince: 0, shown: 'plain' as Mood, sparkling: false };
+const feeling = { mood: 'plain' as Mood, until: 0, idleSince: 0, shown: 'plain' as Mood, sparkling: false, company: false };
 /** 이만큼 가만히 두면 시큰둥해진다(초) */
 const BORED_AFTER = 9;
 
@@ -114,11 +114,14 @@ function feel(mood: Mood, now: number, seconds: number, sparkling = true) {
 /**
  * 지금 지을 표정을 고른다.
  * 목적지를 받으면 놀람, 너구리에게 티켓을 받으면 활짝 웃음, 자고 일어나면 활짝, 내용을 보고 나면 눈웃음, 오래 두면 시큰둥, 나머지는 기본이다.
+ * 동물 곁에서는 늘 웃는다. 놀라거나 시큰둥해지지 않는다.
  */
 function pickMood(now: number, before: Snapshot): Mood {
-  const { arrived, opened, heading: goal } = usePocketStore.getState();
+  const { arrived, opened, heading: goal, near, talk } = usePocketStore.getState();
+  const beside = talk?.id ?? near;
+  feeling.company = arrived && !opened && beside !== null && isAnimal(beside);
   if (arrived && !before.arrived) feel('happy', now, 2.2, false);
-  if (goal && goal !== before.heading) feel('surprised', now, 0.55);
+  if (goal && goal !== before.heading) feel(isAnimal(goal) ? 'smile' : 'surprised', now, 0.55);
   if (raccoon.tickets !== before.tickets) feel('happy', now, 1.8);
   if (lastPet() > before.pettedAt) feel('smile', now, PET_SECONDS);
   if (!opened && before.opened) feel('smile', now, 2.2);
@@ -128,8 +131,9 @@ function pickMood(now: number, before: Snapshot): Mood {
   before.opened = opened;
   before.heading = goal;
 
-  if (player.moving || opened || !arrived) feeling.idleSince = now;
+  if (player.moving || opened || !arrived || feeling.company) feeling.idleSince = now;
   if (now < feeling.until) return feeling.mood;
+  if (feeling.company) return 'smile';
   return now - feeling.idleSince > BORED_AFTER ? 'bored' : 'plain';
 }
 
@@ -200,7 +204,7 @@ export function Player() {
     const mood = pickMood(t, before.current);
     feeling.shown = mood;
     face.current.map = maps[mood];
-    player.focus = !player.moving && mood !== 'plain';
+    player.focus = !player.moving && mood !== 'plain' && !feeling.company;
     // 눈웃음은 고개를 갸웃하고, 시큰둥은 고개를 떨군다
     const ease = Math.min(1, delta * 10);
     head.rotation.z += ((mood === 'smile' ? 0.12 : 0) - head.rotation.z) * ease;
