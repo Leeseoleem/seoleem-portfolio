@@ -244,7 +244,7 @@ export function PocketExperience() {
         </header>
       )}
 
-      {talk && !opened && isAnimal(talk.id) && <TalkBox key={`${talk.id}-${talk.step}-${talk.petLine ?? ''}`} talk={talkOf(talk.id, talk.step, talk.angry, talk.petLine)} onChoose={(choice) => choose(choice.act)} onClose={endTalk} />}
+      {talk && !opened && isAnimal(talk.id) && <TalkBox key={`${talk.id}-${talk.step}-${talk.petLine ?? ''}`} talk={talkOf(talk.id, talk.step, talk.grudge, talk.petLine)} onChoose={(choice) => choose(choice.act)} onClose={endTalk} />}
 
       {arrived && !opened && !talk && !phone && (
         <>

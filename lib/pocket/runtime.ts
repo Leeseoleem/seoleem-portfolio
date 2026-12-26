@@ -22,7 +22,7 @@ export const roomClock = { now: 0 };
 export const raccoon = { tickets: 0, playing: false, pettedAt: -100, pets: 0, annoyedAt: -100, asleep: true };
 
 /** 치와와를 쓰다듬은 때(아직이면 아주 먼 과거)와 횟수, 너무 기뻐 날뛰기 시작한 때, 지금 화나거나 삐져 있는지, 자고 있는지 */
-export const chihuahua = { pettedAt: -100, pets: 0, thrilledAt: -100, upset: false, asleep: true };
+export const chihuahua = { pettedAt: -100, pets: 0, thrilledAt: -100, grudge: 0, soothedAt: -100, upset: false, asleep: true };
 /** 이만큼 쓰다듬으면 너구리는 ANNOYED_SECONDS 동안 몸을 말고 상대해 주지 않고, 치와와는 기뻐서 날뛴다 */
 export const PETS_MAX = 10;
 export const ANNOYED_SECONDS = 30;
@@ -61,3 +61,6 @@ export const CAMERA_YAW = 0.36;
 
 /** 지금 방 카메라가 실제로 바라보는 방향(y축). 이동 키와 돌아보는 얼굴을 화면 기준으로 맞출 때 쓴다 */
 export const heading = { yaw: CAMERA_YAW };
+
+/** 삐진 치와와가 풀릴 때까지 쓰다듬어야 하는 횟수. chihuahua.grudge가 남은 횟수다 */
+export const GRUDGE = 3;

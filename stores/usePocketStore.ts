@@ -3,15 +3,15 @@ import { FRENZY_SECONDS } from '@/lib/pocket/frenzy';
 import { findPath } from '@/lib/pocket/path';
 import { findThing, type ThingId } from '@/lib/pocket/layout';
 import { ANNOYED_SECONDS, chihuahua, lens, orbit, PETS_MAX, player, raccoon, roomClock } from '@/lib/pocket/runtime';
-import { drawPetLine, type TalkAct, type TalkStep } from '@/lib/pocket/talks';
+import { drawPetLine, drawSootheLine, type TalkAct, type TalkStep } from '@/lib/pocket/talks';
 import type { ZoomTarget } from '@/stores/useDeskStore';
 
 /** 눌러서 반응하는 중인 상대. 동물이면 대화창이 뜨고, 물건이면 카메라가 다가간 뒤 바로 열린다 */
 interface Talking {
   id: ThingId;
   step: TalkStep;
-  /** 말을 걸 때 치와와가 화나 있었는지 */
-  angry: boolean;
+  /** 말을 걸 때 치와와를 더 달래야 하던 횟수. 0이면 삐지지 않았다 */
+  grudge: number;
   /** 방금 쓰다듬고 나온 대사 */
   petLine?: string;
 }
@@ -63,12 +63,11 @@ export const usePocketStore = create<PocketState>((set, get) => ({
   },
   interact: (id) => {
     player.path = [];
-    const angry = id === 'chihuahua' && chihuahua.upset;
     const now = roomClock.now;
     const busy = (id === 'raccoon' && now - raccoon.annoyedAt < ANNOYED_SECONDS) || (id === 'chihuahua' && now - chihuahua.thrilledAt < FRENZY_SECONDS);
     if (id === 'raccoon' && !busy) raccoon.playing = true;
     Object.assign(orbit, { yaw: 0, pitch: 0 });
-    set({ talk: { id, step: busy ? 'busy' : 'start', angry }, heading: null });
+    set({ talk: { id, step: busy ? 'busy' : 'start', grudge: id === 'chihuahua' ? chihuahua.grudge : 0 }, heading: null });
   },
   choose: (act) => {
     const { talk } = get();
@@ -76,9 +75,17 @@ export const usePocketStore = create<PocketState>((set, get) => ({
     if (act === 'close') {
       set({ talk: null });
     } else {
-      // 티켓을 돌려주거나 치와와를 달래면 치와와도 화를 푼다. 너구리와 더 놀면 계속 샘낸다
+      // 티켓을 돌려주거나 치와와를 쓰다듬으면 치와와도 짖기를 그친다. 너구리와 더 놀면 계속 샘낸다
       raccoon.playing = act !== 'giveBack' && talk.id === 'raccoon';
       if (act === 'look') raccoon.tickets += 1;
+      if (act === 'pet' && talk.id === 'chihuahua' && chihuahua.grudge > 0) {
+        // 삐졌을 때는 여러 번 달래야 풀린다. 마지막에야 하트가 뜨고 웃는다
+        chihuahua.grudge -= 1;
+        chihuahua.soothedAt = roomClock.now;
+        if (!chihuahua.grudge) chihuahua.pettedAt = roomClock.now;
+        set({ talk: { ...talk, step: chihuahua.grudge ? 'soothing' : 'petted', petLine: drawSootheLine(chihuahua.grudge) } });
+        return;
+      }
       if (act === 'pet') {
         const animal = talk.id === 'raccoon' ? raccoon : chihuahua;
         animal.pets += 1;

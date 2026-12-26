@@ -22,7 +22,7 @@ import { pocketPalette } from '@/lib/pocket/palette';
 import { DOZE_SECONDS, dozeAt } from '@/lib/pocket/doze';
 import { boundAt, FRENZY_SECONDS, frenzyAt } from '@/lib/pocket/frenzy';
 import { flinchAt } from '@/lib/pocket/flinch';
-import { CAMERA_YAW, chihuahua, glance, GREET_SECONDS, heading, player, QUIET_SECONDS, raccoon, roomClock, STARTLED_SECONDS } from '@/lib/pocket/runtime';
+import { CAMERA_YAW, chihuahua, glance, GREET_SECONDS, GRUDGE, heading, player, QUIET_SECONDS, raccoon, roomClock, STARTLED_SECONDS } from '@/lib/pocket/runtime';
 import { glanceYaw, shortestTurn } from '@/lib/pocket/turn';
 import { isDogAsleep, waking } from '@/lib/pocket/waking';
 import { usePocketStore } from '@/stores/usePocketStore';
@@ -99,7 +99,7 @@ function rage(age: number): { mood: ChihuahuaMood; beat: number } {
   return { mood: 'growl', beat: 0 };
 }
 
-/** 침대 위 방석의 치와와. 웅크려 자다가 캐릭터가 다가오면 놀라 깨서 쳐다보고, 이미 깨어 있으면 웃으며 반긴다. 심심해지면 고개를 까딱이며 졸다가 다시 웅크려 잔다. 캐릭터가 너구리에게 티켓을 받으면 벌떡 일어나 짖고, 너구리가 졸기 시작하면 앉아서 뚱해 있다. 쓰다듬으면 금세 풀리고, 너무 많이 쓰다듬으면 기뻐서 빙글빙글 돌다가 헥헥거린다 */
+/** 침대 위 방석의 치와와. 웅크려 자다가 캐릭터가 다가오면 놀라 깨서 쳐다보고, 이미 깨어 있으면 웃으며 반긴다. 심심해지면 고개를 까딱이며 졸다가 다시 웅크려 잔다. 캐릭터가 너구리에게 티켓을 받으면 벌떡 일어나 짖고, 너구리가 졸기 시작하면 앉아서 뚱해 있다. 세 번은 쓰다듬어야 풀리고, 너무 많이 쓰다듬으면 기뻐서 빙글빙글 돌다가 헥헥거린다 */
 export function Chihuahua() {
   const dog = useRef<Group>(null);
   const sitting = useRef<Mesh>(null);
@@ -149,6 +149,7 @@ export function Chihuahua() {
       s.angry = raccoon.playing;
       s.since = t;
       s.glanceFrom = null;
+      if (s.angry) chihuahua.grudge = GRUDGE;
     }
     const { near: here, talk: talking } = usePocketStore.getState();
     const age = t - s.since;
@@ -266,16 +267,17 @@ export function Chihuahua() {
     swingLegs(standing.current, 0);
     // 쓰다듬으면 앉은 채로 통통 튄다
     const joy = boundAt((t - chihuahua.pettedAt) * HAPPY_HOPS);
-    // 삐진 채로 말을 걸었으면 달래 줄 때까지 풀지 않는다. 쓰다듬은 뒤로는 다시 뚱해지지 않는다
-    const waiting = talking?.id === 'chihuahua' && talking.angry && talking.step === 'start';
+    // 한번 삐지면 충분히 달래 줄 때까지 뚱해 있다
     const petted = t - chihuahua.pettedAt;
-    const content: ChihuahuaMood = petted < HAPPY_SECONDS ? 'happy' : (age < SULK_SECONDS && petted > age) || waiting ? 'sulk' : 'calm';
+    const content: ChihuahuaMood = chihuahua.grudge > 0 ? 'sulk' : petted < HAPPY_SECONDS ? 'happy' : 'calm';
     const { mood, beat }: { mood: ChihuahuaMood; beat: number } = s.angry ? rage(age) : { mood: shock < STARTLED_SECONDS && content === 'calm' ? 'startled' : content === 'calm' && (shock < STARTLED_SECONDS + BLINK || t % 3.1 < BLINK) ? 'asleep' : content, beat: 0 };
     // 화를 낼 때마다 한 번만, 대화를 마치고 멈춰 있을 때 비춘다. 걷기 시작하면 바로 놓아 준다
     if (s.angry && s.glanceFrom === null && !talking && !player.moving && age > GLANCE_AFTER) s.glanceFrom = t;
     if (glance.on && player.moving) s.glanceFrom = -GLANCE_SECONDS;
     glance.on = s.angry && s.glanceFrom !== null && t - s.glanceFrom < GLANCE_SECONDS;
     chihuahua.upset = s.angry || content === 'sulk';
+    // 달랠수록 꼬리가 슬쩍슬쩍 흔들린다
+    const eased = s.angry ? 0 : GRUDGE - chihuahua.grudge;
     const happy = mood === 'happy';
     const calm = !s.angry && (content === 'calm' || happy);
     const growling = mood === 'growl';
@@ -316,12 +318,12 @@ export function Chihuahua() {
     head.current.rotation.x += (nod - head.current.rotation.x) * snap;
     head.current.rotation.z += ((happy ? Math.sin(t * 5) * 0.13 : calm ? Math.sin(t * 0.7) * 0.1 : 0) - head.current.rotation.z) * ease;
     // 귀는 가끔 쫑긋하고, 뚱할 때 살짝, 쓰다듬으면 푹 눕는다
-    const fold = happy ? 0.42 : calm ? Math.max(0, Math.sin(t * 2.3) - 0.92) * 3 : mood === 'sulk' ? 0.16 : recoil * 0.3;
+    const fold = happy ? 0.42 : calm ? Math.max(0, Math.sin(t * 2.3) - 0.92) * 3 : mood === 'sulk' ? 0.16 + eased * 0.1 : recoil * 0.3;
     earL.current.rotation.z += (-fold - earL.current.rotation.z) * ease;
     earR.current.rotation.z += (fold - earR.current.rotation.z) * ease;
     const [tx, ty, tz] = s.angry ? chihuahuaPivots.tailStanding : chihuahuaPivots.tailSitting;
     tail.current.position.set(tx, ty, tz);
-    tail.current.rotation.z = calm ? Math.sin(t * (happy || greeting ? 18 : 4)) * (happy || greeting ? 0.6 : 0.3) : 0;
+    tail.current.rotation.z = calm ? Math.sin(t * (happy || greeting ? 18 : 4)) * (happy || greeting ? 0.6 : 0.3) : mood === 'sulk' ? Math.sin(t * 7) * eased * 0.14 : 0;
   });
 
   const material = <meshLambertMaterial map={faces.calm} vertexColors side={DoubleSide} />;

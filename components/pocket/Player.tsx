@@ -92,7 +92,7 @@ const PET_SECONDS = 2.2;
 const REACH_BED = -1.75;
 const REACH_FLOOR = -1.15;
 
-const lastPet = () => Math.max(chihuahua.pettedAt, raccoon.pettedAt);
+const lastPet = () => Math.max(chihuahua.pettedAt, chihuahua.soothedAt, raccoon.pettedAt);
 
 type SparkKind = 'joy' | 'startle';
 
@@ -191,7 +191,7 @@ export function Player() {
     legL.rotation.x = swing;
     legR.rotation.x = -swing;
     armL.rotation.x = -swing * 0.8;
-    const reach = !player.moving && t - lastPet() < PET_SECONDS ? (raccoon.pettedAt > chihuahua.pettedAt ? REACH_FLOOR : REACH_BED) + Math.sin(t * 9) * 0.28 : swing * 0.8;
+    const reach = !player.moving && t - lastPet() < PET_SECONDS ? (raccoon.pettedAt === lastPet() ? REACH_FLOOR : REACH_BED) + Math.sin(t * 9) * 0.28 : swing * 0.8;
     armR.rotation.x += (reach - armR.rotation.x) * Math.min(1, delta * 18);
     body.current.position.y = player.moving ? Math.abs(Math.sin(t * 11)) * 0.04 : 0;
 
