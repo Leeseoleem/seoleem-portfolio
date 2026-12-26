@@ -18,8 +18,8 @@ export interface Talk {
   choices: readonly Choice[];
 }
 
-/** start는 말을 건 직후, ticket은 너구리의 입에서 티켓이 나온 뒤, returned는 티켓을 돌려준 뒤, petted는 쓰다듬은 뒤다. annoyed는 치와와를 너무 많이 쓰다듬은 순간, grumpy는 아직 덜 풀렸을 때다 */
-export type TalkStep = 'start' | 'ticket' | 'returned' | 'petted' | 'annoyed' | 'grumpy';
+/** start는 말을 건 직후, ticket은 너구리의 입에서 티켓이 나온 뒤, returned는 티켓을 돌려준 뒤, petted는 쓰다듬은 뒤다. enough는 너무 많이 쓰다듬은 순간, busy는 그 뒤로 아직 진정하지 않았을 때다 */
+export type TalkStep = 'start' | 'ticket' | 'returned' | 'petted' | 'enough' | 'busy';
 
 const starts: Record<AnimalId, Talk> = {
   raccoon: {
@@ -45,14 +45,21 @@ const petted: Record<AnimalId, Talk> = {
   chihuahua: { name: '치와와', line: '치와와가 기분 좋은 듯 눈을 꼭 감는다.', choices: [{ label: '더 쓰다듬기', act: 'pet' }, { label: '그만하기', act: 'close' }] },
 };
 
-const annoyed: Talk = { name: '치와와', line: '치와와가 귀찮다는 듯 으르렁거린다…\n나중에 다시 오자.', choices: [] };
-const grumpy: Talk = { name: '치와와', line: '치와와가 여전히 귀찮아 보인다…', choices: [] };
+const enough: Record<AnimalId, Talk> = {
+  raccoon: { name: '너구리', line: '너구리가 귀찮다는 듯 몸을 둥글게 말아 버린다…\n나중에 다시 오자.', choices: [] },
+  chihuahua: { name: '치와와', line: '치와와가 기뻐서 주체하지 못한다!!!', choices: [] },
+};
+
+const busy: Record<AnimalId, Talk> = {
+  raccoon: { name: '너구리', line: '너구리가 여전히 귀찮아 보인다…', choices: [] },
+  chihuahua: { name: '치와와', line: '치와와가 흥분을 주체하지 못하는 듯하다…', choices: [] },
+};
 
 export function talkOf(id: AnimalId, step: TalkStep, angry: boolean): Talk {
   if (step === 'ticket') return ticket;
   if (step === 'returned') return returned;
   if (step === 'petted') return petted[id];
-  if (step === 'annoyed') return annoyed;
-  if (step === 'grumpy') return grumpy;
+  if (step === 'enough') return enough[id];
+  if (step === 'busy') return busy[id];
   return id === 'chihuahua' && angry ? jealous : starts[id];
 }

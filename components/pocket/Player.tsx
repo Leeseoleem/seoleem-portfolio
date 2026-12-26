@@ -117,7 +117,7 @@ function pickMood(now: number, before: Snapshot): Mood {
   if (arrived && !before.arrived) feel('happy', now, 2.2);
   if (goal && goal !== before.heading) feel('surprised', now, 0.55);
   if (raccoon.tickets !== before.tickets) feel('happy', now, 1.8);
-  if (lastPet() !== before.pettedAt) feel('smile', now, PET_SECONDS);
+  if (lastPet() > before.pettedAt) feel('smile', now, PET_SECONDS);
   if (!opened && before.opened) feel('smile', now, 2.2);
   before.arrived = arrived;
   before.tickets = raccoon.tickets;

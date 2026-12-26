@@ -6,9 +6,9 @@ import { DoubleSide, MathUtils, type Group, type Mesh, type MeshLambertMaterial 
 import { RACCOON_AT } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
 import { makeRaccoonBody, makeRaccoonCurl, makeRaccoonFaces, makeRaccoonHead, makeRaccoonTail, RACCOON_MOUTH, raccoonPivots } from '@/lib/pocket/raccoon';
-import { DOZE_SECONDS, dozeAt } from '@/lib/pocket/doze';
+import { doze, DOZE_SECONDS, dozeAt } from '@/lib/pocket/doze';
 import { flinchAt } from '@/lib/pocket/flinch';
-import { CAMERA_YAW, GREET_SECONDS, heading, player, QUIET_SECONDS, raccoon, roomClock, STARTLED_SECONDS } from '@/lib/pocket/runtime';
+import { ANNOYED_SECONDS, CAMERA_YAW, GREET_SECONDS, heading, player, QUIET_SECONDS, raccoon, roomClock, STARTLED_SECONDS } from '@/lib/pocket/runtime';
 import { glanceYaw, shortestTurn } from '@/lib/pocket/turn';
 import { makeTicket } from '@/lib/pocket/textures';
 import { usePocketStore } from '@/stores/usePocketStore';
@@ -33,11 +33,15 @@ const LIE_DOWN = 0.15;
 /** 쓰다듬으면 좋아하는 시간(초) */
 const PET_SECONDS = 2.6;
 
+/** 귀찮을 때 몸을 마는 데, 다시 펴는 데 걸리는 시간(초) */
+const CURL_UP = 0.6;
+const UNCURL = 0.9;
+
 const isAsleep = () => raccoon.asleep;
 
 type Phase = 'asleep' | 'awake' | 'drowsy';
 
-/** 러그 위에서 자는 너구리. 캐릭터가 다가오면 놀라 깨서 쳐다보고, 이미 깨어 있으면 웃어 준다. 말을 걸면 무언가 우물거리고, 입을 확인하면 티켓이 나온다. 심심해지면 고개를 까딱이며 졸다가 웅크려 잔다 */
+/** 러그 위에서 자는 너구리. 캐릭터가 다가오면 놀라 깨서 쳐다보고, 이미 깨어 있으면 웃어 준다. 말을 걸면 무언가 우물거리고, 입을 확인하면 티켓이 나온다. 너무 많이 쓰다듬으면 귀찮아서 몸을 말아 버린다. 심심해지면 고개를 까딱이며 졸다가 웅크려 잔다 */
 export function Raccoon() {
   const root = useRef<Group>(null);
   const standing = useRef<Group>(null);
@@ -82,7 +86,9 @@ export function Raccoon() {
       s.since = t;
     };
     const showing = store.talk?.id === 'raccoon';
-    if ((player.moving && distance < FAR) || showing) s.stirred = t;
+    const sulking = t - raccoon.annoyedAt;
+    const annoyed = sulking < ANNOYED_SECONDS;
+    if ((player.moving && distance < FAR) || showing || annoyed) s.stirred = t;
     if (s.tickets !== raccoon.tickets) {
       s.tickets = raccoon.tickets;
       s.ticketFrom = t;
@@ -115,12 +121,13 @@ export function Raccoon() {
     // 입에 든 것을 확인하기 전까지 오물오물 씹는다
     const chewing = showing && store.talk?.step === 'start' && shock > STARTLED_SECONDS;
     const chew = chewing ? (1 - Math.cos(t * 11)) / 2 : 0;
-    mouth.current.visible = up && (chewing || shock < STARTLED_SECONDS);
+    mouth.current.visible = up && !annoyed && (chewing || shock < STARTLED_SECONDS);
     mouth.current.scale.set(chewing ? 1.15 - chew * 0.3 : 1, chewing ? 0.25 + chew * 0.6 : 1, 1);
     mouth.current.position.x = RACCOON_MOUTH[0] + (chewing ? Math.sin(t * 5.5) * 0.014 : 0);
-    if (s.phase === 'drowsy') {
-      const { shut, nod, curl: k } = dozeAt(age);
-      face.current.map = shut ? faces.asleep : faces.sleepy;
+    if (s.phase === 'drowsy' || annoyed) {
+      const { shut, nod } = dozeAt(annoyed ? 0 : age);
+      const k = annoyed ? MathUtils.smootherstep(sulking, 0, CURL_UP) * (1 - MathUtils.smootherstep(sulking, ANNOYED_SECONDS - UNCURL, ANNOYED_SECONDS)) : doze.curl;
+      face.current.map = annoyed ? faces.annoyed : shut ? faces.asleep : faces.sleepy;
       joy.current.visible = ticket.current.visible = false;
       // 흥미를 잃고 앞으로 돌아앉아 졸다가, 다리를 접고 앞발 위로 머리를 내려놓는다
       standing.current.rotation.y += shortestTurn(standing.current.rotation.y, CAMERA_YAW) * Math.min(1, delta * 4);
@@ -139,7 +146,8 @@ export function Raccoon() {
       // 몸이 내려앉는 동안 안쪽에서 둥글게 만 등이 부풀어 자리를 바꾼다
       curled.current.visible = k > 0.25;
       sleeper.current.visible = false;
-      curl.current.scale.setScalar(0.55 + MathUtils.smoothstep(k, 0.25, 0.95) * 0.45);
+      const grow = 0.55 + MathUtils.smoothstep(k, 0.25, 0.95) * 0.45;
+      curl.current.scale.set(grow, grow * (1 + Math.sin(t * 1.8) * 0.025 * k), grow);
     } else if (up) {
       standing.current.visible = body.current.visible = tail.current.visible = true;
       curled.current.visible = false;

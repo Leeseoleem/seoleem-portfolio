@@ -145,7 +145,7 @@ export function makeRaccoonCurl() {
   return faces.build([0, 0, 0]);
 }
 
-export type RaccoonMood = 'awake' | 'startled' | 'glad' | 'sleepy' | 'asleep';
+export type RaccoonMood = 'awake' | 'startled' | 'glad' | 'sleepy' | 'annoyed' | 'asleep';
 
 /** 그림 원본을 네 배로 키워 잰 좌표의 눈금. 가운데가 432, 발바닥이 915다 */
 const RULER = 1 / 880;
@@ -203,6 +203,14 @@ function makeFace(mood: RaccoonMood) {
           ctx.lineTo(s * 208, 426);
           ctx.stroke();
         }
+      } else if (mood === 'annoyed') {
+        // 눈을 일자로 감고 못 본 체한다
+        ctx.strokeStyle = c.lid;
+        ctx.lineWidth = 22;
+        ctx.beginPath();
+        ctx.moveTo(s * 112, 412);
+        ctx.lineTo(s * 226, 412);
+        ctx.stroke();
       } else {
         ctx.strokeStyle = c.lid;
         ctx.lineWidth = 17;
@@ -227,5 +235,6 @@ export const makeRaccoonFaces = (): Record<RaccoonMood, CanvasTexture> => ({
   startled: makeFace('startled'),
   glad: makeFace('glad'),
   sleepy: makeFace('sleepy'),
+  annoyed: makeFace('annoyed'),
   asleep: makeFace('asleep'),
 });

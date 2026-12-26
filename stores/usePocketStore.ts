@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { FRENZY_SECONDS } from '@/lib/pocket/frenzy';
 import { findPath } from '@/lib/pocket/path';
 import { findThing, type ThingId } from '@/lib/pocket/layout';
 import { ANNOYED_SECONDS, chihuahua, lens, orbit, PETS_MAX, player, raccoon, roomClock } from '@/lib/pocket/runtime';
@@ -61,10 +62,11 @@ export const usePocketStore = create<PocketState>((set, get) => ({
   interact: (id) => {
     player.path = [];
     const angry = id === 'chihuahua' && chihuahua.upset;
-    const grumpy = id === 'chihuahua' && roomClock.now < chihuahua.annoyedUntil;
-    if (id === 'raccoon') raccoon.playing = true;
+    const now = roomClock.now;
+    const busy = (id === 'raccoon' && now - raccoon.annoyedAt < ANNOYED_SECONDS) || (id === 'chihuahua' && now - chihuahua.thrilledAt < FRENZY_SECONDS);
+    if (id === 'raccoon' && !busy) raccoon.playing = true;
     Object.assign(orbit, { yaw: 0, pitch: 0 });
-    set({ talk: { id, step: grumpy ? 'grumpy' : 'start', angry }, heading: null });
+    set({ talk: { id, step: busy ? 'busy' : 'start', angry }, heading: null });
   },
   choose: (act) => {
     const { talk } = get();
@@ -75,15 +77,24 @@ export const usePocketStore = create<PocketState>((set, get) => ({
       // 티켓을 돌려주거나 치와와를 달래면 치와와도 화를 푼다. 너구리와 더 놀면 계속 샘낸다
       raccoon.playing = act !== 'giveBack' && talk.id === 'raccoon';
       if (act === 'look') raccoon.tickets += 1;
-      if (act === 'pet' && talk.id === 'chihuahua') {
-        chihuahua.pets += 1;
-        if (chihuahua.pets >= PETS_MAX) {
-          Object.assign(chihuahua, { pets: 0, annoyedUntil: roomClock.now + ANNOYED_SECONDS, pettedAt: -100 });
-          set({ talk: { ...talk, step: 'annoyed' } });
+      if (act === 'pet') {
+        const animal = talk.id === 'raccoon' ? raccoon : chihuahua;
+        animal.pets += 1;
+        if (animal.pets >= PETS_MAX) {
+          animal.pets = 0;
+          if (talk.id === 'raccoon') {
+            raccoon.annoyedAt = roomClock.now;
+            raccoon.playing = false;
+            // 떠 있던 하트를 바로 거둔다
+            raccoon.pettedAt = -100;
+          } else {
+            chihuahua.pettedAt = chihuahua.thrilledAt = roomClock.now;
+          }
+          set({ talk: { ...talk, step: 'enough' } });
           return;
         }
+        animal.pettedAt = roomClock.now;
       }
-      if (act === 'pet') (talk.id === 'raccoon' ? raccoon : chihuahua).pettedAt = roomClock.now;
       set({ talk: { ...talk, step: act === 'pet' ? 'petted' : act === 'look' ? 'ticket' : 'returned' } });
     }
   },
