@@ -66,9 +66,9 @@ export function PhoneScreen() {
         <p className="card__eyebrow">seoleem</p>
         <p className="card__title">Frontend Developer</p>
         <p className="card__body">
-          화면에서 문제가 드러나면 데이터와 처리 흐름을 살펴 원인을 찾습니다.
+          기능을 개발할 때는 기존 코드와 API의 활용 가능성을 먼저 검토합니다.
           <br />
-          기능 구현에 그치지 않고, 요구사항을 충족하는지 검증하는 것까지 개발의 범위로 생각합니다.
+          사용자 요청을 바탕으로 개선 방향을 구체화하고, 이를 기능 확장과 구조 개선으로 연결해 왔습니다.
         </p>
         <div className="card__meta">
           <span>React</span>

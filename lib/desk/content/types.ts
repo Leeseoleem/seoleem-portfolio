@@ -53,17 +53,22 @@ export interface DiagramPage {
   ascii: string;
 }
 
-/** 문제 → 결정 → 판단 근거 → 결과. 이후 기준은 웹에서 생략한다 */
+/** 사례 안의 한 칸. 제목은 사례마다 다르다 */
+export interface CasePart {
+  label: string;
+  text: string;
+}
+
+/** 문제에서 결과까지 한 사례를 칸으로 나눠 보여 준다 */
 export interface CasePage {
   kind: 'case';
   /** 하단 탐색에 보이는 짧은 이름 */
   title: string;
   /** 본문 위에 놓이는 제목 */
   heading: string;
-  problem: string;
-  decision: string;
-  reasoning: string;
-  result: string;
+  parts: CasePart[];
+  /** 칸 아래에 붙는 근거 수치 한 줄. 없어도 된다 */
+  note?: string;
 }
 
 export type ProjectPage = IntroPage | OverviewPage | DiagramPage | CasePage;
