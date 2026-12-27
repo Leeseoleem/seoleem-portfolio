@@ -1,13 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { DoubleSide, MathUtils, type Group, type Mesh, type MeshLambertMaterial } from 'three';
 import { RACCOON_AT } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
 import {
   makeRaccoonBody,
-  makeRaccoonCheek,
   makeRaccoonCurl,
   makeRaccoonFaces,
   makeRaccoonHead,
@@ -15,8 +14,8 @@ import {
   makeRaccoonMouth,
   makeRaccoonTail,
   makeRaccoonTicket,
-  RACCOON_CHEEK,
   RACCOON_MOUTH,
+  RACCOON_MUNCH,
   RACCOON_NOSE,
   raccoonPivots,
 } from '@/lib/pocket/raccoon';
@@ -53,7 +52,8 @@ const UNCURL = 0.9;
 
 const isAsleep = () => raccoon.asleep;
 
-const SIDES = [1, -1] as const;
+/** 우물거리는 빠르기. 두 번 씹는 동안 턱이 왼쪽과 오른쪽을 한 번씩 오간다 */
+const MUNCH_SPEED = 10;
 
 type Phase = 'asleep' | 'awake' | 'drowsy';
 
@@ -71,12 +71,11 @@ export function Raccoon() {
   const sleeper = useRef<Mesh>(null);
   const mouth = useRef<Mesh>(null);
   const gasp = useRef<Mesh>(null);
-  const cheeks = useRef<(Mesh | null)[]>([]);
   const body = useRef<Mesh>(null);
   const state = useRef({ phase: 'asleep' as Phase, since: -10, stirred: 0, tickets: raccoon.tickets, ticketFrom: -10, startledAt: -10, greetedAt: -10, wasNear: false });
 
   const geometry = useMemo(
-    () => ({ head: makeRaccoonHead(), body: makeRaccoonBody(), tail: makeRaccoonTail(), curl: makeRaccoonCurl(), mouth: makeRaccoonMouth(), gasp: makeRaccoonGasp(), cheeks: [makeRaccoonCheek(1), makeRaccoonCheek(-1)], ticket: makeRaccoonTicket() }),
+    () => ({ head: makeRaccoonHead(), body: makeRaccoonBody(), tail: makeRaccoonTail(), curl: makeRaccoonCurl(), mouth: makeRaccoonMouth(), gasp: makeRaccoonGasp(), ticket: makeRaccoonTicket() }),
     [],
   );
   const faces = useMemo(() => makeRaccoonFaces(), []);
@@ -85,11 +84,17 @@ export function Raccoon() {
     () => () => {
       raccoon.playing = false;
       ticketMap.dispose();
-      for (const g of Object.values(geometry).flat()) g.dispose();
+      for (const g of Object.values(geometry)) g.dispose();
       for (const map of Object.values(faces)) map.dispose();
     },
     [geometry, faces, ticketMap],
   );
+
+  // 턱의 움직임은 그리기 전에 머리마다 준비해 둔다. 자는 머리도 같은 도형을 쓴다
+  useLayoutEffect(() => {
+    head.current?.updateMorphTargets();
+    sleeper.current?.updateMorphTargets();
+  }, [geometry]);
 
   useFrame((_, delta) => {
     if (!root.current || !standing.current || !curled.current || !head.current || !face.current || !tail.current || !curl.current || !joy.current || !ticket.current || !sleeper.current || !mouth.current || !gasp.current || !body.current) return;
@@ -138,21 +143,20 @@ export function Raccoon() {
 
     // 입에 든 것을 확인하기 전까지 오물오물 씹는다
     const chewing = showing && store.talk?.step === 'start' && shock > STARTLED_SECONDS;
-    const chew = chewing ? (1 - Math.cos(t * 11)) / 2 : 0;
+    const chew = chewing ? (1 - Math.cos(t * MUNCH_SPEED)) / 2 : 0;
+    const grind = chewing ? Math.sin((t * MUNCH_SPEED) / 2) : 0;
     const holding = up && !annoyed && showing && store.talk?.step === 'ticket';
     // 다문 입을 오물오물 옆으로 비비며 씹고, 놀라면 작게 벌어진다. 티켓은 넓게 다문 입으로 문다
     gasp.current.visible = up && !annoyed && shock < STARTLED_SECONDS;
     mouth.current.visible = !gasp.current.visible;
-    mouth.current.position.x = RACCOON_MOUTH[0] + (chewing ? Math.sin(t * 5.5) * 0.012 : 0);
-    mouth.current.scale.set(holding ? 2.2 : 1 - chew * 0.3, 1 + chew * 0.35, 1);
-    // 입에 든 것이 양 볼을 오가며 불룩해진다
-    const rolling = Math.sin(t * 2.2);
-    const bulge = chewing ? MathUtils.smoothstep(Math.abs(rolling), 0.15, 0.7) * (1.05 + chew * 0.2) : 0;
-    for (const [i, side] of SIDES.entries()) {
-      const cheek = cheeks.current[i];
-      if (!cheek) continue;
-      cheek.visible = bulge > 0.02 && Math.sign(rolling) === side;
-      cheek.scale.setScalar(Math.max(0.01, bulge));
+    mouth.current.position.x = RACCOON_MOUTH[0] + grind * RACCOON_MUNCH[0];
+    mouth.current.position.y = RACCOON_MOUTH[1] - chew * RACCOON_MUNCH[1];
+    mouth.current.scale.set(holding ? 2.2 : 1 - chew * 0.25, 1 + chew * 0.2, 1);
+    // 입에 든 것을 씹느라 턱이 둥글게 돈다
+    const jaw = head.current.morphTargetInfluences;
+    if (jaw) {
+      jaw[0] = chew;
+      jaw[1] = grind;
     }
     if (s.phase === 'drowsy' || annoyed) {
       const { eyes, nod } = dozeAt(annoyed ? 0 : age);
@@ -200,10 +204,10 @@ export function Raccoon() {
       // 웃는 것은 쓰다듬을 때와 반길 때뿐이다. 평소에는 가끔 눈을 깜빡이며 빤히 본다
       face.current.map = petted || greeting ? faces.glad : startled ? faces.startled : shock < STARTLED_SECONDS + BLINK || t % 3.4 < BLINK ? faces.asleep : faces.awake;
       joy.current.visible = startled && !petted;
-      head.current.scale.set(1 + chew * 0.035, 1 - chew * 0.035, 1);
+      head.current.scale.set(1 + chew * 0.02, 1 - chew * 0.02, 1);
       head.current.rotation.x = -0.16 + chew * 0.05 - recoil * 0.2 + (startled ? 0 : Math.sin(t * 2.2) * 0.02);
       head.current.rotation.y = 0;
-      head.current.rotation.z = petted ? Math.sin(t * 5) * 0.15 : greeting ? Math.sin(t * 4) * 0.07 : shake * 0.03;
+      head.current.rotation.z = petted ? Math.sin(t * 5) * 0.15 : greeting ? Math.sin(t * 4) * 0.07 : shake * 0.03 + grind * 0.025;
       tail.current.rotation.y = petted || greeting ? Math.sin(t * 12) * 0.4 : startled ? 0 : Math.sin(t * 2.4) * 0.16;
     } else {
       standing.current.visible = false;
@@ -235,19 +239,6 @@ export function Raccoon() {
           <mesh ref={gasp} geometry={geometry.gasp} position={RACCOON_MOUTH} visible={false}>
             {material}
           </mesh>
-          {SIDES.map((side, i) => (
-            <mesh
-              key={side}
-              ref={(mesh) => {
-                cheeks.current[i] = mesh;
-              }}
-              geometry={geometry.cheeks[i]}
-              position={[RACCOON_CHEEK[0] * side, RACCOON_CHEEK[1], RACCOON_CHEEK[2]]}
-              visible={false}
-            >
-              {material}
-            </mesh>
-          ))}
           <mesh ref={ticket} geometry={geometry.ticket} position={RACCOON_MOUTH} visible={false}>
             <meshBasicMaterial map={ticketMap} alphaTest={0.5} side={DoubleSide} />
           </mesh>

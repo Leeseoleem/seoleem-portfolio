@@ -19,9 +19,8 @@ export const raccoonPivots = {
   tail: [0, 0.3, -0.42],
 } as const satisfies Record<string, V>;
 
-/** 입 선의 자리와, 볼 안의 먹을 것이 불룩해지는 자리. 모두 머리 관절에서 잰 값이다 */
+/** 입 선의 자리. 머리 관절에서 잰 값이다 */
 export const RACCOON_MOUTH: V = [0, 0.106, 0.515];
-export const RACCOON_CHEEK: V = [0.232, 0.078, 0.245];
 
 /** 코끝. 머리 관절에서 잰 값이다 */
 export const RACCOON_NOSE: V = [0, 0.183, 0.55];
@@ -60,6 +59,18 @@ const muzzleRows = [
 ];
 const MUZZLE_COLUMNS = 8;
 
+/** 우물거릴 때 턱이 내려가고, 옆으로 비벼지는 폭 */
+const MUNCH_DOWN = 0.026;
+const MUNCH_SIDE = 0.026;
+/** 우물거리는 움직임을 따라가는 정도. 코는 그대로 두고 턱으로 갈수록 크게, 얼굴에 박힌 밑동에서는 0이 된다 */
+const munchWeight = (y: number, z: number) => MathUtils.smoothstep(-y, -0.45, -0.36) * MathUtils.smoothstep(z, 0.26, 0.4);
+/** 입 선이 턱과 함께 움직이는 거리. 차례로 옆, 아래다 */
+export const RACCOON_MUNCH = (() => {
+  const k = munchWeight(RACCOON_MOUTH[1] + raccoonPivots.head[1], RACCOON_MOUTH[2] + raccoonPivots.head[2]);
+  return [MUNCH_SIDE * k, MUNCH_DOWN * k] as const;
+})();
+
+/** morph target 두 개를 담는다. 차례로 턱을 내린 모양과 옆으로 비빈 모양이다 */
 export function makeRaccoonHead() {
   const faces = skull();
   const host = faces.surface();
@@ -113,7 +124,18 @@ export function makeRaccoonHead() {
   const half = (points: V[]): V[] => [...points, ...points.slice(0, -1).reverse().map((p) => mirror(p, -1))];
   const nose = (z: number, k: number): V[] => half([[0.036 * k, 0.483 + 0.033 * k, z], [0.054 * k, 0.483, z], [0.036 * k, 0.483 - 0.033 * k, z], [0, 0.483 - 0.034 * k, z]]);
   faces.band(c.nose, nose(0.42, 1.12), nose(0.468, 1.08)).band(c.nose, nose(0.468, 1.08), nose(0.484, 0.7)).poly(c.nose, nose(0.484, 0.7));
-  return faces.build(raccoonPivots.head);
+  const geometry = faces.build(raccoonPivots.head);
+  const position = geometry.getAttribute('position');
+  const down: number[] = [];
+  const side: number[] = [];
+  for (let i = 0; i < position.count; i++) {
+    const k = munchWeight(position.getY(i) + raccoonPivots.head[1], position.getZ(i) + raccoonPivots.head[2]);
+    down.push(position.getX(i) * 0.1 * k, -MUNCH_DOWN * k, 0);
+    side.push(MUNCH_SIDE * k, 0, 0);
+  }
+  geometry.morphAttributes.position = [down, side].map((moved) => new Float32BufferAttribute(moved, 3));
+  geometry.morphTargetsRelative = true;
+  return geometry;
 }
 
 /** 다문 입. 주둥이에 옅게 그은 짧은 선이고, 양 끝이 살짝 올라간다. 원점은 선의 가운데다 */
@@ -133,30 +155,6 @@ export function makeRaccoonGasp() {
   const faces = new Faces();
   faces.poly(c.mouth, Array.from({ length: 12 }, (_, i): V => [Math.cos((i / 6) * Math.PI) * 0.019, Math.sin((i / 6) * Math.PI) * 0.023 - 0.006, 0.004 + Math.sin((i / 6) * Math.PI) * 0.006]));
   return faces.build([0, 0, 0]);
-}
-
-/** 우물거릴 때 한쪽 볼을 불룩하게 만드는 덩이. 얼굴 무늬를 그대로 이어 입어 살이 부푼 것처럼 보인다 */
-export function makeRaccoonCheek(s: number) {
-  const faces = new Faces();
-  const [cx, cy, cz] = RACCOON_CHEEK.map((v, i) => v + raccoonPivots.head[i]);
-  const loops = [-0.8, -0.45, 0, 0.45, 0.8].map((h) => {
-    const wide = Math.sqrt(1 - h * h);
-    return Array.from({ length: 10 }, (_, i): V => {
-      const a = (i / 10) * Math.PI * 2;
-      return mirror([cx + Math.sin(a) * wide * 0.1, cy + h * 0.082, cz + Math.cos(a) * wide * 0.092], s);
-    });
-  });
-  // 얼굴에 닿는 가장자리는 명암을 이어 경계가 보이지 않게 한다
-  faces.join(
-    skull().surface(),
-    0.045,
-    () => {
-      for (let j = 0; j < loops.length - 1; j++) faces.band('#ffffff', loops[j], loops[j + 1], true, faceUv);
-      faces.poly('#ffffff', loops[0], faceUv).poly('#ffffff', loops[loops.length - 1], faceUv);
-    },
-    'shade',
-  );
-  return faces.build([cx * s, cy, cz]);
 }
 
 /** 티켓 너비의 절반과, 늘어진 종이가 옆으로 기우는 각도 */
