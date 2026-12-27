@@ -653,7 +653,6 @@
   position: absolute;
   top: calc(var(--space-5) * -1);
   left: calc(var(--space-5) + var(--space-3));
-  transform: rotate(-2deg);
 }
 
 .pk-talk__line {
