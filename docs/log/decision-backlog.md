@@ -56,6 +56,7 @@
 
 ### B05. 이력서 PDF 갱신 절차
 - 상태: 열림
+- 갱신 기록: 2026-12-27 최종본 4장으로 교체. 받은 HTML에서 전화번호 줄만 빼고 다시 인쇄했다(Chromium, A4, 배율 0.9, 위아래 여백 14mm, 본문 좌우 56px). `RESUME.pages: 4`, `page-5.webp` 삭제.
 - 갱신 기록: 2026-10-23 (`feat/content-sync`) 연락처 제외본 5장으로 교체. `public/resume.pdf`, `public/resume/page-1~5.webp`(144dpi, 폭 1192), `RESUME.pages: 5`. 남은 `page-6.webp`는 삭제. 아직 수동 절차다.
 - 등록: 2026-09-06 / 출처: `feat/content`
 - 내용: 사이트의 이력서는 연락처(전화번호)를 뺀 공개용 PDF다. 원본과 공개용 두 벌을 유지한다. 서류 뷰어는 PDF를 직접 그리지 않고 `public/resume/page-N.webp`를 쓴다.
