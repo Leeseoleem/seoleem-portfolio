@@ -18,7 +18,7 @@ import { useDeskStore } from '@/stores/useDeskStore';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { talkOf } from '@/lib/pocket/talks';
 import { GamePad } from './GamePad';
-import { MenuIcon } from './MenuIcon';
+import { MenuIcon, Tile } from './MenuIcon';
 import { PocketPanel } from './PocketPanel';
 import { PocketPhone } from './PocketPhone';
 import { Portrait } from './Portrait';
@@ -178,7 +178,8 @@ export function PocketExperience() {
     };
     if (!arrived || opened || talk || phone) {
       release();
-      if (!opened) return;
+      // 폰은 안에서 연 앱부터 닫아야 해서 Esc를 스스로 듣는다
+      if (!opened || opened === 'phone') return;
       const onEscape = (e: KeyboardEvent) => {
         if (e.key === 'Escape') close();
       };
@@ -237,9 +238,13 @@ export function PocketExperience() {
             <span className="pk-me__icon">
               <Portrait />
             </span>
-            <span className="pk-me__name">seoleem</span>
+            <span className="pk-me__name">
+              seoleem
+              <small>Frontend Developer</small>
+            </span>
           </button>
           <a className="pk-btn" href={RESUME.href} download={RESUME.filename}>
+            <MenuIcon id="download" />
             이력서 받기
           </a>
         </header>
@@ -259,15 +264,20 @@ export function PocketExperience() {
               ) : touch ? (
                 '십자 키로 걸어 보세요'
               ) : (
-                '방향키나 WASD로 걸어 보세요'
+                <>
+                  {['W', 'A', 'S', 'D'].map((key) => (
+                    <kbd key={key} className="pk-cap">
+                      {key}
+                    </kbd>
+                  ))}
+                  <span>키로 걸어 보세요</span>
+                </>
               )}
             </p>
             <nav className="pk-menu" aria-label="바로 가기">
               {spots.map((s) => (
-                <button key={s.id} type="button" className={`pk-menu__item pk-menu__item--${s.id}`} onClick={() => press(() => approach(s.id))} aria-current={near === s.id}>
-                  <span className={`pk-menu__icon pk-menu__icon--${s.id}`}>
-                    <MenuIcon id={s.id} />
-                  </span>
+                <button key={s.id} type="button" className={`pk-menu__item pk-tone--${s.id}`} onClick={() => press(() => approach(s.id))} aria-current={near === s.id}>
+                  <Tile id={s.id} />
                   {s.label}
                 </button>
               ))}
@@ -277,10 +287,12 @@ export function PocketExperience() {
         </>
       )}
 
-      {phone && !opened && (
+      {(opened === 'phone' || (phone && !opened)) && (
         <PocketPhone
+          key={opened ?? 'me'}
           touch={touch}
-          onClose={closePhone}
+          start={opened === 'phone' ? 'contact' : undefined}
+          onClose={opened === 'phone' ? () => press(close) : closePhone}
           onOpen={(target, project) =>
             press(() => {
               const windows = useWindowStore.getState();
@@ -294,7 +306,7 @@ export function PocketExperience() {
         />
       )}
 
-      {opened && <PocketPanel key={opened} id={opened} onClose={() => press(close)} />}
+      {opened && opened !== 'phone' && <PocketPanel key={opened} id={opened} onClose={() => press(close)} />}
       {crashed && <ErrorScreen code="webgl" />}
     </main>
   );

@@ -7,63 +7,60 @@ import { projectContents } from '@/lib/desk/content/projects';
 import { links, projectLinks } from '@/lib/desk/links';
 import { RESUME } from '@/lib/desk/xp-apps';
 import type { ZoomTarget } from '@/stores/useDeskStore';
-import { MenuIcon } from './MenuIcon';
+import { MenuIcon, Tile, type IconName } from './MenuIcon';
 import { Portrait } from './Portrait';
 
 type AppId = 'about' | 'projects' | 'resume' | 'contact' | 'help';
 
-const apps: readonly { id: AppId | 'design'; label: string; icon: ReactNode }[] = [
-  { id: 'about', label: '소개', icon: <Glyph d="M12 3.2a4.6 4.6 0 1 1 0 9.2 4.6 4.6 0 0 1 0-9.2Zm0 10.8c4.7 0 8 2.3 8 5.2 0 1-.8 1.8-1.8 1.8H5.8A1.8 1.8 0 0 1 4 19.2C4 16.3 7.3 14 12 14Z" /> },
-  { id: 'projects', label: '프로젝트', icon: <MenuIcon id="monitor" /> },
-  { id: 'design', label: '디자인', icon: <MenuIcon id="notebook" /> },
-  { id: 'resume', label: '이력서', icon: <MenuIcon id="docs" /> },
-  { id: 'contact', label: '연락처', icon: <MenuIcon id="phone" /> },
-  { id: 'help', label: '조작법', icon: <span aria-hidden="true">?</span> },
+const apps: readonly { id: AppId | 'design'; label: string; icon: IconName }[] = [
+  { id: 'about', label: '소개', icon: 'about' },
+  { id: 'projects', label: '프로젝트', icon: 'monitor' },
+  { id: 'design', label: '디자인', icon: 'notebook' },
+  { id: 'resume', label: '이력서', icon: 'docs' },
+  { id: 'contact', label: '연락처', icon: 'phone' },
+  { id: 'help', label: '조작법', icon: 'help' },
 ];
 
-const contacts = [
-  { label: '이메일', value: links.email.replace('mailto:', ''), href: links.email },
-  { label: 'GitHub', value: '코드 보기', href: links.github },
-  { label: 'velog', value: '글 보기', href: links.velog },
-  { label: 'LinkedIn', value: '프로필 보기', href: links.linkedin },
+const contacts: readonly { label: string; value: string; href: string; icon: IconName }[] = [
+  { label: '이메일', value: links.email.replace('mailto:', ''), href: links.email, icon: 'phone' },
+  { label: 'GitHub', value: '코드 보기', href: links.github, icon: 'github' },
+  { label: 'velog', value: '글 보기', href: links.velog, icon: 'velog' },
+  { label: 'LinkedIn', value: '프로필 보기', href: links.linkedin, icon: 'linkedin' },
 ];
 
-const controls = {
+/** 할 일과 그때 누르는 것들. 누르는 것은 하나씩 키 모양으로 그린다 */
+const controls: Record<'keyboard' | 'touch', readonly (readonly [string, readonly string[]])[]> = {
   keyboard: [
-    ['걷기', 'WASD, 방향키, 바닥 클릭'],
-    ['보기, 말 걸기', 'Space, Enter, 물건 클릭'],
-    ['시점 돌리기', '누른 채 끌기'],
-    ['확대, 축소', '마우스 휠'],
-    ['닫기', 'Esc'],
+    ['걷기', ['WASD', '방향키', '바닥 클릭']],
+    ['보기, 말 걸기', ['Space', 'Enter', '클릭']],
+    ['시점 돌리기', ['누른 채 끌기']],
+    ['확대, 축소', ['마우스 휠']],
+    ['닫기', ['Esc']],
   ],
   touch: [
-    ['걷기', '십자 키, 바닥 터치'],
-    ['보기, 말 걸기', 'A, 물건 터치'],
-    ['시점 돌리기', '한 손가락으로 끌기'],
-    ['확대, 축소', '두 손가락'],
-    ['처음 시점', 'B'],
+    ['걷기', ['십자 키', '바닥 터치']],
+    ['보기, 말 걸기', ['A', '터치']],
+    ['시점 돌리기', ['한 손가락으로 끌기']],
+    ['확대, 축소', ['두 손가락']],
+    ['처음 시점', ['B']],
   ],
-} as const;
-
-function Glyph({ d }: { d: string }) {
-  return (
-    <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
-      <path d={d} />
-    </svg>
-  );
-}
+};
 
 interface PocketPhoneProps {
   touch: boolean;
+  /** 처음부터 열어 둘 앱. 없으면 첫 화면이다 */
+  start?: AppId;
   onClose: () => void;
   /** 방의 물건 화면을 연다. 프로젝트를 고르면 컴퓨터에 그 창을 띄운다 */
   onOpen: (target: ZoomTarget, project?: string) => void;
 }
 
 /** 이름 단추를 누르면 나오는 폰. 방을 돌아다니지 않고도 소개부터 연락처까지 골라 볼 수 있다 */
-export function PocketPhone({ touch, onClose, onOpen }: PocketPhoneProps) {
+export function PocketPhone({ touch, start, onClose, onOpen }: PocketPhoneProps) {
   const { time } = useClock();
-  const [app, setApp] = useState<AppId | null>(null);
+  const [app, setApp] = useState<AppId | null>(start ?? null);
+  // 방에서 바로 연 앱은 첫 화면을 거치지 않고 한 번에 닫는다
+  const nested = app !== null && app !== start;
   const shell = useRef<HTMLElement>(null);
 
   // 화면이 바뀔 때마다 그 화면의 첫 단추로 초점을 옮긴다
@@ -74,12 +71,12 @@ export function PocketPhone({ touch, onClose, onOpen }: PocketPhoneProps) {
   useEffect(() => {
     const onEscape = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (app) setApp(null);
+      if (nested) setApp(null);
       else onClose();
     };
     window.addEventListener('keydown', onEscape);
     return () => window.removeEventListener('keydown', onEscape);
-  }, [app, onClose]);
+  }, [nested, onClose]);
 
   const pages: Record<AppId, ReactNode> = {
     about: (
@@ -99,7 +96,10 @@ export function PocketPhone({ touch, onClose, onOpen }: PocketPhoneProps) {
               <div className="pk-app__head">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`/icons/${project.id}.png`} alt="" />
-                <h3>{project.name}</h3>
+                <h3>
+                  {project.name}
+                  <small>{project.tagline}</small>
+                </h3>
               </div>
               <p>{intro?.summary}</p>
               <div className="pk-app__acts">
@@ -120,6 +120,7 @@ export function PocketPhone({ touch, onClose, onOpen }: PocketPhoneProps) {
     resume: (
       <>
         <a className="pk-chip pk-chip--on pk-app__wide" href={RESUME.href} download={RESUME.filename}>
+          <MenuIcon id="download" />
           PDF로 받기
         </a>
         {Array.from({ length: RESUME.pages }, (_, i) => (
@@ -130,11 +131,15 @@ export function PocketPhone({ touch, onClose, onOpen }: PocketPhoneProps) {
     ),
     contact: (
       <ul className="pk-app__list">
-        {contacts.map(({ label, value, href }) => (
+        {contacts.map(({ label, value, href, icon }) => (
           <li key={label}>
             <a className="pk-app__row" href={href} target={href.startsWith('mailto:') ? undefined : '_blank'} rel="noopener noreferrer">
-              <strong>{label}</strong>
-              <span>{value}</span>
+              <Tile id={icon} />
+              <span className="pk-app__what">
+                <strong>{label}</strong>
+                <small>{value}</small>
+              </span>
+              <MenuIcon id="next" />
             </a>
           </li>
         ))}
@@ -142,17 +147,24 @@ export function PocketPhone({ touch, onClose, onOpen }: PocketPhoneProps) {
     ),
     help: (
       <dl className="pk-app__list">
-        {controls[touch ? 'touch' : 'keyboard'].map(([what, how]) => (
+        {controls[touch ? 'touch' : 'keyboard'].map(([what, keys]) => (
           <div key={what} className="pk-app__row">
             <dt>{what}</dt>
-            <dd>{how}</dd>
+            <dd>
+              {keys.map((key) => (
+                <kbd key={key} className="pk-cap">
+                  {key}
+                </kbd>
+              ))}
+            </dd>
           </div>
         ))}
       </dl>
     ),
   };
 
-  const title = apps.find((a) => a.id === app)?.label;
+  const current = apps.find((a) => a.id === app);
+  const title = current?.label;
   return (
     <div className="pk-phone" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <section ref={shell} className="pk-phone__case" role="dialog" aria-modal="true" aria-label="seoleem 폰">
@@ -160,16 +172,16 @@ export function PocketPhone({ touch, onClose, onOpen }: PocketPhoneProps) {
           <i className="pk-phone__lens" />
           <i className="pk-phone__slot" />
         </div>
-        <div className="pk-phone__screen">
+        <div className={`pk-phone__screen${current ? ` pk-phone__screen--app pk-tone--${current.icon}` : ''}`}>
           <p className="pk-phone__status">
             <span>{time}</span>
-            <span>seoleem</span>
+            <i className="pk-phone__battery" aria-hidden="true" />
           </p>
           {app ? (
             <article key={app} className="pk-app">
               <header className="pk-app__bar">
                 <button type="button" data-first className="pk-app__back" onClick={() => setApp(null)} aria-label="폰 첫 화면으로">
-                  <Glyph d="M14.9 4.6a1.7 1.7 0 0 1 0 2.4L9.9 12l5 5a1.7 1.7 0 0 1-2.4 2.4l-6.2-6.2a1.7 1.7 0 0 1 0-2.4l6.2-6.2a1.7 1.7 0 0 1 2.4 0Z" />
+                  <MenuIcon id="back" />
                 </button>
                 <h2>{title}</h2>
               </header>
@@ -191,7 +203,7 @@ export function PocketPhone({ touch, onClose, onOpen }: PocketPhoneProps) {
                 {apps.map(({ id, label, icon }, i) => (
                   <li key={id}>
                     <button type="button" data-first={i ? undefined : true} className="pk-home__app" onClick={() => (id === 'design' ? onOpen('notebook') : setApp(id))}>
-                      <span className={`pk-home__icon pk-home__icon--${id}`}>{icon}</span>
+                      <Tile id={icon} />
                       {label}
                     </button>
                   </li>
@@ -200,8 +212,9 @@ export function PocketPhone({ touch, onClose, onOpen }: PocketPhoneProps) {
             </div>
           )}
         </div>
-        <button type="button" className="pk-phone__home" onClick={() => (app ? setApp(null) : onClose())}>
-          {app ? '첫 화면' : '방으로'}
+        <button type="button" className="pk-phone__home" onClick={() => (nested ? setApp(null) : onClose())}>
+          <MenuIcon id={nested ? 'home' : 'close'} />
+          {nested ? '첫 화면' : '방으로'}
         </button>
       </section>
     </div>

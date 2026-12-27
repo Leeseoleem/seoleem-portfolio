@@ -104,6 +104,7 @@ export function TalkBox({ talk, onChoose, onClose }: TalkBoxProps) {
           {/* 남은 글자의 자리를 미리 잡아 줄이 바뀌며 흔들리지 않게 한다 */}
           <span ref={rest} className="pk-talk__rest" />
         </p>
+        {done && !choices.length && <i className="pk-talk__more" aria-hidden="true" />}
       </div>
       {choices.length > 0 && (
         <ul ref={list} className={`pk-talk__choices${done ? ' pk-talk__choices--on' : ''}`}>

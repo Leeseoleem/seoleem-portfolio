@@ -4,18 +4,20 @@ import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { DocumentSheets } from '@/components/desk/surfaces/DocumentSheets';
 import { MonitorScreen } from '@/components/desk/surfaces/MonitorScreen';
 import { NotebookPages } from '@/components/desk/surfaces/NotebookPages';
-import { PhoneScreen } from '@/components/desk/surfaces/PhoneScreen';
 import { SCREEN_H, SCREEN_W } from '@/components/desk/surfaces/window-state';
-import { DOC_SHEET_PX, PHONE_SCREEN_PX } from '@/lib/desk/layout';
+import { DOC_SHEET_PX } from '@/lib/desk/layout';
 import { findThing } from '@/lib/pocket/layout';
 import type { ZoomTarget } from '@/stores/useDeskStore';
+import { MenuIcon, Tile } from './MenuIcon';
+
+/** 물건 테두리를 두르고 여는 화면. 핸드폰은 PocketPhone이 맡는다 */
+type PanelId = Exclude<ZoomTarget, 'phone'>;
 
 /** 자리마다 얹을 화면과 그 화면의 기준 크기. 화면은 3D 책상에서 쓰던 것을 그대로 가져온다 */
-const surfaces: Record<ZoomTarget, { size: readonly [number, number]; body: ReactNode }> = {
+const surfaces: Record<PanelId, { size: readonly [number, number]; body: ReactNode }> = {
   monitor: { size: [SCREEN_W, SCREEN_H], body: <MonitorScreen /> },
   notebook: { size: [720, 940], body: <NotebookPages /> },
   docs: { size: DOC_SHEET_PX, body: <DocumentSheets /> },
-  phone: { size: PHONE_SCREEN_PX, body: <PhoneScreen /> },
 };
 
 /** 창틀과 화면 가장자리에 남기는 자리(px). 공책의 인덱스 탭이 옆으로 튀어나온다 */
@@ -31,7 +33,7 @@ function subscribe(onChange: () => void) {
   return () => window.removeEventListener('resize', onChange);
 }
 
-export function PocketPanel({ id, onClose }: { id: ZoomTarget; onClose: () => void }) {
+export function PocketPanel({ id, onClose }: { id: PanelId; onClose: () => void }) {
   const closeButton = useRef<HTMLButtonElement>(null);
   const { size, body } = surfaces[id];
   const [w, h] = size;
@@ -54,8 +56,12 @@ export function PocketPanel({ id, onClose }: { id: ZoomTarget; onClose: () => vo
     <div className="pk-panel" role="dialog" aria-modal="true" aria-label={label}>
       <section className="pk-panel__frame" style={{ width: w * scale + RIM * 2 }}>
         <header className="pk-panel__bar">
-          <h2>{label}</h2>
+          <h2>
+            <Tile id={id} />
+            {label}
+          </h2>
           <button ref={closeButton} type="button" className="pk-btn pk-btn--small" onClick={onClose}>
+            <MenuIcon id="close" />
             방으로
           </button>
         </header>
