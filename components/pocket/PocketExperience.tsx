@@ -232,7 +232,7 @@ export function PocketExperience() {
       </div>
 
       {!opened && !talk && !phone && (
-        <header className="pk-title">
+        <header className={`pk-title${touch ? ' pk-title--touch' : ''}`}>
           <h1 className="pk-sr">seoleem, Frontend Developer</h1>
           <button type="button" className="pk-me" onClick={() => press(openPhone)} aria-label="seoleem 소개 열기">
             <span className="pk-me__icon">

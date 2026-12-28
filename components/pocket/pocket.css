@@ -21,9 +21,6 @@
   /* 폰 바탕에 까는 물방울 무늬 */
   --pk-dots: radial-gradient(circle, var(--pk-ring) 0 5px, transparent 5.5px) 0 0 / 34px 34px, radial-gradient(circle, var(--pk-ring) 0 3px, transparent 3.5px) 17px 17px / 34px 34px;
   --pk-radius: 32px;
-  --pk-hair: #3b2c2a;
-  --pk-skin: #f3c9a5;
-  --pk-hood: #9a97a3;
   --pk-sun: #f0b04a;
   --pk-stone: #9aa7b3;
   --pk-ink-soft: #7a675b;
@@ -262,16 +259,13 @@
   font-size: var(--text-xs);
 }
 
-/* 폭이 좁은 휴대폰에서 이름과 이력서 단추가 한 줄에 들어가게 한다 */
-@media (max-width: 389px) {
-  .pk-title .pk-me {
-    gap: var(--space-2);
-    padding-right: var(--space-3);
-  }
+/* 휴대폰에서는 얼굴만 남긴다 */
+.pk-title--touch .pk-me {
+  padding: var(--space-2);
+}
 
-  .pk-title .pk-btn {
-    padding-inline: var(--space-3);
-  }
+.pk-title--touch .pk-me__name {
+  display: none;
 }
 
 .pk-me:hover {
@@ -296,29 +290,6 @@
   display: block;
   width: 100%;
   height: 100%;
-}
-
-.pk-portrait__hood {
-  fill: var(--pk-hood);
-}
-
-.pk-portrait__hair {
-  fill: var(--pk-hair);
-}
-
-.pk-portrait__skin {
-  fill: var(--pk-skin);
-}
-
-.pk-portrait__line {
-  fill: none;
-  stroke: var(--pk-hair);
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-
-.pk-portrait__eye {
-  fill: var(--pk-hair);
 }
 
 .pk-title .pk-btn {
