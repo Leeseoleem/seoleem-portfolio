@@ -10,6 +10,7 @@ import { pocketPalette } from '@/lib/pocket/palette';
 import { chihuahua, closeup, heading, input, player, raccoon, roomClock } from '@/lib/pocket/runtime';
 import { shortestTurn } from '@/lib/pocket/turn';
 import { focusZ, isAsleep, poseAt, WAKE_SECONDS, waking, wakePose } from '@/lib/pocket/waking';
+import { isGreeting, isStartled, stopGreeting, waveArm } from '@/lib/pocket/wave';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { FootShade } from './FootShade';
 import { SleepBubbles } from './SleepBubbles';
@@ -77,7 +78,8 @@ function step(dt: number) {
   // 말을 걸면 상대를 본다. 표정을 지을 때는 화면 쪽으로 돌아보고, 그 밖에는 걷던 쪽을 그대로 본다
   const facing = store.talk && findThing(store.talk.id);
   const showing = feeling.shown !== 'plain' && !feeling.company && !store.opened;
-  const target = player.moving ? Math.atan2(dx, dz) : facing ? Math.atan2(facing.center[0] - player.x, facing.center[2] - player.z) : showing ? heading.yaw : player.yaw;
+  const greeting = isGreeting();
+  const target = player.moving ? Math.atan2(dx, dz) : greeting ? heading.yaw : facing ? Math.atan2(facing.center[0] - player.x, facing.center[2] - player.z) : showing ? heading.yaw : player.yaw;
   player.yaw += shortestTurn(player.yaw, target) * Math.min(1, dt * 12);
 
   if (store.heading && !player.path.length) {
@@ -114,7 +116,7 @@ function feel(mood: Mood, now: number, seconds: number, sparkling = true) {
 /**
  * 지금 지을 표정을 고른다.
  * 목적지를 받으면 놀람, 너구리에게 티켓을 받으면 활짝 웃음, 자고 일어나면 활짝, 내용을 보고 나면 눈웃음, 오래 두면 시큰둥, 나머지는 기본이다.
- * 동물 곁에서는 늘 웃는다. 놀라거나 시큰둥해지지 않는다.
+ * 눌리면 놀란 뒤 활짝 웃는다. 동물 곁에서는 늘 웃는다. 놀라거나 시큰둥해지지 않는다.
  */
 function pickMood(now: number, before: Snapshot): Mood {
   const { arrived, opened, heading: goal, near, talk } = usePocketStore.getState();
@@ -131,7 +133,13 @@ function pickMood(now: number, before: Snapshot): Mood {
   before.opened = opened;
   before.heading = goal;
 
-  if (player.moving || opened || !arrived || feeling.company) feeling.idleSince = now;
+  if (player.moving || opened || talk || goal) stopGreeting();
+  const greeting = isGreeting();
+  if (player.moving || opened || !arrived || feeling.company || greeting) feeling.idleSince = now;
+  if (greeting) {
+    feeling.sparkling = isStartled();
+    return feeling.sparkling && !feeling.company ? 'surprised' : 'happy';
+  }
   if (now < feeling.until) return feeling.mood;
   if (feeling.company) return 'smile';
   return now - feeling.idleSince > BORED_AFTER ? 'bored' : 'plain';
@@ -204,17 +212,21 @@ export function Player() {
     const mood = pickMood(t, before.current);
     feeling.shown = mood;
     face.current.map = maps[mood];
+    const wave = waveArm();
+    armR.rotation.z = wave.z;
+    armR.scale.setScalar(wave.scale);
+    if (wave.lift) armR.rotation.x = wave.x;
     player.focus = !player.moving && mood !== 'plain' && !feeling.company;
-    // 눈웃음은 고개를 갸웃하고, 시큰둥은 고개를 떨군다
+    // 눈웃음은 고개를 갸웃하고, 시큰둥은 고개를 떨군다. 인사할 때는 든 팔의 반대쪽으로 기울인다
     const ease = Math.min(1, delta * 10);
-    head.rotation.z += ((mood === 'smile' ? 0.12 : 0) - head.rotation.z) * ease;
+    head.rotation.z += ((wave.lift ? -0.1 : mood === 'smile' ? 0.12 : 0) - head.rotation.z) * ease;
     // 카메라가 위에서 내려다보므로 평소에는 얼굴을 살짝 든다
     head.rotation.x += ((mood === 'bored' ? -0.04 : -0.2) - head.rotation.x) * ease;
     head.position.y = pivots.head[1] + (player.moving ? 0 : Math.sin(t * 2.4) * 0.006);
     for (const kind of ['joy', 'startle'] as const) {
       const group = sparks.current[kind];
       if (!group) continue;
-      group.visible = feeling.sparkling && sparksOf[mood] === kind;
+      group.visible = feeling.sparkling && (isGreeting() ? 'joy' : sparksOf[mood]) === kind;
       group.scale.setScalar(1 + Math.sin(t * 14) * 0.08);
     }
   });

@@ -15,6 +15,7 @@ import { input, player, roomCamera } from '@/lib/pocket/runtime';
 import { WAKE_SECONDS, waking } from '@/lib/pocket/waking';
 import { useIsTouch } from '@/lib/pocket/use-touch';
 import { useDeskStore } from '@/stores/useDeskStore';
+import { greet } from '@/lib/pocket/wave';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { talkOf } from '@/lib/pocket/talks';
 import { GamePad } from './GamePad';
@@ -50,7 +51,13 @@ const ACT_KEYS = ['Space', 'Enter', 'KeyE'];
 const thingBoxes = things.map((s) => ({ id: s.id, box: new Box3().setFromCenterAndSize(new Vector3(...s.center), new Vector3(...s.size)) }));
 const floor = new Plane(new Vector3(0, 1, 0), 0);
 
-/** 화면을 누른 자리가 물건이면 반응하고(멀면 걸어간 뒤에), 바닥이면 그곳으로 걷는다 */
+/** 주인공을 눌렀는지 볼 때 쓰는 상자. 넓은 머리와 좁은 몸을 따로 재서 옆의 바닥까지 걸리지 않게 한다. 발밑을 기준으로 한 [반너비, 아래, 위]다 */
+const playerBoxes = [
+  [0.4, 0.88, 1.68],
+  [0.24, 0, 0.88],
+] as const;
+
+/** 화면을 누른 자리가 주인공이면 인사하고, 물건이면 반응하고(멀면 걸어간 뒤에), 바닥이면 그곳으로 걷는다 */
 function walkToPointer(clientX: number, clientY: number) {
   const ndc = new Vector2((clientX / window.innerWidth) * 2 - 1, 1 - (clientY / window.innerHeight) * 2);
   const raycaster = new Raycaster();
@@ -60,6 +67,18 @@ function walkToPointer(clientX: number, clientY: number) {
     .filter((hit) => hit.point !== null)
     .sort((a, b) => raycaster.ray.origin.distanceTo(a.point ?? floor.normal) - raycaster.ray.origin.distanceTo(b.point ?? floor.normal));
   const store = usePocketStore.getState();
+  const { origin } = raycaster.ray;
+  const me = playerBoxes
+    .map(([half, low, high]) => new Box3(new Vector3(player.x - half, low, player.z - half), new Vector3(player.x + half, high, player.z + half)))
+    .map((box) => raycaster.ray.intersectBox(box, new Vector3()))
+    .filter((point) => point !== null);
+  const thingAt = hits[0]?.point ? origin.distanceTo(hits[0].point) : Infinity;
+  if (me.some((point) => origin.distanceTo(point) < thingAt)) {
+    store.cancelWalk();
+    player.path = [];
+    greet();
+    return;
+  }
   if (hits.length) {
     store.approach(hits[0].id);
     return;
