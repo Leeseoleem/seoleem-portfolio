@@ -171,11 +171,17 @@ function makeTorso() {
   return faces.build(pivots.torso);
 }
 
+/** 어깨와 손목. 왼팔 기준이다 */
+export const ARM_FROM: V = [0.098, 0.6, 0.008];
+export const ARM_TO: V = [0.232, 0.374, 0.008];
+/** 왼팔에서 잰 자리를 오른팔로 옮긴다 */
+export const mirrorArm = (v: V) => mirror(v, -1);
+
 function makeArm(s: number) {
   const faces = new Faces();
   // 어깨에서 손목까지 비스듬히 내려오는 축에 수직인 고리를 세운다
-  const from: V = [0.098, 0.6, 0.008];
-  const to: V = [0.232, 0.374, 0.008];
+  const from = ARM_FROM;
+  const to = ARM_TO;
   const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
   const along = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
   const at = (t: number, side: number, z: number): V =>

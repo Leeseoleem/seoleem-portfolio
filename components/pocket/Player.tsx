@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { DoubleSide, type Group, type Mesh, type MeshLambertMaterial } from 'three';
 import { AVATAR_NOSE, makeAvatar, makeAvatarTextures, pivots, type AvatarPart, type Mood } from '@/lib/pocket/avatar';
+import { makeArmBender } from '@/lib/pocket/bend-arm';
 import { isAnimal } from '@/lib/pocket/closeups';
 import { canStand, findThing, nearestThing, WALK_SPEED } from '@/lib/pocket/layout';
 import { pocketPalette } from '@/lib/pocket/palette';
@@ -162,6 +163,7 @@ export function Player() {
   const before = useRef<Snapshot>({ arrived: false, tickets: raccoon.tickets, pettedAt: lastPet(), opened: null, heading: null });
 
   const geometry = useMemo(() => makeAvatar(), []);
+  const bendArm = useMemo(() => makeArmBender(geometry.armR), [geometry]);
   const maps = useMemo(() => makeAvatarTextures(), []);
   useEffect(
     () => () => {
@@ -216,6 +218,7 @@ export function Player() {
     armR.rotation.z = wave.z;
     armR.scale.setScalar(wave.scale);
     if (wave.lift) armR.rotation.x = wave.x;
+    bendArm(wave.bend, wave.twist);
     player.focus = !player.moving && mood !== 'plain' && !feeling.company;
     // 눈웃음은 고개를 갸웃하고, 시큰둥은 고개를 떨군다. 인사할 때는 든 팔의 반대쪽으로 기울인다
     const ease = Math.min(1, delta * 10);
