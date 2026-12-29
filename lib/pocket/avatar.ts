@@ -177,7 +177,12 @@ export const ARM_TO: V = [0.232, 0.374, 0.008];
 /** 왼팔에서 잰 자리를 오른팔로 옮긴다 */
 export const mirrorArm = (v: V) => mirror(v, -1);
 
-function makeArm(s: number) {
+/** 팔꿈치 자리와 굽는 구간의 반너비. 어깨에서 손목 쪽으로 잰 길이다 */
+export const ELBOW = 0.122;
+export const ELBOW_SOFT = 0.06;
+
+/** loose면 몸통에 붙이지 않은 온전한 원통으로 만든다. 내려 둔 팔은 겨드랑이 쪽이 잘려 있어 들어 올리면 비어 보인다 */
+function makeArm(s: number, loose = false) {
   const faces = new Faces();
   // 어깨에서 손목까지 비스듬히 내려오는 축에 수직인 고리를 세운다
   const from = ARM_FROM;
@@ -194,7 +199,13 @@ function makeArm(s: number) {
   // 소매는 손목 앞에서 부풀었다가 시보리에서 모인다
   const sleeve = [loop(0, 0.036, 0.05), loop(length * 0.45, 0.046, 0.058), loop(length - 0.05, 0.052, 0.063), loop(length - 0.028, 0.044, 0.054)];
   const wrist = loop(length, 0.044, 0.053);
-  graft(faces, shirt(), [...sleeve, wrist], { color: (j) => (j < 3 ? c.hoodie : c.hoodieLight), gap: 0.012, spread: 0.018 });
+  if (loose) {
+    // 어깨에서 팔꿈치까지 조금씩 굵어지고, 굽는 구간에는 고리를 촘촘히 둔다
+    const bends = [-1, -0.6, -0.2, 0.2, 0.6, 1].map((k) => ELBOW + k * ELBOW_SOFT);
+    const tube = [loop(-0.03, 0.022, 0.026), loop(-0.012, 0.04, 0.046), ...bends.map((t) => loop(t, 0.043 + t * 0.035, 0.052 + t * 0.045)), ...sleeve.slice(2), wrist];
+    faces.poly(c.hoodie, tube[0]).poly(c.hoodieLight, wrist);
+    for (let i = 0; i < tube.length - 1; i++) faces.band(i < tube.length - 2 ? c.hoodie : c.hoodieLight, tube[i], tube[i + 1]);
+  } else graft(faces, shirt(), [...sleeve, wrist], { color: (j) => (j < 3 ? c.hoodie : c.hoodieLight), gap: 0.012, spread: 0.018 });
 
   const palm = [loop(length - 0.006, 0.04, 0.044), loop(length + 0.022, 0.058, 0.06), loop(length + 0.052, 0.06, 0.062), loop(length + 0.08, 0.046, 0.048), loop(length + 0.094, 0.022, 0.024)];
   for (let i = 0; i < palm.length - 1; i++) faces.band(c.skin, palm[i], palm[i + 1]);
@@ -203,6 +214,9 @@ function makeArm(s: number) {
   tube(faces, [{ at: at(length + 0.012, -0.018, 0.038), r: 0.016 }, { at: at(length + 0.036, -0.026, 0.06), r: 0.02 }, { at: at(length + 0.062, -0.026, 0.067), r: 0.018 }, { at: at(length + 0.076, -0.024, 0.066), r: 0.007 }], [c.skin, c.skin, c.skin]);
   return faces.build(s > 0 ? pivots.armL : pivots.armR);
 }
+
+/** 흔들 때만 바꿔 끼우는 오른팔 */
+export const makeWavingArm = () => makeArm(-1, true);
 
 function makeLeg(s: number) {
   const faces = new Faces();
