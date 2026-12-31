@@ -13,14 +13,15 @@ export const links = {
 } as const;
 
 /**
- * 프로젝트 소개 장에 붙는 외부 링크. 주소는 이력서 PDF에 걸린 것과 같다.
+ * 프로젝트 소개 장에 붙는 외부 링크. 주소는 포트폴리오 PDF에 걸린 것과 같다.
  * 우리두는 아직 출시 전이라 링크가 없다.
  */
 export const projectLinks: Record<ProjectId, ExternalLink[]> = {
   fitpl: [{ label: 'Google Play', href: 'https://play.google.com/store/apps/details?id=com.bluehp.fitpl' }],
   garachato: [
-    { label: 'Live', href: 'https://garachato-karaoke-chart.vercel.app/' },
-    { label: 'Apps-in-Toss', href: 'https://minion.toss.im/9pLio5R4' },
+    { label: '웹', href: 'https://garachato-karaoke-chart.vercel.app/' },
+    { label: '앱인토스', href: 'https://tossminiapp.com/s/DobXfotl' },
+    { label: 'Google Play', href: 'https://play.google.com/store/apps/details?id=com.karachato.android' },
   ],
   urido: [],
 };

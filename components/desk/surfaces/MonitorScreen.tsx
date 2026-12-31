@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { desktopIcons } from '@/lib/desk/xp-apps';
 import { useDeskStore } from '@/stores/useDeskStore';
-import { getSound } from '@/lib/desk/sound';
+import { play } from '@/lib/pocket/sfx';
 import { sceneTime } from '@/lib/desk/runtime';
 import { findProject, projectContents } from '@/lib/desk/content/projects';
 import { about } from '@/lib/desk/content/about';
@@ -46,8 +46,7 @@ export function MonitorScreen() {
   /** 본체의 전원 단추와 같은 종료 절차. 소리도 같다 */
   const shutDown = () => {
     setStartOpen(false);
-    getSound().play('click');
-    window.setTimeout(() => getSound().play('shutdown'), 250);
+    play('shutdown', { delay: 0.12 });
     powerOff(sceneTime());
   };
 

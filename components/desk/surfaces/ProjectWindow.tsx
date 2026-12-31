@@ -221,14 +221,8 @@ function FitPre({ text }: { text: string }) {
   );
 }
 
-/** Engineering Case 장. 문제 → 결정 → 판단 근거 → 결과를 그룹 상자 넷으로 */
+/** Engineering Case 장. 사례의 칸을 그룹 상자로 늘어놓는다. 칸이 홀수면 첫 칸이 두 단을 다 쓴다 */
 function Case({ page }: { page: CasePage }) {
-  const parts: Array<[string, string]> = [
-    ['문제', page.problem],
-    ['결정', page.decision],
-    ['판단 근거', page.reasoning],
-    ['결과', page.result],
-  ];
   return (
     <article className="pj-case">
       <header className="pj-case__head">
@@ -236,12 +230,13 @@ function Case({ page }: { page: CasePage }) {
         <h2 className="pj-case__heading">{page.heading}</h2>
       </header>
       <div className="pj-case__grid">
-        {parts.map(([label, text]) => (
+        {page.parts.map(({ label, text }) => (
           <fieldset key={label} className="xp-group">
             <legend>{label}</legend>
             <p>{text}</p>
           </fieldset>
         ))}
+        {page.note && <p className="pj-case__note">{page.note}</p>}
       </div>
     </article>
   );
