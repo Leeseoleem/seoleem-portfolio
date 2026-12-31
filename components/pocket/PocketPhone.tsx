@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useClock } from '@/components/desk/surfaces/use-clock';
 import { about } from '@/lib/desk/content/about';
 import { links } from '@/lib/desk/links';
@@ -41,6 +41,15 @@ const controls: Record<'keyboard' | 'touch', readonly (readonly [string, readonl
   ],
 };
 
+/** PC에서 세우는 폰의 높이(px)와 창 위아래에 남기는 자리. 높이는 pocket.css의 .pk-phone__case--upright와 같다 */
+const PHONE_HEIGHT = 700;
+const PHONE_MARGIN = 24;
+
+function subscribeResize(onChange: () => void) {
+  window.addEventListener('resize', onChange);
+  return () => window.removeEventListener('resize', onChange);
+}
+
 interface PocketPhoneProps {
   touch: boolean;
   /** 처음부터 열어 둘 앱. 없으면 첫 화면이다 */
@@ -51,6 +60,12 @@ interface PocketPhoneProps {
 /** 이름 단추를 누르면 나오는 폰. 소개와 연락처, 조작법을 담는다 */
 export function PocketPhone({ touch, start, onClose }: PocketPhoneProps) {
   const { time } = useClock();
+  // PC에서는 창이 낮아도 폰 모양이 납작해지지 않게 통째로 줄인다
+  const zoom = useSyncExternalStore(
+    subscribeResize,
+    () => (touch ? 1 : Math.min(1, (window.innerHeight - PHONE_MARGIN) / PHONE_HEIGHT)),
+    () => 1,
+  );
   const [app, setApp] = useState<AppId | null>(start ?? null);
   // 방에서 바로 연 앱은 첫 화면을 거치지 않고 한 번에 닫는다
   const nested = app !== null && app !== start;
@@ -118,7 +133,7 @@ export function PocketPhone({ touch, start, onClose }: PocketPhoneProps) {
   const title = current?.label;
   return (
     <div className="pk-phone" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <section ref={shell} className="pk-phone__case" role="dialog" aria-modal="true" aria-label="seoleem 폰">
+      <section ref={shell} className={`pk-phone__case${touch ? '' : ' pk-phone__case--upright'}`} style={{ zoom }} role="dialog" aria-modal="true" aria-label="seoleem 폰">
         <div className="pk-phone__top" aria-hidden="true">
           <i className="pk-phone__lens" />
           <i className="pk-phone__slot" />

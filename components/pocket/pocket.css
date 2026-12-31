@@ -826,6 +826,11 @@
   animation: pk-rise 0.36s cubic-bezier(0.3, 1.35, 0.6, 1);
 }
 
+.pk-phone__case--upright {
+  flex: none;
+  height: 700px;
+}
+
 @keyframes pk-rise {
   from {
     opacity: 0;
@@ -1132,7 +1137,8 @@ button.pk-app__row:hover {
 }
 
 /* 눕힌 휴대폰에서는 폰도 눕힌다 */
-@media (max-height: 480px) {
+/* 옆으로 눕힌 휴대폰에서만 폰도 눕는다. PC에서는 창이 낮아도 세로 폰을 줄여 보인다 */
+@media (max-height: 480px) and (pointer: coarse) {
   .pk-phone__case {
     width: min(660px, 100%);
     padding-top: var(--space-2);
