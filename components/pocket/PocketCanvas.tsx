@@ -25,12 +25,12 @@ import {
 import { useDeskStore } from '@/stores/useDeskStore';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { pocketPalette } from '@/lib/pocket/palette';
-import { CUSHION_AT, ROOM_D, ROOM_W, type ThingId } from '@/lib/pocket/layout';
+import { ROOM_D, ROOM_W, type ThingId } from '@/lib/pocket/layout';
 import { sideViewAt, waking } from '@/lib/pocket/waking';
 import { makeLawn } from '@/lib/pocket/textures';
 import { TOUCH_QUERY } from '@/lib/pocket/use-touch';
 import { closeupOf } from '@/lib/pocket/closeups';
-import { CAMERA_YAW, closeup, glance, heading, lens, orbit, player, roomCamera, roomClock } from '@/lib/pocket/runtime';
+import { CAMERA_YAW, closeup, heading, lens, orbit, player, roomCamera, roomClock } from '@/lib/pocket/runtime';
 import { Player } from './Player';
 import { RoomModel } from './RoomModel';
 
@@ -39,8 +39,6 @@ const PIXELS_MAX = 4_800_000;
 const PIXELS_MAX_TOUCH = 2_000_000;
 /** 점이 성긴 화면(밀도 1)에서는 이만큼 크게 그린 뒤 줄인다. 가느다란 선과 모서리가 매끄러워진다 */
 const SUPERSAMPLE = 1.5;
-/** 치와와를 비출 때 카메라가 다가가는 정도. 작을수록 가깝다 */
-const GLANCE_ZOOM = 0.46;
 /** 화면 픽셀 밀도의 상한. 2를 넘기면 눈에 띄는 차이 없이 무거워지기만 한다 */
 const DPR_MAX = 2;
 /** 이만큼의 구간마다 속도를 재서, 한 프레임이 평균 SLOW_FRAME보다 오래 걸리면 해상도를 낮춘다(초) */
@@ -229,7 +227,6 @@ class PocketPipeline {
   /** 카메라가 첫 자리를 잡았는지 */
   private placed = false;
   private focus = 1;
-  private glance = 0;
   /** 사용자가 맞춘 화면(lens)을 부드럽게 따라가는 값 */
   private zoom = 1;
   private yaw = 0;
@@ -251,7 +248,6 @@ class PocketPipeline {
   private orbitPitch = 0;
   private talked: ThingId | null = null;
   private approach = 0;
-  private readonly dog = new Vector3(CUSHION_AT[0], CUSHION_AT[1] + 0.3, CUSHION_AT[2]);
   private readonly roomTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: QUALITIES[0].samples });
   private readonly glowA = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
   private readonly glowB = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
@@ -334,12 +330,8 @@ class PocketPipeline {
       MathUtils.lerp(this.target.y, goalY, chase),
       MathUtils.lerp(this.target.z, roomZ, chase),
     );
-    // 세로로 좁은 화면에서는 침대가 잘리므로, 치와와가 화낼 때 잠깐 그쪽을 비춘다. 움직임을 줄이라는 설정이면 하지 않는다
-    const narrow = 1 - MathUtils.smoothstep(aspect, 0.8, 1.2);
-    this.glance += ((glance.on && !reduced ? narrow : 0) - this.glance) * (1 - Math.exp(-delta * 4.5));
     this.view.copy(this.target);
-    this.view.lerp(this.dog, this.glance);
-    const reach = MathUtils.lerp(MathUtils.lerp(1, 0.72, this.focus) / this.zoom, GLANCE_ZOOM, this.glance);
+    const reach = MathUtils.lerp(1, 0.72, this.focus) / this.zoom;
     this.view.y -= this.lift * reach;
     const distance = MathUtils.lerp(13, Math.max(12, 21 / aspect), wide) * reach;
     const pitch = BASE_PITCH + this.pitch;

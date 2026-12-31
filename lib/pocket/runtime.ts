@@ -47,9 +47,6 @@ export const closeup = { k: 0 };
 /** 다가간 채로 사용자가 돌린 각도. 새로 말을 걸 때마다 0에서 시작한다 */
 export const orbit = { yaw: 0, pitch: 0 };
 
-/** 화난 치와와를 비출 때인지. 침대가 화면에 들어오지 않는 좁은 화면에서만 카메라가 따른다 */
-export const glance = { on: false };
-
 /** 누르고 있는 이동 키. -1, 0, 1 */
 export const input = { x: 0, y: 0 };
 

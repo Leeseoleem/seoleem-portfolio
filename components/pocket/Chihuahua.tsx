@@ -22,7 +22,7 @@ import { pocketPalette } from '@/lib/pocket/palette';
 import { DOZE_SECONDS, dozeAt } from '@/lib/pocket/doze';
 import { boundAt, FRENZY_SECONDS, frenzyAt } from '@/lib/pocket/frenzy';
 import { flinchAt } from '@/lib/pocket/flinch';
-import { CAMERA_YAW, chihuahua, glance, GREET_SECONDS, GRUDGE, heading, player, QUIET_SECONDS, raccoon, roomClock, STARTLED_SECONDS } from '@/lib/pocket/runtime';
+import { CAMERA_YAW, chihuahua, GREET_SECONDS, GRUDGE, heading, player, QUIET_SECONDS, raccoon, roomClock, STARTLED_SECONDS } from '@/lib/pocket/runtime';
 import { glanceYaw, shortestTurn } from '@/lib/pocket/turn';
 import { isDogAsleep, waking } from '@/lib/pocket/waking';
 import { passed, playAt, type SfxName } from '@/lib/pocket/sfx';
@@ -38,9 +38,6 @@ const SIZE = 0.62;
 /** 너구리가 티켓을 준 것을 보고 놀란 뒤 짖어 대는 시간, 너구리와 헤어진 뒤 뚱해 있는 시간(초) */
 const BARKING_SECONDS = 5.6;
 const SULK_SECONDS = 4;
-/** 너구리가 티켓을 꺼내는 것을 먼저 보여 준 뒤 카메라를 부르고, 이만큼 붙잡아 둔다(초) */
-const GLANCE_AFTER = 1.9;
-const GLANCE_SECONDS = 3.2;
 /** 쓰다듬으면 좋아하는 시간(초) */
 const HAPPY_SECONDS = 2.6;
 /** 캐릭터가 이만큼 가까우면 그쪽으로 돌아본다 */
@@ -121,7 +118,7 @@ export function Chihuahua() {
   const tail = useRef<Mesh>(null);
   const bolts = useRef<Group>(null);
   const anger = useRef<Group>(null);
-  const state = useRef({ angry: false, since: -SULK_SECONDS, glanceFrom: null as number | null, phase: 'asleep' as 'asleep' | 'awake' | 'drowsy', risen: false, from: 0, stirred: 0, startledAt: -10, greetedAt: -10, wasNear: false, turned: false, mood: 'calm' as ChihuahuaMood, grounded: false, ran: false });
+  const state = useRef({ angry: false, since: -SULK_SECONDS, phase: 'asleep' as 'asleep' | 'awake' | 'drowsy', risen: false, from: 0, stirred: 0, startledAt: -10, greetedAt: -10, wasNear: false, turned: false, mood: 'calm' as ChihuahuaMood, grounded: false, ran: false });
 
   const geometry = useMemo(
     () => ({
@@ -141,7 +138,6 @@ export function Chihuahua() {
   const faces = useMemo(() => makeChihuahuaFaces(), []);
   useEffect(
     () => () => {
-      glance.on = false;
       for (const g of Object.values(geometry)) g.dispose();
       for (const map of Object.values(faces)) map.dispose();
     },
@@ -155,7 +151,6 @@ export function Chihuahua() {
     if (raccoon.playing !== s.angry) {
       s.angry = raccoon.playing;
       s.since = t;
-      s.glanceFrom = null;
       if (s.angry) chihuahua.grudge = GRUDGE;
     }
     const { near: here, talk: talking } = usePocketStore.getState();
@@ -242,7 +237,7 @@ export function Chihuahua() {
       if (!running && s.ran) hear('plop');
       s.ran = running;
       if (!running && pant > 0.12 && passed(t - delta, t, (Math.PI * 2) / 21)) hear('pant', { gain: 0.4 + pant * 0.6 });
-      glance.on = chihuahua.upset = false;
+      chihuahua.upset = false;
       bolts.current.visible = anger.current.visible = false;
       sitting.current.visible = !running;
       standing.current.visible = running;
@@ -300,10 +295,6 @@ export function Chihuahua() {
     if (s.angry && mood === 'startled' && s.mood !== 'startled') hear('yip');
     if (mood === 'growl' && age < STARTLED_SECONDS + BARKING_SECONDS + GROWLING_SECONDS && passed(t - delta, t, ROUND, s.since + STARTLED_SECONDS + BARK * 2)) hear('growl');
     s.mood = mood;
-    // 화를 낼 때마다 한 번만, 대화를 마치고 멈춰 있을 때 비춘다. 걷기 시작하면 바로 놓아 준다
-    if (s.angry && s.glanceFrom === null && !talking && !player.moving && age > GLANCE_AFTER) s.glanceFrom = t;
-    if (glance.on && player.moving) s.glanceFrom = -GLANCE_SECONDS;
-    glance.on = s.angry && s.glanceFrom !== null && t - s.glanceFrom < GLANCE_SECONDS;
     chihuahua.upset = s.angry || content === 'sulk';
     // 삐진 채로 말을 걸면 등을 돌리고, 한 번 쓰다듬으면 돌아본다. 두 번째부터 꼬리가 슬쩍슬쩍 흔들린다
     if (s.angry || chihuahua.grudge < GRUDGE) s.turned = false;
