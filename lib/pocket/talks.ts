@@ -31,7 +31,7 @@ const starts: Record<AnimalId, Talk> = {
   chihuahua: { name: '치와와', line: '치와와가 꼬리를 살랑거리며 올려다본다.\n어떻게 할까?', choices: [{ label: '쓰다듬기', act: 'pet' }, { label: '그냥 두기', act: 'close' }] },
 };
 
-const jealous: Talk = { ...starts.chihuahua, line: '치와와가 홱 돌아앉았다…\n어떻게 할까?', choices: [{ label: '쓰다듬어 달래기', act: 'pet' }, { label: '그냥 두기', act: 'close' }] };
+const jealous: Talk = { ...starts.chihuahua, line: '치와와가 등을 돌려 버렸다…\n어떻게 할까?', choices: [{ label: '쓰다듬어 달래기', act: 'pet' }, { label: '그냥 두기', act: 'close' }] };
 
 /** 달래다 말고 떠났다가 돌아왔을 때 */
 const halfSoothed: Talk = { ...jealous, line: '아직 덜 풀린 것 같다…\n어떻게 할까?' };

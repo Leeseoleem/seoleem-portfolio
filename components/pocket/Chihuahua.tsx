@@ -36,8 +36,7 @@ import { SleepBubbles } from './SleepBubbles';
 import { Sparks } from './Sparks';
 
 const SIZE = 0.62;
-/** 너구리가 티켓을 준 것을 보고 놀란 뒤 짖어 대는 시간, 너구리와 헤어진 뒤 뚱해 있는 시간(초) */
-const BARKING_SECONDS = 5.6;
+/** 화를 다 낸 뒤 이 시간 동안은 딴짓으로 치지 않는다(초) */
 const SULK_SECONDS = 4;
 /** 쓰다듬으면 좋아하는 시간(초) */
 const HAPPY_SECONDS = 2.6;
@@ -90,21 +89,22 @@ function lickAt(t: number, eager: boolean) {
 /** 두 번 짖고 한 번 으르렁거리는 것이 한 묶음이다(초) */
 const ROUND = 1.6;
 const BARK = 0.4;
-/** 으르렁 소리는 짖기를 그친 뒤 이만큼만 더 난다. 계속 나면 시끄럽다 */
-const GROWLING_SECONDS = ROUND * 2;
+/** 이만큼 화를 내고 나면 삐져서 등을 돌리고 앉는다 */
+const ROUNDS = 3;
+const RAGE_SECONDS = STARTLED_SECONDS + ROUND * ROUNDS;
 
 /** 화내기 시작한 뒤 지난 시간으로 지금 할 짓을 정한다 */
 function rage(age: number): { mood: ChihuahuaMood; beat: number } {
   if (age < STARTLED_SECONDS) return { mood: 'startled', beat: Math.max(0, Math.sin((age / 0.35) * Math.PI)) * (age < 0.35 ? 1 : 0) };
   const inRound = (age - STARTLED_SECONDS) % ROUND;
-  if (age < STARTLED_SECONDS + BARKING_SECONDS && inRound < BARK * 2) {
+  if (inRound < BARK * 2) {
     const phase = (inRound % BARK) / BARK;
     return phase < 0.7 ? { mood: 'bark', beat: Math.sin((phase / 0.7) * Math.PI) } : { mood: 'growl', beat: 0 };
   }
   return { mood: 'growl', beat: 0 };
 }
 
-/** 침대 위 방석의 치와와. 웅크려 자다가 캐릭터가 다가오면 놀라 깨서 쳐다보고, 이미 깨어 있으면 웃으며 반긴다. 심심해지면 고개를 까딱이며 졸다가 다시 웅크려 잔다. 캐릭터가 너구리에게 티켓을 받으면 벌떡 일어나 짖고, 그 뒤 말을 걸면 홱 돌아앉는다. 쓰다듬을 때마다 돌아보고, 꼬리를 흔들고, 세 번째에 폴짝폴짝 뛰며 풀린다. 너무 많이 쓰다듬으면 기뻐서 빙글빙글 돌다가 헥헥거린다 */
+/** 침대 위 방석의 치와와. 웅크려 자다가 캐릭터가 다가오면 놀라 깨서 쳐다보고, 이미 깨어 있으면 웃으며 반긴다. 심심해지면 고개를 까딱이며 졸다가 다시 웅크려 잔다. 캐릭터가 너구리와 놀면 벌떡 일어나 노려보며 세 번 화내고, 그 뒤로는 삐져서 등을 돌리고 앉는다. 화내는 중에 말을 걸어도 홱 돌아앉는다. 쓰다듬을 때마다 돌아보고, 꼬리를 흔들고, 세 번째에 폴짝폴짝 뛰며 풀린다. 너무 많이 쓰다듬으면 기뻐서 빙글빙글 돌다가 헥헥거린다 */
 export function Chihuahua() {
   const dog = useRef<Group>(null);
   const sitting = useRef<Mesh>(null);
@@ -119,7 +119,7 @@ export function Chihuahua() {
   const tail = useRef<Mesh>(null);
   const bolts = useRef<Group>(null);
   const anger = useRef<Group>(null);
-  const state = useRef({ angry: false, since: -SULK_SECONDS, phase: 'asleep' as 'asleep' | 'awake' | 'drowsy', risen: false, from: 0, stirred: 0, startledAt: -10, greetedAt: -10, wasNear: false, turned: false, sidleAt: -10, sidleFrom: 0, sidled: 0, mood: 'calm' as ChihuahuaMood, grounded: false, ran: false });
+  const state = useRef({ provoked: false, angry: false, since: -SULK_SECONDS, phase: 'asleep' as 'asleep' | 'awake' | 'drowsy', risen: false, from: 0, stirred: 0, startledAt: -10, greetedAt: -10, wasNear: false, turned: false, sidleAt: -10, sidleFrom: 0, sidled: 0, mood: 'calm' as ChihuahuaMood, grounded: false, ran: false });
 
   const geometry = useMemo(
     () => ({
@@ -149,12 +149,20 @@ export function Chihuahua() {
     if (!dog.current || !sitting.current || !standing.current || !curled.current || !head.current || !face.current || !earL.current || !earR.current || !tongue.current || !tail.current || !bolts.current || !anger.current) return;
     const t = roomClock.now;
     const s = state.current;
-    if (raccoon.playing !== s.angry) {
-      s.angry = raccoon.playing;
-      s.since = t;
-      if (s.angry) chihuahua.grudge = GRUDGE;
-    }
     const { near: here, talk: talking } = usePocketStore.getState();
+    // 이미 등을 돌리고 앉았으면 너구리와 또 놀아도 다시 화내지 않고 삐져 있는다
+    if (raccoon.playing && !s.provoked && !s.turned) {
+      s.angry = true;
+      s.since = t;
+      chihuahua.grudge = GRUDGE;
+    }
+    s.provoked = raccoon.playing;
+    if (s.angry && (t - s.since > RAGE_SECONDS || talking?.id === 'chihuahua')) {
+      s.angry = false;
+      s.turned = true;
+      s.since = t;
+      hear('curl', { gain: 0.6 });
+    }
     const age = t - s.since;
     const gapX = player.x - CUSHION_AT[0];
     const gapZ = player.z - CUSHION_AT[2];
@@ -165,7 +173,7 @@ export function Chihuahua() {
     const near = here === 'chihuahua';
     const thrilled = t - chihuahua.thrilledAt;
     const wild = thrilled < FRENZY_SECONDS;
-    const busy = wild || s.angry || talking?.id === 'chihuahua' || age < SULK_SECONDS;
+    const busy = wild || s.angry || talking?.id === 'chihuahua' || s.turned || age < SULK_SECONDS;
     if ((noticed && player.moving) || busy) s.stirred = t;
     if (!s.risen) {
       if (!isDogAsleep()) {
@@ -294,16 +302,15 @@ export function Chihuahua() {
     const { mood, beat }: { mood: ChihuahuaMood; beat: number } = s.angry ? rage(age) : { mood: shock < STARTLED_SECONDS && content === 'calm' ? 'startled' : content === 'calm' && (shock < STARTLED_SECONDS + BLINK || t % 3.1 < BLINK) ? 'asleep' : content, beat: 0 };
     if (mood === 'bark' && s.mood !== 'bark') hear('bark');
     if (s.angry && mood === 'startled' && s.mood !== 'startled') hear('yip');
-    if (mood === 'growl' && age < STARTLED_SECONDS + BARKING_SECONDS + GROWLING_SECONDS && passed(t - delta, t, ROUND, s.since + STARTLED_SECONDS + BARK * 2)) hear('growl');
+    if (mood === 'growl' && passed(t - delta, t, ROUND, s.since + STARTLED_SECONDS + BARK * 2)) hear('growl');
     s.mood = mood;
     chihuahua.upset = s.angry || content === 'sulk';
-    // 삐진 채로 말을 걸면 등을 돌리고, 한 번 쓰다듬으면 슬그머니 돌아앉는다. 두 번째부터 꼬리가 슬쩍슬쩍 흔들린다
+    // 한 번 쓰다듬으면 슬그머니 돌아앉는다. 두 번째부터 꼬리가 슬쩍슬쩍 흔들린다
     if (s.turned && !s.angry && chihuahua.grudge < GRUDGE) {
       s.sidleAt = t;
       s.sidled = 0;
     }
-    if (s.angry || chihuahua.grudge < GRUDGE) s.turned = false;
-    else if (talking?.id === 'chihuahua') s.turned = true;
+    if (chihuahua.grudge < GRUDGE) s.turned = false;
     const eased = s.angry ? 0 : GRUDGE - chihuahua.grudge;
     const wagging = mood === 'sulk' && eased > 1;
     const happy = mood === 'happy';
@@ -337,8 +344,9 @@ export function Chihuahua() {
     dog.current.position.z = -Math.cos(yaw) * recoil * 0.1 - Math.sin(yaw) * shake * 0.012;
     const press = happy ? joy.squash * (leaping ? 2 : 1) : 0;
     dog.current.scale.set(1 + recoil * 0.05 + press * 0.03, 1 - recoil * 0.12 - press * 0.06, 1 - recoil * 0.05 + press * 0.03);
-    // 가까이 오면 캐릭터를 돌아본다. 화가 났으면 멀리 있어도 캐릭터를 노려보고, 꼬리를 흔들 때는 꼬리가 보이게 더 옆으로 돈다
-    const facing = talking?.id === 'chihuahua' || noticed || s.angry || s.turned ? glanceYaw(heading.yaw, toPlayer, talking?.id === 'chihuahua' && !wagging) + (s.turned ? Math.PI : 0) : CAMERA_YAW;
+    // 화가 났으면 얼굴이 옆으로 돌아가더라도 캐릭터를 똑바로 노려본다. 가까이 오면 캐릭터를 돌아보고, 꼬리를 흔들 때는 꼬리가 보이게 더 옆으로 돈다
+    const chatting = talking?.id === 'chihuahua';
+    const facing = s.angry ? toPlayer : chatting || noticed || s.turned ? glanceYaw(chatting ? heading.yaw : CAMERA_YAW, toPlayer, chatting && !wagging) + (s.turned ? Math.PI : 0) : CAMERA_YAW;
     const sidling = !s.angry && t - s.sidleAt < SIDLE_SECONDS;
     if (sidling) {
       if (s.sidleAt === t) s.sidleFrom = shortestTurn(facing, yaw);
@@ -354,8 +362,8 @@ export function Chihuahua() {
     }
     const [, headY] = upright ? chihuahuaPivots.headStanding : chihuahuaPivots.headSitting;
     head.current.position.y += (headY - head.current.position.y) * snap;
-    // 카메라가 위에서 내려다보므로 얼굴을 늘 조금 든다. 짖을 때는 더 치켜든다
-    const nod = mood === 'bark' ? -0.3 - beat * 0.2 : growling ? -0.36 : mood === 'startled' ? -0.16 - recoil * 0.2 : mood === 'sulk' ? -0.2 : happy ? -0.34 : -0.16 + Math.sin(t * 1.6) * 0.03;
+    // 카메라가 위에서 내려다보므로 얼굴을 늘 조금 든다. 화났을 때만 고개를 낮춰 캐릭터를 노려보고, 짖을 때마다 치켜든다
+    const nod = mood === 'bark' ? 0.02 - beat * 0.2 : growling ? 0.12 : mood === 'startled' ? -0.16 - recoil * 0.2 : mood === 'sulk' ? -0.2 : happy ? -0.34 : -0.16 + Math.sin(t * 1.6) * 0.03;
     head.current.rotation.x += (nod - head.current.rotation.x) * snap;
     head.current.rotation.z += ((happy ? Math.sin(t * 5) * 0.13 : calm ? Math.sin(t * 0.7) * 0.1 : 0) - head.current.rotation.z) * ease;
     // 귀는 가끔 쫑긋하고, 뚱할 때 살짝, 쓰다듬으면 푹 눕는다
