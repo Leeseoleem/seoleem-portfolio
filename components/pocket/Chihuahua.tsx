@@ -35,8 +35,6 @@ import { SleepBubbles } from './SleepBubbles';
 import { Sparks } from './Sparks';
 
 const SIZE = 0.62;
-/** 화낼 때 너구리 쪽으로 트는 각도. 얼굴이 화면에서 사라지지 않을 만큼만 돈다 */
-const GLARE = 0.45;
 /** 너구리가 티켓을 준 것을 보고 놀란 뒤 짖어 대는 시간, 너구리와 헤어진 뒤 뚱해 있는 시간(초) */
 const BARKING_SECONDS = 5.6;
 const SULK_SECONDS = 4;
@@ -62,6 +60,11 @@ const SPIN_LEAN = 0.24;
 const HOP = 0.085;
 /** 쓰다듬는 동안 1초에 통통 튀는 횟수 */
 const HAPPY_HOPS = 2.2;
+
+/** 기분이 풀려 폴짝폴짝 뛰는 횟수와 시간(초), 뛰어오르는 높이 */
+const RELIEF_HOPS = 4;
+const RELIEF_SECONDS = 2.4;
+const RELIEF_HOP = 0.17;
 
 /** 다리를 뻗은(1) 모양과 배 밑으로 모은(-1) 모양을 섞는다 */
 function swingLegs(body: Mesh, stretch: number) {
@@ -103,7 +106,7 @@ function rage(age: number): { mood: ChihuahuaMood; beat: number } {
   return { mood: 'growl', beat: 0 };
 }
 
-/** 침대 위 방석의 치와와. 웅크려 자다가 캐릭터가 다가오면 놀라 깨서 쳐다보고, 이미 깨어 있으면 웃으며 반긴다. 심심해지면 고개를 까딱이며 졸다가 다시 웅크려 잔다. 캐릭터가 너구리에게 티켓을 받으면 벌떡 일어나 짖고, 너구리가 졸기 시작하면 앉아서 뚱해 있다. 세 번은 쓰다듬어야 풀리고, 너무 많이 쓰다듬으면 기뻐서 빙글빙글 돌다가 헥헥거린다 */
+/** 침대 위 방석의 치와와. 웅크려 자다가 캐릭터가 다가오면 놀라 깨서 쳐다보고, 이미 깨어 있으면 웃으며 반긴다. 심심해지면 고개를 까딱이며 졸다가 다시 웅크려 잔다. 캐릭터가 너구리에게 티켓을 받으면 벌떡 일어나 짖고, 그 뒤 말을 걸면 홱 돌아앉는다. 쓰다듬을 때마다 돌아보고, 꼬리를 흔들고, 세 번째에 폴짝폴짝 뛰며 풀린다. 너무 많이 쓰다듬으면 기뻐서 빙글빙글 돌다가 헥헥거린다 */
 export function Chihuahua() {
   const dog = useRef<Group>(null);
   const sitting = useRef<Mesh>(null);
@@ -118,7 +121,7 @@ export function Chihuahua() {
   const tail = useRef<Mesh>(null);
   const bolts = useRef<Group>(null);
   const anger = useRef<Group>(null);
-  const state = useRef({ angry: false, since: -SULK_SECONDS, glanceFrom: null as number | null, phase: 'asleep' as 'asleep' | 'awake' | 'drowsy', risen: false, from: 0, stirred: 0, startledAt: -10, greetedAt: -10, wasNear: false, mood: 'calm' as ChihuahuaMood, grounded: false, ran: false });
+  const state = useRef({ angry: false, since: -SULK_SECONDS, glanceFrom: null as number | null, phase: 'asleep' as 'asleep' | 'awake' | 'drowsy', risen: false, from: 0, stirred: 0, startledAt: -10, greetedAt: -10, wasNear: false, turned: false, mood: 'calm' as ChihuahuaMood, grounded: false, ran: false });
 
   const geometry = useMemo(
     () => ({
@@ -280,9 +283,15 @@ export function Chihuahua() {
       return;
     }
     dog.current.rotation.x = dog.current.rotation.z = 0;
-    swingLegs(standing.current, 0);
+    // 기분이 풀리면 서서 폴짝폴짝 뛴다
+    const relieved = t - chihuahua.relievedAt;
+    const leaping = !s.angry && relieved < RELIEF_SECONDS;
+    const leap = (relieved / RELIEF_SECONDS) * RELIEF_HOPS;
+    swingLegs(standing.current, leaping ? Math.sin(leap * Math.PI * 2) * 0.4 : 0);
     // 쓰다듬으면 앉은 채로 통통 튄다
-    const joy = boundAt((t - chihuahua.pettedAt) * HAPPY_HOPS);
+    const joy = boundAt(leaping ? leap : (t - chihuahua.pettedAt) * HAPPY_HOPS);
+    if (leaping && joy.squash > 0.02 && !s.grounded) hear('patter');
+    s.grounded = joy.squash > 0.02;
     // 한번 삐지면 충분히 달래 줄 때까지 뚱해 있다
     const petted = t - chihuahua.pettedAt;
     const content: ChihuahuaMood = chihuahua.grudge > 0 ? 'sulk' : petted < HAPPY_SECONDS ? 'happy' : 'calm';
@@ -296,15 +305,19 @@ export function Chihuahua() {
     if (glance.on && player.moving) s.glanceFrom = -GLANCE_SECONDS;
     glance.on = s.angry && s.glanceFrom !== null && t - s.glanceFrom < GLANCE_SECONDS;
     chihuahua.upset = s.angry || content === 'sulk';
-    // 달랠수록 꼬리가 슬쩍슬쩍 흔들린다
+    // 삐진 채로 말을 걸면 등을 돌리고, 한 번 쓰다듬으면 돌아본다. 두 번째부터 꼬리가 슬쩍슬쩍 흔들린다
+    if (s.angry || chihuahua.grudge < GRUDGE) s.turned = false;
+    else if (talking?.id === 'chihuahua') s.turned = true;
     const eased = s.angry ? 0 : GRUDGE - chihuahua.grudge;
+    const wagging = mood === 'sulk' && eased > 1;
     const happy = mood === 'happy';
     const calm = !s.angry && (content === 'calm' || happy);
     const growling = mood === 'growl';
     const greeting = !s.angry && content === 'calm' && mood !== 'startled' && t - s.greetedAt < GREET_SECONDS;
 
-    sitting.current.visible = !s.angry;
-    standing.current.visible = s.angry;
+    const upright = s.angry || leaping;
+    sitting.current.visible = !upright;
+    standing.current.visible = upright;
     head.current.geometry = mood === 'bark' ? geometry.headOpen : geometry.headShut;
     face.current.map = greeting ? faces.happy : faces[mood];
     // 혀는 내민 채로 위아래로 흔들며 낼름한다. 쉴 때도 살랑이고, 놀라거나 삐졌을 때만 집어넣는다
@@ -321,17 +334,17 @@ export function Chihuahua() {
     const snap = Math.min(1, delta * 22);
     // 놀라는 순간 움찔하며 물러난다
     const { recoil, shake, hop } = flinchAt(s.angry ? Infinity : shock);
-    dog.current.position.y = 0.11 + hop * 0.05 + beat * 0.09 + (happy ? joy.up * 0.045 : 0);
+    dog.current.position.y = 0.11 + hop * 0.05 + beat * 0.09 + (happy ? joy.up * (leaping ? RELIEF_HOP : 0.045) : 0);
     // 으르렁거릴 때는 몸을 부르르 떤다
     const { y: yaw } = dog.current.rotation;
     dog.current.position.x = (growling ? Math.sin(t * 46) * 0.006 : 0) - Math.sin(yaw) * recoil * 0.1 + Math.cos(yaw) * shake * 0.012;
     dog.current.position.z = -Math.cos(yaw) * recoil * 0.1 - Math.sin(yaw) * shake * 0.012;
-    const press = happy ? joy.squash : 0;
+    const press = happy ? joy.squash * (leaping ? 2 : 1) : 0;
     dog.current.scale.set(1 + recoil * 0.05 + press * 0.03, 1 - recoil * 0.12 - press * 0.06, 1 - recoil * 0.05 + press * 0.03);
-    // 가까이 오면 캐릭터를 돌아본다
-    const facing = talking?.id === 'chihuahua' || noticed ? glanceYaw(heading.yaw, toPlayer, talking?.id === 'chihuahua') : CAMERA_YAW + (s.angry ? GLARE : 0);
+    // 가까이 오면 캐릭터를 돌아본다. 화가 났으면 멀리 있어도 캐릭터를 노려보고, 꼬리를 흔들 때는 꼬리가 보이게 더 옆으로 돈다
+    const facing = talking?.id === 'chihuahua' || noticed || s.angry || s.turned ? glanceYaw(heading.yaw, toPlayer, talking?.id === 'chihuahua' && !wagging) + (s.turned ? Math.PI : 0) : CAMERA_YAW;
     dog.current.rotation.y += shortestTurn(dog.current.rotation.y, facing) * ease;
-    const [, headY] = s.angry ? chihuahuaPivots.headStanding : chihuahuaPivots.headSitting;
+    const [, headY] = upright ? chihuahuaPivots.headStanding : chihuahuaPivots.headSitting;
     head.current.position.y += (headY - head.current.position.y) * snap;
     // 카메라가 위에서 내려다보므로 얼굴을 늘 조금 든다. 짖을 때는 더 치켜든다
     const nod = mood === 'bark' ? -0.3 - beat * 0.2 : growling ? -0.36 : mood === 'startled' ? -0.16 - recoil * 0.2 : mood === 'sulk' ? -0.2 : happy ? -0.34 : -0.16 + Math.sin(t * 1.6) * 0.03;
@@ -341,9 +354,9 @@ export function Chihuahua() {
     const fold = happy ? 0.42 : calm ? Math.max(0, Math.sin(t * 2.3) - 0.92) * 3 : mood === 'sulk' ? 0.16 + eased * 0.1 : recoil * 0.3;
     earL.current.rotation.z += (-fold - earL.current.rotation.z) * ease;
     earR.current.rotation.z += (fold - earR.current.rotation.z) * ease;
-    const [tx, ty, tz] = s.angry ? chihuahuaPivots.tailStanding : chihuahuaPivots.tailSitting;
+    const [tx, ty, tz] = upright ? chihuahuaPivots.tailStanding : chihuahuaPivots.tailSitting;
     tail.current.position.set(tx, ty, tz);
-    tail.current.rotation.z = calm ? Math.sin(t * (happy || greeting ? 18 : 4)) * (happy || greeting ? 0.6 : 0.3) : mood === 'sulk' ? Math.sin(t * 7) * eased * 0.14 : 0;
+    tail.current.rotation.z = calm ? Math.sin(t * (happy || greeting ? 18 : 4)) * (happy || greeting ? 0.6 : 0.3) : wagging ? Math.sin(t * 9) * 0.5 : 0;
   });
 
   const material = <meshLambertMaterial map={faces.calm} vertexColors side={DoubleSide} />;

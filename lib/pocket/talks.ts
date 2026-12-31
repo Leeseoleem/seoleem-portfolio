@@ -19,8 +19,8 @@ export interface Talk {
   choices: readonly Choice[];
 }
 
-/** start는 말을 건 직후, ticket은 너구리의 입에서 티켓이 나온 뒤, returned는 티켓을 돌려준 뒤, petted는 쓰다듬은 뒤, soothing은 삐진 치와와를 달래는 중이다. enough는 너무 많이 쓰다듬은 순간, busy는 그 뒤로 아직 진정하지 않았을 때다 */
-export type TalkStep = 'start' | 'ticket' | 'returned' | 'petted' | 'soothing' | 'enough' | 'busy';
+/** start는 말을 건 직후, ticket은 너구리의 입에서 티켓이 나온 뒤, returned는 티켓을 돌려준 뒤, petted는 쓰다듬은 뒤, soothing은 삐진 치와와를 달래는 중, soothed는 다 풀린 순간이다. enough는 너무 많이 쓰다듬은 순간, busy는 그 뒤로 아직 진정하지 않았을 때다 */
+export type TalkStep = 'start' | 'ticket' | 'returned' | 'petted' | 'soothing' | 'soothed' | 'enough' | 'busy';
 
 const starts: Record<AnimalId, Talk> = {
   raccoon: {
@@ -31,7 +31,7 @@ const starts: Record<AnimalId, Talk> = {
   chihuahua: { name: '치와와', line: '치와와가 꼬리를 살랑거리며 올려다본다.\n어떻게 할까?', choices: [{ label: '쓰다듬기', act: 'pet' }, { label: '그냥 두기', act: 'close' }] },
 };
 
-const jealous: Talk = { ...starts.chihuahua, line: '치와와가 단단히 삐졌다…\n어떻게 할까?', choices: [{ label: '쓰다듬어 달래기', act: 'pet' }, { label: '그냥 두기', act: 'close' }] };
+const jealous: Talk = { ...starts.chihuahua, line: '치와와가 홱 돌아앉았다…\n어떻게 할까?', choices: [{ label: '쓰다듬어 달래기', act: 'pet' }, { label: '그냥 두기', act: 'close' }] };
 
 /** 달래다 말고 떠났다가 돌아왔을 때 */
 const halfSoothed: Talk = { ...jealous, line: '아직 덜 풀린 것 같다…\n어떻게 할까?' };
@@ -79,9 +79,9 @@ const petLines: Record<AnimalId, readonly string[]> = {
 
 /** 삐진 치와와를 달래는 동안의 대사. 차례로 조금 풀림, 적당히 풀림, 거의 다 풀림이다 */
 const sootheLines: readonly (readonly string[])[] = [
-  ['흥! 고개를 홱 돌린다.', '못 본 척 딴청을 부린다.', '곁눈질로 손을 살핀다.', '아직 뾰로통하다…', '콧방귀를 뀐다. 흥!'],
-  ['꼬리 끝이 슬쩍 흔들렸다.', '슬그머니 몸을 기댄다.', '어깨가 조금 말랑해졌다.', '한숨을 폭 내쉰다.', '손 냄새를 킁킁 맡는다.'],
-  ['못 이기는 척 꼬리를 흔든다!', '손바닥에 턱을 툭 올린다.', '입꼬리가 실룩거린다.', '슬쩍 배를 보이려다 만다.', '손등을 낼름 핥는다!'],
+  ['슬그머니 돌아앉는다.', '힐끔 이쪽을 돌아본다.', '곁눈질로 손을 살핀다.', '돌아보긴 했지만 아직 뾰로통하다…', '이쪽을 보며 콧방귀를 뀐다. 흥!'],
+  ['꼬리 끝이 슬쩍 흔들렸다.', '꼬리가 살랑, 움직인 것 같다.', '표정은 뚱한데 꼬리가 흔들린다.', '참으려 해도 꼬리가 움찔거린다.', '손 냄새를 킁킁, 꼬리를 살랑.'],
+  ['제자리에서 폴짝폴짝 뛴다!', '꼬리를 흔들며 뛰어오른다!', '방석 위에서 통통 튄다!', '신이 나서 폴짝거린다!', '못 참고 폴짝 뛰어오른다!'],
 ];
 
 const bags = new Map<readonly string[], string[]>();
@@ -99,7 +99,7 @@ function draw(lines: readonly string[], last?: string) {
 export const drawPetLine = (id: AnimalId, last?: string) => draw(petLines[id], last);
 
 /** 다 달랜 순간 덧붙는 말 */
-const SOOTHED = '치와와의 기분이 풀렸다!';
+const SOOTHED = '기분이 풀린 것 같다.';
 
 /** left는 이번에 쓰다듬고 나서 더 달래야 하는 횟수다 */
 export const drawSootheLine = (left: number) => {
@@ -123,6 +123,7 @@ export function talkOf(id: AnimalId, step: TalkStep, grudge: number, petLine = '
   if (step === 'returned') return returned;
   if (step === 'petted') return { ...petted[id], line: petLine };
   if (step === 'soothing') return { ...soothing, line: petLine };
+  if (step === 'soothed') return { name: '치와와', line: petLine, choices: [] };
   if (step === 'enough') return enough[id];
   if (step === 'busy') return busy[id];
   if (id === 'chihuahua' && grudge > 0) return grudge < GRUDGE ? halfSoothed : jealous;

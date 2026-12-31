@@ -21,8 +21,8 @@ export const roomClock = { now: 0 };
 /** 너구리가 티켓을 준 횟수와, 그 뒤로 아직 함께 놀고 있는지(치와와가 이것을 보고 샘낸다), 쓰다듬은 때와 횟수, 귀찮아하기 시작한 때, 자고 있는지 */
 export const raccoon = { tickets: 0, playing: false, pettedAt: -100, pets: 0, annoyedAt: -100, asleep: true };
 
-/** 치와와를 쓰다듬은 때(아직이면 아주 먼 과거)와 횟수, 너무 기뻐 날뛰기 시작한 때, 지금 화나거나 삐져 있는지, 자고 있는지 */
-export const chihuahua = { pettedAt: -100, pets: 0, thrilledAt: -100, grudge: 0, soothedAt: -100, upset: false, asleep: true };
+/** 치와와를 쓰다듬은 때(아직이면 아주 먼 과거)와 횟수, 너무 기뻐 날뛰기 시작한 때, 달래 주다가 기분이 다 풀린 때, 지금 화나거나 삐져 있는지, 자고 있는지 */
+export const chihuahua = { pettedAt: -100, pets: 0, thrilledAt: -100, grudge: 0, soothedAt: -100, relievedAt: -100, upset: false, asleep: true };
 /** 이만큼 쓰다듬으면 너구리는 ANNOYED_SECONDS 동안 몸을 말고 상대해 주지 않고, 치와와는 기뻐서 날뛴다 */
 export const PETS_MAX = 10;
 export const ANNOYED_SECONDS = 30;

@@ -67,6 +67,8 @@ export const usePocketStore = create<PocketState>((set, get) => ({
     const now = roomClock.now;
     const busy = (id === 'raccoon' && now - raccoon.annoyedAt < ANNOYED_SECONDS) || (id === 'chihuahua' && now - chihuahua.thrilledAt < FRENZY_SECONDS);
     if (id === 'raccoon' && !busy) raccoon.playing = true;
+    // 화난 치와와에게 말을 걸면 짖기를 그치고 토라져 돌아앉는다
+    if (id === 'chihuahua') raccoon.playing = false;
     Object.assign(orbit, { yaw: 0, pitch: 0 });
     play('swoop');
     set({ talk: { id, step: busy ? 'busy' : 'start', grudge: id === 'chihuahua' ? chihuahua.grudge : 0 }, heading: null });
@@ -85,12 +87,12 @@ export const usePocketStore = create<PocketState>((set, get) => ({
       }
       if (act === 'giveBack') play('raccoon', { delay: 0.1 });
       if (act === 'pet' && talk.id === 'chihuahua' && chihuahua.grudge > 0) {
-        // 삐졌을 때는 여러 번 달래야 풀린다. 마지막에야 하트가 뜨고 웃는다
+        // 삐졌을 때는 여러 번 달래야 풀린다. 마지막에야 하트가 뜨고 폴짝폴짝 뛴다
         chihuahua.grudge -= 1;
         chihuahua.soothedAt = roomClock.now;
-        if (!chihuahua.grudge) chihuahua.pettedAt = roomClock.now;
+        if (!chihuahua.grudge) chihuahua.pettedAt = chihuahua.relievedAt = roomClock.now;
         play(chihuahua.grudge ? 'soothe' : 'joy', { delay: 0.25 });
-        set({ talk: { ...talk, step: chihuahua.grudge ? 'soothing' : 'petted', petLine: drawSootheLine(chihuahua.grudge) } });
+        set({ talk: { ...talk, step: chihuahua.grudge ? 'soothing' : 'soothed', petLine: drawSootheLine(chihuahua.grudge) } });
         return;
       }
       if (act === 'pet') {
