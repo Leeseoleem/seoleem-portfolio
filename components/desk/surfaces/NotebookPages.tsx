@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { getSound } from '@/lib/desk/sound';
+import { play } from '@/lib/pocket/sfx';
 import { useIsMobile } from '@/lib/desk/use-mobile';
 import {
   fullSrc,
@@ -100,7 +100,7 @@ export function NotebookPages() {
       setDragging(false);
       const settled = clampPos(Math.round(live.current));
       // 반쯤 넘기다 놓아 제자리로 돌아가면 소리가 없다. 장이 실제로 바뀔 때만 난다
-      if (settled !== Math.round(start.current.pos)) getSound().play('pageflip');
+      if (settled !== Math.round(start.current.pos)) play('page');
       apply(settled);
     };
     window.addEventListener('pointermove', onMove);
@@ -125,14 +125,13 @@ export function NotebookPages() {
     const next = clampPos(here + Math.sign(wheel.current));
     wheel.current = 0;
     if (next === here) return;
-    getSound().play('pageflip');
+    play('page');
     apply(next);
   };
 
   /** 프레임을 눌렀다. 끌다가 놓은 것이면 열지 않는다 */
   const open = (frames: NotebookFrame[], index: number) => {
     if (moved.current) return;
-    getSound().play('click');
     setViewing({ frames, index });
   };
 
@@ -148,7 +147,7 @@ export function NotebookPages() {
     const to = clampPos(page);
     const dist = Math.abs(to - from);
     if (dist < 0.01) return;
-    getSound().play('pageflip');
+    play('page');
     if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       apply(to);
       return;
@@ -167,7 +166,7 @@ export function NotebookPages() {
       }
       anim.current = 0;
       setTurning(false);
-      getSound().play('pageflip');
+      play('page');
     };
     anim.current = requestAnimationFrame(step);
   };

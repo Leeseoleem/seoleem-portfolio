@@ -28,7 +28,8 @@ const mono = JetBrains_Mono({
   fallback: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],
 });
 
-// PF스타더스트 3.0. 픽셀 폰트라 부팅 화면과 HUD의 레트로 톤을 담당한다.
+// PF스타더스트 3.0. 픽셀 폰트라 오류 화면의 레트로 톤을 담당한다.
+// 400KB가 넘고 첫 화면은 쓰지 않으므로 미리 받지 않는다.
 const stardust = localFont({
   src: [
     { path: './fonts/PFStardust-Regular.woff', weight: '400', style: 'normal' },
@@ -37,12 +38,13 @@ const stardust = localFont({
   ],
   variable: '--font-stardust',
   display: 'swap',
+  preload: false,
   fallback: ['Tahoma', 'Malgun Gothic', 'Apple SD Gothic Neo', 'sans-serif'],
 });
 
 /** 링크를 붙였을 때 미리보기 카드에 그대로 나오는 글. 사이트 설명이 아니라 사람 소개다 */
 const SITE_TITLE = 'seoleem desk';
-const SITE_DESCRIPTION = '실제 데이터와 동작을 근거로 문제를 해결하는 프론트엔드 개발자 이서림의 포트폴리오';
+const SITE_DESCRIPTION = '주어진 요구사항에서 더 나은 해결 방식을 찾는 프론트엔드 개발자 이서림의 포트폴리오';
 
 /**
  * 공유 카드 이미지 같은 상대 주소를 절대 주소로 만들 때 쓰는 기준. 상대 주소로 두면 카카오톡, 슬랙 등이 이미지를 못 가져온다.
@@ -61,7 +63,7 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
     type: 'website',
     locale: 'ko_KR',
-    // 공유 이미지. 책상 전체 시점을 1200×630으로 캡처한 것이다(public/og.png). 씬이 크게 바뀌면 다시 캡처한다
+    // 공유 이미지. 주인공이 서 있는 방을 1200×630으로 캡처한 것이다(public/og.png). 씬이 크게 바뀌면 다시 캡처한다
     images: [{ url: '/og.png', width: 1200, height: 630, alt: 'seoleem desk' }],
   },
   twitter: {
@@ -73,8 +75,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // globals.css의 --brand-ink와 같은 값. 메타데이터는 CSS 변수를 읽을 수 없어 값을 직접 둔다
-  themeColor: '#0a0a0c',
+  // pocket.css의 --pk-void와 같은 값. 메타데이터는 CSS 변수를 읽을 수 없어 값을 직접 둔다
+  themeColor: '#9db08a',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
