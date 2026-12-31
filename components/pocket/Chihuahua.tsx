@@ -63,13 +63,15 @@ const RELIEF_HOPS = 4;
 const RELIEF_SECONDS = 2.4;
 const RELIEF_HOP = 0.17;
 
-/** 다리를 뻗은(1) 모양과 배 밑으로 모은(-1) 모양을 섞는다 */
-function swingLegs(body: Mesh, stretch: number) {
+/** 다리를 뻗은(stretch 1) 모양과 배 밑으로 모은(-1) 모양, 대각선의 두 발을 번갈아 든(step 1과 -1) 모양을 섞는다 */
+function swingLegs(body: Mesh, stretch: number, step = 0) {
   if (!body.morphTargetInfluences?.length) body.updateMorphTargets();
   const mix = body.morphTargetInfluences;
   if (!mix?.length) return;
   mix[0] = Math.max(0, stretch);
   mix[1] = Math.max(0, -stretch);
+  mix[2] = Math.max(0, step);
+  mix[3] = Math.max(0, -step);
 }
 
 const isAsleep = () => chihuahua.asleep;
@@ -287,11 +289,19 @@ export function Chihuahua() {
       return;
     }
     dog.current.rotation.x = dog.current.rotation.z = 0;
+    // 한 번 쓰다듬으면 일어서서 종종걸음으로 돌아선 뒤 앉는다
+    if (s.turned && !s.angry && chihuahua.grudge < GRUDGE) {
+      s.sidleAt = t;
+      s.sidled = 0;
+    }
+    if (chihuahua.grudge < GRUDGE) s.turned = false;
     // 기분이 풀리면 서서 폴짝폴짝 뛴다
     const relieved = t - chihuahua.relievedAt;
     const leaping = !s.angry && relieved < RELIEF_SECONDS;
     const leap = (relieved / RELIEF_SECONDS) * RELIEF_HOPS;
-    swingLegs(standing.current, leaping ? Math.sin(leap * Math.PI * 2) * 0.4 : 0);
+    const sidling = !s.angry && !leaping && t - s.sidleAt < SIDLE_SECONDS;
+    const walk = sidling ? sidleAt(t - s.sidleAt) : null;
+    swingLegs(standing.current, leaping ? Math.sin(leap * Math.PI * 2) * 0.4 : 0, walk?.step);
     // 쓰다듬으면 앉은 채로 통통 튄다
     const joy = boundAt(leaping ? leap : (t - chihuahua.pettedAt) * HAPPY_HOPS);
     if (leaping && joy.squash > 0.02 && !s.grounded) hear('patter');
@@ -305,12 +315,7 @@ export function Chihuahua() {
     if (mood === 'growl' && passed(t - delta, t, ROUND, s.since + STARTLED_SECONDS + BARK * 2)) hear('growl');
     s.mood = mood;
     chihuahua.upset = s.angry || content === 'sulk';
-    // 한 번 쓰다듬으면 슬그머니 돌아앉는다. 두 번째부터 꼬리가 슬쩍슬쩍 흔들린다
-    if (s.turned && !s.angry && chihuahua.grudge < GRUDGE) {
-      s.sidleAt = t;
-      s.sidled = 0;
-    }
-    if (chihuahua.grudge < GRUDGE) s.turned = false;
+    // 두 번째 쓰다듬을 때부터 꼬리가 슬쩍슬쩍 흔들린다
     const eased = s.angry ? 0 : GRUDGE - chihuahua.grudge;
     const wagging = mood === 'sulk' && eased > 1;
     const happy = mood === 'happy';
@@ -318,7 +323,7 @@ export function Chihuahua() {
     const growling = mood === 'growl';
     const greeting = !s.angry && content === 'calm' && mood !== 'startled' && t - s.greetedAt < GREET_SECONDS;
 
-    const upright = s.angry || leaping;
+    const upright = s.angry || leaping || !!walk?.standing;
     sitting.current.visible = !upright;
     standing.current.visible = upright;
     head.current.geometry = mood === 'bark' ? geometry.headOpen : geometry.headShut;
@@ -347,16 +352,15 @@ export function Chihuahua() {
     // 화가 났으면 얼굴이 옆으로 돌아가더라도 캐릭터를 똑바로 노려본다. 가까이 오면 캐릭터를 돌아보고, 꼬리를 흔들 때는 꼬리가 보이게 더 옆으로 돈다
     const chatting = talking?.id === 'chihuahua';
     const facing = s.angry ? toPlayer : chatting || noticed || s.turned ? glanceYaw(chatting ? heading.yaw : CAMERA_YAW, toPlayer, chatting && !wagging) + (s.turned ? Math.PI : 0) : CAMERA_YAW;
-    const sidling = !s.angry && t - s.sidleAt < SIDLE_SECONDS;
-    if (sidling) {
+    if (walk) {
       if (s.sidleAt === t) s.sidleFrom = shortestTurn(facing, yaw);
-      const { turned, peek, hop: rise, sway, count } = sidleAt(t - s.sidleAt);
-      if (count > s.sidled) hear('curl', { gain: 0.45 });
-      s.sidled = count;
-      dog.current.rotation.y = facing + s.sidleFrom * (1 - turned);
-      dog.current.rotation.z = sway * 0.07;
-      dog.current.position.y += rise * 0.035;
-      head.current.rotation.y = -Math.sign(s.sidleFrom) * peek;
+      if (walk.count > s.sidled) hear('patter', { gain: 0.5 });
+      s.sidled = walk.count;
+      dog.current.rotation.y = facing + s.sidleFrom * (1 - walk.turned);
+      // 발을 든 쪽으로 살짝 기울고, 일어서고 앉을 때 몸이 눌렸다 펴진다
+      dog.current.rotation.z = walk.step * 0.035;
+      dog.current.position.y += Math.abs(walk.step) * 0.012;
+      dog.current.scale.y *= 1 - walk.squash * 0.1;
     } else {
       dog.current.rotation.y += shortestTurn(dog.current.rotation.y, facing) * ease;
     }

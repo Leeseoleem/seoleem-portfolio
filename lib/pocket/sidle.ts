@@ -1,39 +1,35 @@
 import { MathUtils } from 'three';
 
-/** 고개만 돌려 힐끔 보는 시간과, 엉덩이를 들썩이며 돌아앉는 시간(초) */
-const PEEK_SECONDS = 0.7;
-const SHUFFLE_SECONDS = 1.7;
-export const SIDLE_SECONDS = PEEK_SECONDS + SHUFFLE_SECONDS;
-/** 나눠 도는 횟수와, 한 번에서 움직이는 몫. 나머지는 멈칫한다 */
-const SHUFFLES = 4;
-const MOVING = 0.68;
-/** 힐끔 볼 때 고개를 돌리는 각도 */
-const PEEK = 0.75;
+/** 일어서는 시간, 발을 디디며 도는 시간, 다시 앉는 시간(초) */
+const RISE_SECONDS = 0.16;
+const WALK_SECONDS = 1.2;
+const SIT_SECONDS = 0.18;
+export const SIDLE_SECONDS = RISE_SECONDS + WALK_SECONDS + SIT_SECONDS;
+/** 도는 동안 내딛는 걸음 수. 대각선의 두 발씩 번갈아 든다 */
+const STEPS = 6;
 
-/** 토라져 등을 돌렸던 동물이 슬그머니 돌아앉는 모습. 매 프레임 같은 객체를 고쳐 쓴다 */
+/** 토라져 등을 돌렸던 동물이 걸어서 돌아앉는 모습. 매 프레임 같은 객체를 고쳐 쓴다 */
 export const sidle = {
-  /** 몸이 돌아앉은 정도. 1이면 다 돌았다 */
+  /** 몸이 돌아선 정도. 1이면 다 돌았다 */
   turned: 0,
-  /** 도는 쪽으로 고개를 먼저 돌린 각도 */
-  peek: 0,
-  /** 엉덩이를 들썩인 높이 */
-  hop: 0,
-  /** 한 번 들썩일 때마다 좌우로 번갈아 기우는 정도 */
-  sway: 0,
-  /** 지금까지 들썩인 횟수. 바뀔 때 소리를 낸다 */
+  /** 네 발로 서 있는지 */
+  standing: false,
+  /** 발을 든 정도. 양수와 음수는 서로 다른 대각선의 두 발이다 */
+  step: 0,
+  /** 일어서고 앉을 때 몸이 눌리는 정도 */
+  squash: 0,
+  /** 지금까지 디딘 걸음 수. 바뀔 때 소리를 낸다 */
   count: 0,
 };
 
 /** age는 돌아앉기 시작한 뒤 지난 시간(초)이다 */
 export function sidleAt(age: number) {
-  const phase = MathUtils.clamp((age - PEEK_SECONDS) / SHUFFLE_SECONDS, 0, 1) * SHUFFLES;
-  const done = Math.min(Math.floor(phase), SHUFFLES);
-  const step = Math.min(1, (phase - done) / MOVING);
-  const lift = Math.sin(step * Math.PI);
-  sidle.turned = Math.min(1, (done + MathUtils.smoothstep(step, 0, 1)) / SHUFFLES);
-  sidle.peek = PEEK * MathUtils.smoothstep(age, 0, PEEK_SECONDS * 0.6) * (1 - MathUtils.smoothstep(sidle.turned, 0.4, 1));
-  sidle.hop = lift;
-  sidle.sway = lift * (done % 2 ? -1 : 1);
-  sidle.count = phase > 0 ? Math.min(done + 1, SHUFFLES) : 0;
+  const walk = MathUtils.clamp((age - RISE_SECONDS) / WALK_SECONDS, 0, 1);
+  const left = SIDLE_SECONDS - age;
+  sidle.turned = MathUtils.smoothstep(walk, 0, 1) * 0.5 + walk * 0.5;
+  sidle.standing = age > RISE_SECONDS / 2 && left > SIT_SECONDS / 2;
+  sidle.step = Math.sin(walk * STEPS * Math.PI);
+  sidle.squash = Math.max(1 - Math.abs(age / (RISE_SECONDS / 2) - 1), 1 - Math.abs(left / (SIT_SECONDS / 2) - 1), 0);
+  sidle.count = Math.floor(walk * STEPS);
   return sidle;
 }

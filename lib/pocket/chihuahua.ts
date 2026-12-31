@@ -169,14 +169,25 @@ const stride = (way: 1 | -1) => ({ point, normal, shares }: Skin) => {
 };
 const ACROSS = new Vector3(1, 0, 0);
 
-/** 네 발로 선 몸. 화나거나 날뛸 때 쓴다. 두 변형은 차례로 다리를 뻗은 것과 모은 것이다 */
+/** 걸을 때 발을 드는 높이와 앞으로 내미는 거리 */
+const STEP_UP = 0.075;
+const STEP_OUT = 0.035;
+
+/** 대각선의 두 발을 들어 내디딘 모양. side가 1이면 왼쪽 앞발과 오른쪽 뒷발이다 */
+const tread = (side: 1 | -1) => ({ point, normal, shares }: Skin) => {
+  const share = (point.x * side > 0 ? shares.front : shares.back) ?? 0;
+  const k = MathUtils.smoothstep(HIP - point.y, 0, HIP - KNEE) * share;
+  return { point: new Vector3(point.x, point.y + STEP_UP * k, point.z + STEP_OUT * k), normal: normal.clone() };
+};
+
+/** 네 발로 선 몸. 화나거나 날뛸 때 쓴다. 변형은 차례로 다리를 뻗은 것, 모은 것, 대각선의 두 발을 번갈아 든 것 둘이다 */
 export const makeChihuahuaStanding = () => standing().build(
     {
       x: bothSides([0.034, 0.084, 0.126, 0.2]),
       y: [-0.04, 0.03, 0.075, 0.14, 0.21, 0.285, 0.35, 0.44, 0.52],
       z: [-0.42, -0.318, -0.28, -0.238, -0.16, -0.07, 0.022, 0.066, 0.112, 0.22],
     },
-    [stride(1), stride(-1)],
+    [stride(1), stride(-1), tread(1), tread(-1)],
   );
 
 /** 엉덩이를 대고 앉은 몸. 앞다리는 곧게 세우고 뒷다리는 옆으로 접었다 */
