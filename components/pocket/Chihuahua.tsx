@@ -23,6 +23,7 @@ import { DOZE_SECONDS, dozeAt } from '@/lib/pocket/doze';
 import { boundAt, FRENZY_SECONDS, frenzyAt } from '@/lib/pocket/frenzy';
 import { flinchAt } from '@/lib/pocket/flinch';
 import { CAMERA_YAW, chihuahua, GREET_SECONDS, GRUDGE, heading, player, QUIET_SECONDS, raccoon, roomClock, STARTLED_SECONDS } from '@/lib/pocket/runtime';
+import { SIDLE_SECONDS, sidleAt } from '@/lib/pocket/sidle';
 import { glanceYaw, shortestTurn } from '@/lib/pocket/turn';
 import { isDogAsleep, waking } from '@/lib/pocket/waking';
 import { passed, playAt, type SfxName } from '@/lib/pocket/sfx';
@@ -118,7 +119,7 @@ export function Chihuahua() {
   const tail = useRef<Mesh>(null);
   const bolts = useRef<Group>(null);
   const anger = useRef<Group>(null);
-  const state = useRef({ angry: false, since: -SULK_SECONDS, phase: 'asleep' as 'asleep' | 'awake' | 'drowsy', risen: false, from: 0, stirred: 0, startledAt: -10, greetedAt: -10, wasNear: false, turned: false, mood: 'calm' as ChihuahuaMood, grounded: false, ran: false });
+  const state = useRef({ angry: false, since: -SULK_SECONDS, phase: 'asleep' as 'asleep' | 'awake' | 'drowsy', risen: false, from: 0, stirred: 0, startledAt: -10, greetedAt: -10, wasNear: false, turned: false, sidleAt: -10, sidleFrom: 0, sidled: 0, mood: 'calm' as ChihuahuaMood, grounded: false, ran: false });
 
   const geometry = useMemo(
     () => ({
@@ -296,7 +297,11 @@ export function Chihuahua() {
     if (mood === 'growl' && age < STARTLED_SECONDS + BARKING_SECONDS + GROWLING_SECONDS && passed(t - delta, t, ROUND, s.since + STARTLED_SECONDS + BARK * 2)) hear('growl');
     s.mood = mood;
     chihuahua.upset = s.angry || content === 'sulk';
-    // 삐진 채로 말을 걸면 등을 돌리고, 한 번 쓰다듬으면 돌아본다. 두 번째부터 꼬리가 슬쩍슬쩍 흔들린다
+    // 삐진 채로 말을 걸면 등을 돌리고, 한 번 쓰다듬으면 슬그머니 돌아앉는다. 두 번째부터 꼬리가 슬쩍슬쩍 흔들린다
+    if (s.turned && !s.angry && chihuahua.grudge < GRUDGE) {
+      s.sidleAt = t;
+      s.sidled = 0;
+    }
     if (s.angry || chihuahua.grudge < GRUDGE) s.turned = false;
     else if (talking?.id === 'chihuahua') s.turned = true;
     const eased = s.angry ? 0 : GRUDGE - chihuahua.grudge;
@@ -334,7 +339,19 @@ export function Chihuahua() {
     dog.current.scale.set(1 + recoil * 0.05 + press * 0.03, 1 - recoil * 0.12 - press * 0.06, 1 - recoil * 0.05 + press * 0.03);
     // 가까이 오면 캐릭터를 돌아본다. 화가 났으면 멀리 있어도 캐릭터를 노려보고, 꼬리를 흔들 때는 꼬리가 보이게 더 옆으로 돈다
     const facing = talking?.id === 'chihuahua' || noticed || s.angry || s.turned ? glanceYaw(heading.yaw, toPlayer, talking?.id === 'chihuahua' && !wagging) + (s.turned ? Math.PI : 0) : CAMERA_YAW;
-    dog.current.rotation.y += shortestTurn(dog.current.rotation.y, facing) * ease;
+    const sidling = !s.angry && t - s.sidleAt < SIDLE_SECONDS;
+    if (sidling) {
+      if (s.sidleAt === t) s.sidleFrom = shortestTurn(facing, yaw);
+      const { turned, peek, hop: rise, sway, count } = sidleAt(t - s.sidleAt);
+      if (count > s.sidled) hear('curl', { gain: 0.45 });
+      s.sidled = count;
+      dog.current.rotation.y = facing + s.sidleFrom * (1 - turned);
+      dog.current.rotation.z = sway * 0.07;
+      dog.current.position.y += rise * 0.035;
+      head.current.rotation.y = -Math.sign(s.sidleFrom) * peek;
+    } else {
+      dog.current.rotation.y += shortestTurn(dog.current.rotation.y, facing) * ease;
+    }
     const [, headY] = upright ? chihuahuaPivots.headStanding : chihuahuaPivots.headSitting;
     head.current.position.y += (headY - head.current.position.y) * snap;
     // 카메라가 위에서 내려다보므로 얼굴을 늘 조금 든다. 짖을 때는 더 치켜든다
