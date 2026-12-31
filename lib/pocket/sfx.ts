@@ -35,8 +35,8 @@ const sounds = {
   shutdown: { files: ['shutdown'], gain: 0.42 },
   // 주인공
   step: { files: numbered('step', 3), gain: 0.2, vary: 0.05 },
-  rug: { files: numbered('rug', 5), gain: 0.17, vary: 0.06 },
-  stroke: { files: numbered('stroke', 3), gain: 0.22, vary: 0.08 },
+  rug: { files: numbered('rug', 5), gain: 0.24, vary: 0.06 },
+  stroke: { files: numbered('stroke', 3), gain: 0.24, vary: 0.08 },
   startle: { files: ['startle'], gain: 0.4 },
   hello: { files: ['hello'], gain: 0.42 },
   joy: { files: numbered('joy', 3), gain: 0.34 },
@@ -50,7 +50,7 @@ const sounds = {
   huff: { files: ['huff'], gain: 0.36 },
   curl: { files: ['curl'], gain: 0.34, vary: 0.06 },
   bark: { files: numbered('bark', 3), gain: 0.28, vary: 0.05 },
-  growl: { files: ['growl'], gain: 0.18, vary: 0.05 },
+  growl: { files: numbered('growl', 3), gain: 0.22, vary: 0.05 },
   yip: { files: ['yip'], gain: 0.26, vary: 0.06, rest: 900 },
   sniff: { files: ['sniff'], gain: 0.16, vary: 0.08, rest: 6000 },
   thrill: { files: ['thrill'], gain: 0.3 },
@@ -71,7 +71,7 @@ interface PlayOptions {
 /** 책상 때부터 쓰던 이름. 꺼 둔 사람은 계속 꺼진 채로 둔다 */
 const STORAGE_KEY = 'seoleem-sound';
 /** 파일을 바꾸면 올린다. 브라우저에 남은 옛 파일을 쓰지 않게 한다 */
-const VERSION = '2';
+const VERSION = '3';
 /** 소리가 처음 열리는 순간에 누른 단추음은 이만큼까지 기다려 준다(ms) */
 const LATE = 400;
 /** 이 거리까지는 제 크기로 들리고, 멀어질수록 작아져 FAR에서 FAINT가 된다 */
