@@ -171,7 +171,7 @@ export function PocketExperience() {
     return () => window.clearTimeout(timer);
   }, [talk, opened, open]);
 
-  // 가져온 화면들은 3D 책상의 스토어로 말한다. 폰이 "모니터로"라고 하면 컴퓨터를 열고, 컴퓨터를 끄면 방으로 돌아온다
+  // 가져온 화면들은 3D 책상의 스토어로 말한다. 컴퓨터를 끄면 방으로 돌아온다
   useEffect(
     () =>
       useDeskStore.subscribe((s) => {
@@ -179,13 +179,9 @@ export function PocketExperience() {
           useWindowStore.getState().closeAll();
           s.restart();
           close();
-        } else if (s.zoomed) {
-          const target = s.zoomed;
-          s.restart();
-          open(target);
         }
       }),
-    [close, open],
+    [close],
   );
 
   // 휴대폰에서는 모니터 바탕화면이 손톱만 해서 누르기 어렵다. 프로젝트 목록을 바로 띄운다
@@ -195,7 +191,7 @@ export function PocketExperience() {
     if (!windows.wins.length) windows.open('projects');
   }, [opened, mobile]);
 
-  // 휴대폰에서는 프로젝트 창이 화면을 다 덮는다. 창을 닫으면 빈 바탕화면을 거치지 않고 보던 곳(방이나 폰)으로 돌아온다
+  // 휴대폰에서는 프로젝트 창이 화면을 다 덮는다. 창을 닫으면 빈 바탕화면을 거치지 않고 방으로 돌아온다
   useEffect(() => {
     if (opened !== 'monitor' || !mobile) return;
     return useWindowStore.subscribe((s) => {
@@ -332,14 +328,6 @@ export function PocketExperience() {
           touch={touch}
           start={opened === 'phone' ? 'contact' : undefined}
           onClose={opened === 'phone' ? close : closePhone}
-          onOpen={(target, project) => {
-            const windows = useWindowStore.getState();
-            if (project) {
-              windows.closeAll();
-              windows.open(project);
-            }
-            open(target);
-          }}
         />
       )}
 
