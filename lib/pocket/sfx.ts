@@ -49,7 +49,7 @@ const sounds = {
   bubble: { files: ['bubble'], gain: 0.14, vary: 0.3 },
   gasp: { files: ['gasp'], gain: 0.24, vary: 0.05, rest: 600 },
   raccoon: { files: numbered('raccoon', 2), gain: 0.18, vary: 0.05, rest: 2500 },
-  munch: { files: ['munch'], gain: 0.3, vary: 0.14 },
+  munch: { files: ['munch'], gain: 0.16, vary: 0.14 },
   huff: { files: ['huff'], gain: 0.36 },
   curl: { files: ['curl'], gain: 0.34, vary: 0.06 },
   bark: { files: numbered('bark', 3), gain: 0.28, vary: 0.05 },
@@ -74,7 +74,7 @@ interface PlayOptions {
 /** 책상 때부터 쓰던 이름. 꺼 둔 사람은 계속 꺼진 채로 둔다 */
 const STORAGE_KEY = 'seoleem-sound';
 /** 파일을 바꾸면 올린다. 브라우저에 남은 옛 파일을 쓰지 않게 한다 */
-const VERSION = '4';
+const VERSION = '5';
 /** 소리가 처음 열리는 순간에 누른 단추음은 이만큼까지 기다려 준다(ms) */
 const LATE = 400;
 /** 이 거리까지는 제 크기로 들리고, 멀어질수록 작아져 FAR에서 FAINT가 된다 */
