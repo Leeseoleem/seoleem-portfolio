@@ -24,6 +24,7 @@ import { flinchAt } from '@/lib/pocket/flinch';
 import { ANNOYED_SECONDS, CAMERA_YAW, GREET_SECONDS, heading, player, QUIET_SECONDS, raccoon, roomClock, STARTLED_SECONDS } from '@/lib/pocket/runtime';
 import { glanceYaw, shortestTurn } from '@/lib/pocket/turn';
 import { makeTicket } from '@/lib/pocket/textures';
+import { passed, playAt, type SfxName } from '@/lib/pocket/sfx';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { FootShade } from './FootShade';
 import { Hearts } from './Hearts';
@@ -51,6 +52,7 @@ const CURL_UP = 0.6;
 const UNCURL = 0.9;
 
 const isAsleep = () => raccoon.asleep;
+const hear = (name: SfxName, options?: Parameters<typeof playAt>[3]) => playAt(name, RACCOON_AT[0], RACCOON_AT[1], options);
 
 /** 우물거리는 빠르기. 두 번 씹는 동안 턱이 왼쪽과 오른쪽을 한 번씩 오간다 */
 const MUNCH_SPEED = 10;
@@ -122,6 +124,7 @@ export function Raccoon() {
       if (t - s.stirred > QUIET_SECONDS) turn('drowsy');
     } else if (s.phase === 'drowsy' && t - s.since > DOZE_SECONDS) {
       turn('asleep');
+      hear('curl', { gain: 0.6 });
     }
     // 자거나 졸고 있었으면 깜짝 놀라고, 깨어 있었으면 반갑게 웃는다
     const near = store.near === 'raccoon';
@@ -129,8 +132,10 @@ export function Raccoon() {
       turn('awake');
       s.startledAt = t;
       s.stirred = t;
+      hear('gasp');
     } else if (near && !s.wasNear) {
       s.greetedAt = t;
+      if (!annoyed) hear('raccoon');
     }
     s.wasNear = near;
     const age = t - s.since;
@@ -144,6 +149,7 @@ export function Raccoon() {
     // 입에 든 것을 확인하기 전까지 오물오물 씹는다
     const chewing = showing && store.talk?.step === 'start' && shock > STARTLED_SECONDS;
     const chew = chewing ? (1 - Math.cos(t * MUNCH_SPEED)) / 2 : 0;
+    if (chewing && passed(t - delta, t, (Math.PI * 2) / MUNCH_SPEED, Math.PI / MUNCH_SPEED)) hear('munch');
     const grind = chewing ? Math.sin((t * MUNCH_SPEED) / 2) : 0;
     const holding = up && !annoyed && showing && store.talk?.step === 'ticket';
     // 다문 입을 오물오물 옆으로 비비며 씹고, 놀라면 작게 벌어진다. 티켓은 넓게 다문 입으로 문다

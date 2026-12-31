@@ -12,6 +12,7 @@ import { chihuahua, closeup, heading, input, player, raccoon, roomClock } from '
 import { shortestTurn } from '@/lib/pocket/turn';
 import { focusZ, isAsleep, poseAt, WAKE_SECONDS, waking, wakePose } from '@/lib/pocket/waking';
 import { isGreeting, isStartled, stopGreeting, waveArm } from '@/lib/pocket/wave';
+import { passed, play } from '@/lib/pocket/sfx';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { FootShade } from './FootShade';
 import { SleepBubbles } from './SleepBubbles';
@@ -89,8 +90,15 @@ function step(dt: number) {
   }
 }
 
+/** 걸을 때 팔다리가 흔들리는 빠르기. 반 바퀴마다 한 발씩 딛는다 */
+const STRIDE = 11;
+/** 러그 위에서는 발소리가 폭신하다. 러그의 가운데와 반너비다 */
+const onRug = () => Math.abs(player.x - 0.4) < 1.45 && Math.abs(player.z - 1.1) < 1.02;
+
 /** 동물을 쓰다듬는 시간(초). 이동안 손을 뻗는다 */
 const PET_SECONDS = 2.2;
+/** 쓰다듬는 손의 빠르기. 한 번 오갈 때마다 스윽 소리가 난다 */
+const PET_SPEED = 9;
 /** 손을 뻗는 각도. 치와와는 침대 위에, 너구리는 바닥에 있다 */
 const REACH_BED = -1.75;
 const REACH_FLOOR = -1.15;
@@ -138,15 +146,19 @@ function pickMood(now: number, before: Snapshot): Mood {
   const greeting = isGreeting();
   if (player.moving || opened || !arrived || feeling.company || greeting) feeling.idleSince = now;
   if (greeting) {
-    feeling.sparkling = isStartled();
+    const startled = isStartled();
+    if (startled !== before.startled) play(startled ? 'startle' : 'hello');
+    before.startled = startled;
+    feeling.sparkling = startled;
     return feeling.sparkling && !feeling.company ? 'surprised' : 'happy';
   }
+  before.startled = false;
   if (now < feeling.until) return feeling.mood;
   if (feeling.company) return 'smile';
   return now - feeling.idleSince > BORED_AFTER ? 'bored' : 'plain';
 }
 
-type Snapshot = Pick<ReturnType<typeof usePocketStore.getState>, 'arrived' | 'opened' | 'heading'> & { tickets: number; pettedAt: number };
+type Snapshot = Pick<ReturnType<typeof usePocketStore.getState>, 'arrived' | 'opened' | 'heading'> & { tickets: number; pettedAt: number; startled: boolean };
 
 const sparksOf: Partial<Record<Mood, SparkKind>> = { happy: 'joy', surprised: 'startle' };
 const parts = ['torso', 'armL', 'armR', 'legL', 'legR', 'head'] as const satisfies readonly AvatarPart[];
@@ -160,7 +172,7 @@ export function Player() {
   const sleeper = useRef<Mesh>(null);
   const face = useRef<MeshLambertMaterial>(null);
   const sparks = useRef<Partial<Record<SparkKind, Group | null>>>({});
-  const before = useRef<Snapshot>({ arrived: false, tickets: raccoon.tickets, pettedAt: lastPet(), opened: null, heading: null });
+  const before = useRef<Snapshot>({ arrived: false, tickets: raccoon.tickets, pettedAt: lastPet(), startled: false, opened: null, heading: null });
 
   const geometry = useMemo(() => makeAvatar(), []);
   const wavingArm = useMemo(() => makeWavingArm(), []);
@@ -205,13 +217,16 @@ export function Player() {
     root.current.visible = !talking || isAnimal(talking.id) || closeup.k < 0.3;
     body.current.scale.setScalar(1);
     shadow.current.visible = true;
-    const swing = player.moving ? Math.sin(t * 11) * 0.6 : 0;
+    const swing = player.moving ? Math.sin(t * STRIDE) * 0.6 : 0;
+    if (player.moving && passed(t - dt, t, Math.PI / STRIDE)) play(onRug() ? 'rug' : 'step');
     legL.rotation.x = swing;
     legR.rotation.x = -swing;
     armL.rotation.x = -swing * 0.8;
-    const reach = !player.moving && t - lastPet() < PET_SECONDS ? (raccoon.pettedAt === lastPet() ? REACH_FLOOR : REACH_BED) + Math.sin(t * 9) * 0.28 : swing * 0.8;
+    const petting = t - lastPet();
+    if (!player.moving && petting < PET_SECONDS && passed(petting - delta, petting, (Math.PI * 2) / PET_SPEED, 0.01)) play('stroke');
+    const reach = !player.moving && petting < PET_SECONDS ? (raccoon.pettedAt === lastPet() ? REACH_FLOOR : REACH_BED) + Math.sin(petting * PET_SPEED) * 0.28 : swing * 0.8;
     armR.rotation.x += (reach - armR.rotation.x) * Math.min(1, delta * 18);
-    body.current.position.y = player.moving ? Math.abs(Math.sin(t * 11)) * 0.04 : 0;
+    body.current.position.y = player.moving ? Math.abs(Math.sin(t * STRIDE)) * 0.04 : 0;
 
     const mood = pickMood(t, before.current);
     feeling.shown = mood;

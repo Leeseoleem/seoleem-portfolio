@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { ZoomTarget } from '@/stores/useDeskStore';
 
-export type IconName = ZoomTarget | 'about' | 'help' | 'github' | 'velog' | 'linkedin' | 'download' | 'home' | 'back' | 'next' | 'close';
+export type IconName = ZoomTarget | 'about' | 'help' | 'github' | 'velog' | 'linkedin' | 'download' | 'home' | 'back' | 'next' | 'close' | 'sound' | 'mute';
 
 /** 포켓 UI의 그림. 선 없이 둥근 덩어리만으로 그린다 */
 const shapes: Record<IconName, ReactNode> = {
@@ -44,6 +44,18 @@ const shapes: Record<IconName, ReactNode> = {
   home: <path d="M10.3 3.8a2.6 2.6 0 0 1 3.4 0l6.2 5.3c.6.5.9 1.2.9 2v6.7a2.7 2.7 0 0 1-2.7 2.7h-2.7v-4.2a2.4 2.4 0 0 0-4.8 0v4.2H5.9a2.7 2.7 0 0 1-2.7-2.7v-6.7c0-.8.3-1.5.9-2Z" />,
   back: <path d="M14.9 4.6a1.7 1.7 0 0 1 0 2.4L9.9 12l5 5a1.7 1.7 0 0 1-2.4 2.4l-6.2-6.2a1.7 1.7 0 0 1 0-2.4l6.2-6.2a1.7 1.7 0 0 1 2.4 0Z" />,
   next: <path d="M9.1 4.6a1.7 1.7 0 0 0 0 2.4l5 5-5 5a1.7 1.7 0 0 0 2.4 2.4l6.2-6.2a1.7 1.7 0 0 0 0-2.4l-6.2-6.2a1.7 1.7 0 0 0-2.4 0Z" />,
+  sound: (
+    <>
+      <path d="M11.2 4.7a1.5 1.5 0 0 1 2.4 1.2v12.2a1.5 1.5 0 0 1-2.4 1.2L7.4 16H5.2A2.2 2.2 0 0 1 3 13.8v-3.6C3 9 4 8 5.2 8h2.2Z" />
+      <path d="M17 8.2a1.3 1.3 0 0 1 1.9-.2 5.3 5.3 0 0 1 0 8 1.3 1.3 0 0 1-1.7-2 2.7 2.7 0 0 0 0-4 1.3 1.3 0 0 1-.2-1.8Z" />
+    </>
+  ),
+  mute: (
+    <>
+      <path d="M11.2 4.7a1.5 1.5 0 0 1 2.4 1.2v12.2a1.5 1.5 0 0 1-2.4 1.2L7.4 16H5.2A2.2 2.2 0 0 1 3 13.8v-3.6C3 9 4 8 5.2 8h2.2Z" />
+      <path d="M16.3 9.7a1.2 1.2 0 0 1 1.7 0l.9.9.9-.9a1.2 1.2 0 0 1 1.7 1.7l-.9.9.9.9a1.2 1.2 0 0 1-1.7 1.7l-.9-.9-.9.9a1.2 1.2 0 0 1-1.7-1.7l.9-.9-.9-.9a1.2 1.2 0 0 1 0-1.7Z" />
+    </>
+  ),
   close: <path d="M6.2 6.2a1.9 1.9 0 0 1 2.7 0L12 9.3l3.1-3.1a1.9 1.9 0 0 1 2.7 2.7L14.7 12l3.1 3.1a1.9 1.9 0 0 1-2.7 2.7L12 14.7l-3.1 3.1a1.9 1.9 0 0 1-2.7-2.7L9.3 12 6.2 8.9a1.9 1.9 0 0 1 0-2.7Z" />,
 };
 

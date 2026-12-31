@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { RESUME } from '@/lib/desk/xp-apps';
-import { getSound } from '@/lib/desk/sound';
+import { play } from '@/lib/pocket/sfx';
 
 /**
  * 서류를 확대했을 때 얹히는 DOM. 책상 위에 놓인 실제 이력서처럼 PDF를 한 장씩 보여 준다.
@@ -37,7 +37,7 @@ export function DocumentSheets() {
       bumpTimer.current = window.setTimeout(() => setBump(0), 220);
       return;
     }
-    getSound().play('pageflip');
+    play('page');
     setPage(n);
   };
 
@@ -66,7 +66,7 @@ export function DocumentSheets() {
         bumpTimer.current = window.setTimeout(() => setBump(0), 220);
         return;
       }
-      getSound().play('pageflip');
+      play('page');
       setPage(n);
     };
     window.addEventListener('keydown', onKey);

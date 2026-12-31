@@ -1,11 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import dynamic from 'next/dynamic';
 import { Box3, Plane, Raycaster, Vector2, Vector3 } from 'three';
 import { ErrorScreen } from '@/components/desk/ErrorScreen';
 import { useWindowStore } from '@/components/desk/surfaces/window-state';
-import { getSound } from '@/lib/desk/sound';
 import { useIsMobile } from '@/lib/desk/use-mobile';
 import { RESUME } from '@/lib/desk/xp-apps';
 import { isAnimal } from '@/lib/pocket/closeups';
@@ -13,6 +12,7 @@ import { findThing, spots, things } from '@/lib/pocket/layout';
 import { findPath } from '@/lib/pocket/path';
 import { input, player, roomCamera } from '@/lib/pocket/runtime';
 import { WAKE_SECONDS, waking } from '@/lib/pocket/waking';
+import { loadSounds, play, unlockSound, useSoundOn, type SfxName } from '@/lib/pocket/sfx';
 import { useIsTouch } from '@/lib/pocket/use-touch';
 import { useDeskStore } from '@/stores/useDeskStore';
 import { greet } from '@/lib/pocket/wave';
@@ -47,6 +47,14 @@ const OPEN_DELAY = 650;
 
 /** 앞에 있는 것에 반응하는 키 */
 const ACT_KEYS = ['Space', 'Enter', 'KeyE'];
+
+/** 물건마다 열리는 소리가 다르다 */
+const openSounds: Partial<Record<string, SfxName>> = { monitor: 'monitor', notebook: 'page', docs: 'docs', phone: 'letter' };
+
+/** 단추와 링크를 누르면 어디서든 같은 소리가 난다 */
+function pressSound(e: MouseEvent<HTMLElement>) {
+  if (e.target instanceof Element && e.target.closest('button, a')) play('press');
+}
 
 const thingBoxes = things.map((s) => ({ id: s.id, box: new Box3().setFromCenterAndSize(new Vector3(...s.center), new Vector3(...s.size)) }));
 const floor = new Plane(new Vector3(0, 1, 0), 0);
@@ -95,15 +103,17 @@ export function PocketExperience() {
   const crashed = useDeskStore((s) => s.crashed);
   const mobile = useIsMobile();
   const touch = useIsTouch();
+  const [soundOn, setSoundOn] = useSoundOn();
   const [phone, setPhone] = useState(false);
   const held = useRef(new Set<string>());
   const area = useRef<HTMLDivElement>(null);
   useRoomGestures(area, !arrived || opened || phone ? null : talk ? 'closeup' : 'room', walkToPointer);
 
-  const press = useCallback((action: () => void) => {
-    getSound().play('click');
-    action();
-  }, []);
+  // 켜면 켜졌다는 것을 소리로 알린다
+  const toggleSound = () => {
+    setSoundOn(!soundOn);
+    if (!soundOn) play('joy');
+  };
 
   // 폰을 보는 동안에는 걷던 길도 멈춘다
   const openPhone = () => {
@@ -111,17 +121,31 @@ export function PocketExperience() {
     usePocketStore.getState().cancelWalk();
     setPhone(true);
   };
-  const closePhone = useCallback(() => press(() => setPhone(false)), [press]);
+  const closePhone = useCallback(() => setPhone(false), []);
+
+  // 무엇을 열고 닫든 여기서 한 번만 소리를 낸다
+  const showing = opened ?? (phone ? 'me' : null);
+  const shownBefore = useRef(showing);
+  useEffect(() => {
+    if (showing === shownBefore.current) return;
+    shownBefore.current = showing;
+    play(showing ? (openSounds[showing] ?? 'open') : 'close');
+  }, [showing]);
+
+  // 손이 닿는 것이 생기면 안내와 함께 작게 알린다
+  useEffect(() => {
+    if (near && arrived && !usePocketStore.getState().talk) play('near');
+  }, [near, arrived]);
 
   useEffect(() => {
-    const sound = getSound();
-    sound.prefetch();
-    const unlock = () => sound.unlock();
-    window.addEventListener('pointerdown', unlock, { passive: true });
-    window.addEventListener('keydown', unlock);
+    // 방을 그리는 데 쓰는 파일이 먼저다. 소리는 조금 뒤에 받는다
+    const later = window.setTimeout(loadSounds, 1500);
+    // 휴대폰은 손가락을 뗄 때에야 제스처로 쳐 준다
+    const gestures = ['pointerdown', 'pointerup', 'keydown'] as const;
+    for (const gesture of gestures) window.addEventListener(gesture, unlockSound, { passive: true });
     return () => {
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
+      window.clearTimeout(later);
+      for (const gesture of gestures) window.removeEventListener(gesture, unlockSound);
     };
   }, []);
 
@@ -217,7 +241,8 @@ export function PocketExperience() {
         const here = usePocketStore.getState().near;
         if (!here) return;
         e.preventDefault();
-        press(() => interact(here));
+        play('press');
+        interact(here);
       }
     };
     const onUp = (e: KeyboardEvent) => {
@@ -232,14 +257,14 @@ export function PocketExperience() {
       window.removeEventListener('keyup', onUp);
       window.removeEventListener('blur', release);
     };
-  }, [arrived, opened, talk, phone, close, interact, press]);
+  }, [arrived, opened, talk, phone, close, interact]);
 
   const endTalk = useCallback(() => choose('close'), [choose]);
   const nearThing = near ? findThing(near) : undefined;
 
   return (
     // 링크 단추와 그림이 마우스를 따라 끌려 나오지 않게 한다
-    <main className="pk" onDragStart={(e) => e.preventDefault()}>
+    <main className="pk" onClickCapture={pressSound} onDragStart={(e) => e.preventDefault()}>
       <div
         ref={area}
         className="pk__canvas"
@@ -253,7 +278,7 @@ export function PocketExperience() {
       {!opened && !talk && !phone && (
         <header className={`pk-title${touch ? ' pk-title--touch' : ''}`}>
           <h1 className="pk-sr">seoleem, Frontend Developer</h1>
-          <button type="button" className="pk-me" onClick={() => press(openPhone)} aria-label="seoleem 소개 열기">
+          <button type="button" className="pk-me" onClick={openPhone} aria-label="seoleem 소개 열기">
             <span className="pk-me__icon">
               <Portrait />
             </span>
@@ -262,10 +287,15 @@ export function PocketExperience() {
               <small>Frontend Developer</small>
             </span>
           </button>
-          <a className="pk-btn" href={RESUME.href} download={RESUME.filename}>
-            <MenuIcon id="download" />
-            이력서 받기
-          </a>
+          <div className="pk-title__side">
+            <button type="button" className="pk-btn pk-btn--round" onClick={toggleSound} aria-label="효과음" aria-pressed={soundOn} title={soundOn ? '소리 끄기' : '소리 켜기'}>
+              <MenuIcon id={soundOn ? 'sound' : 'mute'} />
+            </button>
+            <a className="pk-btn" href={RESUME.href} download={RESUME.filename}>
+              <MenuIcon id="download" />
+              이력서 받기
+            </a>
+          </div>
         </header>
       )}
 
@@ -295,13 +325,13 @@ export function PocketExperience() {
             </p>
             <nav className="pk-menu" aria-label="바로 가기">
               {spots.map((s) => (
-                <button key={s.id} type="button" className={`pk-menu__item pk-tone--${s.id}`} onClick={() => press(() => approach(s.id))} aria-current={near === s.id}>
+                <button key={s.id} type="button" className={`pk-menu__item pk-tone--${s.id}`} onClick={() => approach(s.id)} aria-current={near === s.id}>
                   <Tile id={s.id} />
                   {s.label}
                 </button>
               ))}
             </nav>
-            {touch && <GamePad target={nearThing} onAct={() => near && press(() => interact(near))} onReset={() => press(resetView)} />}
+            {touch && <GamePad target={nearThing} onAct={() => near && interact(near)} onReset={resetView} />}
           </div>
         </>
       )}
@@ -311,21 +341,19 @@ export function PocketExperience() {
           key={opened ?? 'me'}
           touch={touch}
           start={opened === 'phone' ? 'contact' : undefined}
-          onClose={opened === 'phone' ? () => press(close) : closePhone}
-          onOpen={(target, project) =>
-            press(() => {
-              const windows = useWindowStore.getState();
-              if (project) {
-                windows.closeAll();
-                windows.open(project);
-              }
-              open(target);
-            })
-          }
+          onClose={opened === 'phone' ? close : closePhone}
+          onOpen={(target, project) => {
+            const windows = useWindowStore.getState();
+            if (project) {
+              windows.closeAll();
+              windows.open(project);
+            }
+            open(target);
+          }}
         />
       )}
 
-      {opened && opened !== 'phone' && <PocketPanel key={opened} id={opened} onClose={() => press(close)} />}
+      {opened && opened !== 'phone' && <PocketPanel key={opened} id={opened} onClose={close} />}
       {crashed && <ErrorScreen code="webgl" />}
     </main>
   );

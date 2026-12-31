@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { getSound } from '@/lib/desk/sound';
+import { play } from '@/lib/pocket/sfx';
 import type { Choice, Talk } from '@/lib/pocket/talks';
 
 /** 대화창이 뜬 뒤 글이 나오기 시작하는 때와, 한 글자에 걸리는 시간(ms) */
 const START_DELAY = 140;
 const LETTER_TIME = 11;
+/** 글이 나오는 동안 이 글자 수마다 말소리가 톡톡 난다 */
+const BLIP_EVERY = 5;
 /** 고를 것이 없는 대사를 다 보여 준 뒤 저절로 닫히는 때(ms) */
 const LINGER = 1900;
 
@@ -42,6 +44,7 @@ export function TalkBox({ talk, onChoose, onClose }: TalkBoxProps) {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const from = performance.now() + (still ? 0 : START_DELAY);
     let frame = 0;
+    let blips = 0;
     const tick = () => {
       const count = still ? line.length : Math.floor((performance.now() - from) / LETTER_TIME);
       if (count >= line.length) {
@@ -49,6 +52,10 @@ export function TalkBox({ talk, onChoose, onClose }: TalkBoxProps) {
         return;
       }
       write(Math.max(0, count));
+      if (count >= blips * BLIP_EVERY) {
+        blips = Math.floor(count / BLIP_EVERY) + 1;
+        play('blip');
+      }
       frame = requestAnimationFrame(tick);
     };
     write(0);
@@ -70,7 +77,10 @@ export function TalkBox({ talk, onChoose, onClose }: TalkBoxProps) {
       const step = NEXT_KEYS.includes(e.code) ? 1 : PREV_KEYS.includes(e.code) ? -1 : 0;
       if (step) {
         e.preventDefault();
-        if (done && items.length) items[(Math.max(here, 0) + step + items.length) % items.length].focus();
+        if (done && items.length) {
+          items[(Math.max(here, 0) + step + items.length) % items.length].focus();
+          play('tick');
+        }
       } else if (e.code === 'Escape') {
         if (items.length) items[items.length - 1].click();
         else onClose();
@@ -86,11 +96,6 @@ export function TalkBox({ talk, onChoose, onClose }: TalkBoxProps) {
     window.addEventListener('keydown', onDown);
     return () => window.removeEventListener('keydown', onDown);
   }, [done, onClose]);
-
-  const choose = (choice: Choice) => {
-    getSound().play('click');
-    onChoose(choice);
-  };
 
   return (
     <section className="pk-talk" role="dialog" aria-label={name}>
@@ -111,11 +116,11 @@ export function TalkBox({ talk, onChoose, onClose }: TalkBoxProps) {
           {choices.map((choice) => (
             <li key={choice.label}>
               {choice.href ? (
-                <a className="pk-choice" href={choice.href} target="_blank" rel="noopener noreferrer" onClick={() => choose(choice)}>
+                <a className="pk-choice" href={choice.href} target="_blank" rel="noopener noreferrer" onClick={() => onChoose(choice)}>
                   {choice.label}
                 </a>
               ) : (
-                <button type="button" className="pk-choice" onClick={() => choose(choice)}>
+                <button type="button" className="pk-choice" onClick={() => onChoose(choice)}>
                   {choice.label}
                 </button>
               )}

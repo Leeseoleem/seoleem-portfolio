@@ -25,6 +25,7 @@ import { flinchAt } from '@/lib/pocket/flinch';
 import { CAMERA_YAW, chihuahua, glance, GREET_SECONDS, GRUDGE, heading, player, QUIET_SECONDS, raccoon, roomClock, STARTLED_SECONDS } from '@/lib/pocket/runtime';
 import { glanceYaw, shortestTurn } from '@/lib/pocket/turn';
 import { isDogAsleep, waking } from '@/lib/pocket/waking';
+import { passed, playAt, type SfxName } from '@/lib/pocket/sfx';
 import { usePocketStore } from '@/stores/usePocketStore';
 import { AngerMark } from './AngerMark';
 import { Dust } from './Dust';
@@ -72,6 +73,7 @@ function swingLegs(body: Mesh, stretch: number) {
 }
 
 const isAsleep = () => chihuahua.asleep;
+const hear = (name: SfxName, options?: Parameters<typeof playAt>[3]) => playAt(name, CUSHION_AT[0], CUSHION_AT[2], options);
 
 /** 한 번 낼름하는 시간, 두 번 낼름하고 다음까지 쉬는 주기(초) */
 const LICK_SECONDS = 0.46;
@@ -87,6 +89,8 @@ function lickAt(t: number, eager: boolean) {
 /** 두 번 짖고 한 번 으르렁거리는 것이 한 묶음이다(초) */
 const ROUND = 1.6;
 const BARK = 0.4;
+/** 으르렁 소리는 짖기를 그친 뒤 이만큼만 더 난다. 계속 나면 시끄럽다 */
+const GROWLING_SECONDS = ROUND * 2;
 
 /** 화내기 시작한 뒤 지난 시간으로 지금 할 짓을 정한다 */
 function rage(age: number): { mood: ChihuahuaMood; beat: number } {
@@ -114,7 +118,7 @@ export function Chihuahua() {
   const tail = useRef<Mesh>(null);
   const bolts = useRef<Group>(null);
   const anger = useRef<Group>(null);
-  const state = useRef({ angry: false, since: -SULK_SECONDS, glanceFrom: null as number | null, phase: 'asleep' as 'asleep' | 'awake' | 'drowsy', risen: false, from: 0, stirred: 0, startledAt: -10, greetedAt: -10, wasNear: false });
+  const state = useRef({ angry: false, since: -SULK_SECONDS, glanceFrom: null as number | null, phase: 'asleep' as 'asleep' | 'awake' | 'drowsy', risen: false, from: 0, stirred: 0, startledAt: -10, greetedAt: -10, wasNear: false, mood: 'calm' as ChihuahuaMood, grounded: false, ran: false });
 
   const geometry = useMemo(
     () => ({
@@ -176,14 +180,19 @@ export function Chihuahua() {
       if (wakes) {
         s.phase = 'awake';
         s.startledAt = t;
+        if (!s.angry && !wild) hear('yip');
       } else if (s.phase === 'awake' && t - s.stirred > QUIET_SECONDS) {
         s.phase = 'drowsy';
         s.from = t;
       } else if (s.phase === 'drowsy' && t - s.from > DOZE_SECONDS) {
         s.phase = 'asleep';
+        hear('curl', { gain: 0.6 });
       }
     }
-    if (near && !s.wasNear && !wild && t - s.startledAt > STARTLED_SECONDS) s.greetedAt = t;
+    if (near && !s.wasNear && !wild && t - s.startledAt > STARTLED_SECONDS) {
+      s.greetedAt = t;
+      if (!busy) hear('sniff');
+    }
     s.wasNear = near;
     chihuahua.asleep = s.phase === 'asleep';
     const shock = t - s.startledAt;
@@ -223,6 +232,13 @@ export function Chihuahua() {
     if (wild) {
       const { standing: running, angle, speed, up, squash, pitch, stretch, pant } = frenzyAt(thrilled);
       const breath = Math.sin(t * 21) * pant;
+      // 바닥을 디딜 때마다 발소리가 나고, 다 돌면 털썩 앉아 숨을 헐떡인다
+      const grounded = squash > 0.02;
+      if (running && grounded && !s.grounded) hear('patter');
+      s.grounded = grounded;
+      if (!running && s.ran) hear('plop');
+      s.ran = running;
+      if (!running && pant > 0.12 && passed(t - delta, t, (Math.PI * 2) / 21)) hear('pant', { gain: 0.4 + pant * 0.6 });
       glance.on = chihuahua.upset = false;
       bolts.current.visible = anger.current.visible = false;
       sitting.current.visible = !running;
@@ -271,6 +287,10 @@ export function Chihuahua() {
     const petted = t - chihuahua.pettedAt;
     const content: ChihuahuaMood = chihuahua.grudge > 0 ? 'sulk' : petted < HAPPY_SECONDS ? 'happy' : 'calm';
     const { mood, beat }: { mood: ChihuahuaMood; beat: number } = s.angry ? rage(age) : { mood: shock < STARTLED_SECONDS && content === 'calm' ? 'startled' : content === 'calm' && (shock < STARTLED_SECONDS + BLINK || t % 3.1 < BLINK) ? 'asleep' : content, beat: 0 };
+    if (mood === 'bark' && s.mood !== 'bark') hear('bark');
+    if (s.angry && mood === 'startled' && s.mood !== 'startled') hear('yip');
+    if (mood === 'growl' && age < STARTLED_SECONDS + BARKING_SECONDS + GROWLING_SECONDS && passed(t - delta, t, ROUND, s.since + STARTLED_SECONDS + BARK * 2)) hear('growl');
+    s.mood = mood;
     // 화를 낼 때마다 한 번만, 대화를 마치고 멈춰 있을 때 비춘다. 걷기 시작하면 바로 놓아 준다
     if (s.angry && s.glanceFrom === null && !talking && !player.moving && age > GLANCE_AFTER) s.glanceFrom = t;
     if (glance.on && player.moving) s.glanceFrom = -GLANCE_SECONDS;

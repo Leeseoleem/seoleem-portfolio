@@ -5,6 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import { DoubleSide, MathUtils, type Group, type Mesh, type MeshBasicMaterial, type Object3D } from 'three';
 import { makeDroplet, makeSplash } from '@/lib/pocket/droplet';
 import { heading, roomClock } from '@/lib/pocket/runtime';
+import { playAt } from '@/lib/pocket/sfx';
 
 /** 한꺼번에 떠 있을 수 있는 방울의 수 */
 const DROPS = [0, 1, 2, 3] as const;
@@ -79,6 +80,7 @@ export function SleepBubbles({ head, nose, scale = 1, asleep }: Props) {
       const wobble = Math.sin(age * 7 + n) * 0.05;
       const s = between(n, 7, 0.1, 0.27) * (0.85 + k * 0.15) * (burst > 0 ? 1.25 + burst * 0.45 : Math.max(0.01, swell));
       mesh.scale.set(s * (1 + wobble), s * (1 - wobble), 1);
+      if (burst > 0 && mesh.geometry !== pop) playAt('bubble', mesh.matrixWorld.elements[12], mesh.matrixWorld.elements[14]);
       mesh.geometry = burst > 0 ? pop : drop;
       (mesh.material as MeshBasicMaterial).opacity = 1 - burst * 0.8;
     });
