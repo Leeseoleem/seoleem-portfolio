@@ -1,22 +1,13 @@
-import localFont from 'next/font/local';
-import { DeskExperience } from '@/components/desk/DeskExperience';
+import { Jua } from 'next/font/google';
+import { PocketExperience } from '@/components/pocket/PocketExperience';
 
-// 부팅 화면이 바로 쓰는 픽셀 폰트. 같은 파일을 여기서 한 번 더 불러야 이 경로에서만 미리 받는다
-const stardust = localFont({
-  src: [
-    { path: './fonts/PFStardust-Regular.woff', weight: '400', style: 'normal' },
-    { path: './fonts/PFStardust-Bold.woff', weight: '700', style: 'normal' },
-    { path: './fonts/PFStardust-ExtraBold.woff', weight: '800', style: 'normal' },
-  ],
-  variable: '--font-stardust',
-  display: 'swap',
-  fallback: ['Tahoma', 'Malgun Gothic', 'Apple SD Gothic Neo', 'sans-serif'],
-});
+/** 둥근 한글 글꼴. 방의 말랑한 모양에 맞춘다. 이 경로에서만 받는다 */
+const round = Jua({ weight: '400', subsets: ['latin'], variable: '--font-round', display: 'swap' });
 
 export default function Home() {
   return (
-    <div className={`${stardust.variable} contents`}>
-      <DeskExperience />
+    <div className={round.variable}>
+      <PocketExperience />
     </div>
   );
 }

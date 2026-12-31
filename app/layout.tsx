@@ -28,8 +28,8 @@ const mono = JetBrains_Mono({
   fallback: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],
 });
 
-// PF스타더스트 3.0. 픽셀 폰트라 부팅 화면과 HUD의 레트로 톤을 담당한다.
-// 400KB가 넘으므로 모든 경로에서 미리 받지 않는다. 처음부터 쓰는 첫 화면(app/page.tsx)만 따로 미리 받는다.
+// PF스타더스트 3.0. 픽셀 폰트라 오류 화면의 레트로 톤을 담당한다.
+// 400KB가 넘고 첫 화면은 쓰지 않으므로 미리 받지 않는다.
 const stardust = localFont({
   src: [
     { path: './fonts/PFStardust-Regular.woff', weight: '400', style: 'normal' },
@@ -63,7 +63,7 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
     type: 'website',
     locale: 'ko_KR',
-    // 공유 이미지. 책상 전체 시점을 1200×630으로 캡처한 것이다(public/og.png). 씬이 크게 바뀌면 다시 캡처한다
+    // 공유 이미지. 주인공이 서 있는 방을 1200×630으로 캡처한 것이다(public/og.png). 씬이 크게 바뀌면 다시 캡처한다
     images: [{ url: '/og.png', width: 1200, height: 630, alt: 'seoleem desk' }],
   },
   twitter: {
@@ -75,8 +75,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // globals.css의 --brand-ink와 같은 값. 메타데이터는 CSS 변수를 읽을 수 없어 값을 직접 둔다
-  themeColor: '#0a0a0c',
+  // pocket.css의 --pk-void와 같은 값. 메타데이터는 CSS 변수를 읽을 수 없어 값을 직접 둔다
+  themeColor: '#9db08a',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
