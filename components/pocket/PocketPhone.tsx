@@ -10,10 +10,10 @@ import { Portrait } from './Portrait';
 type AppId = 'about' | 'contact' | 'help';
 
 /** 프로젝트와 디자인, 이력서는 방의 물건이 맡는다. 폰에는 사람에 대한 것과 조작법만 둔다 */
-const apps: readonly { id: AppId; label: string; hint: string; icon: IconName }[] = [
-  { id: 'about', label: '소개', hint: '어떻게 개발하는지', icon: 'about' },
-  { id: 'contact', label: '연락처', hint: '이메일과 링크', icon: 'phone' },
-  { id: 'help', label: '조작법', hint: '방을 둘러보는 법', icon: 'help' },
+const apps: readonly { id: AppId; label: string; icon: IconName }[] = [
+  { id: 'about', label: '소개', icon: 'about' },
+  { id: 'contact', label: '연락처', icon: 'phone' },
+  { id: 'help', label: '조작법', icon: 'help' },
 ];
 
 const contacts: readonly { label: string; value: string; href: string; icon: IconName }[] = [
@@ -166,15 +166,11 @@ export function PocketPhone({ touch, start, onClose }: PocketPhoneProps) {
                 <p className="pk-home__hello">{about.heading}</p>
               </div>
               <ul className="pk-home__apps">
-                {apps.map(({ id, label, hint, icon }, i) => (
+                {apps.map(({ id, label, icon }, i) => (
                   <li key={id}>
-                    <button type="button" data-first={i ? undefined : true} className="pk-app__row" onClick={() => setApp(id)}>
+                    <button type="button" data-first={i ? undefined : true} className="pk-home__app" onClick={() => setApp(id)}>
                       <Tile id={icon} />
-                      <span className="pk-app__what">
-                        <strong>{label}</strong>
-                        <small>{hint}</small>
-                      </span>
-                      <MenuIcon id="next" />
+                      {label}
                     </button>
                   </li>
                 ))}

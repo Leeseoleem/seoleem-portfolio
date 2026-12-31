@@ -281,6 +281,7 @@
 
 .pk-me:focus-visible,
 .pk-app__back:focus-visible,
+.pk-home__app:focus-visible,
 .pk-app__row:focus-visible,
 .pk-phone__home:focus-visible {
   outline: var(--pk-border) solid var(--pk-focus);
@@ -980,12 +981,41 @@
   word-break: keep-all;
 }
 
+/* 앱은 남은 자리에 고르게 퍼진다 */
 .pk-home__apps {
+  flex: 1;
   display: grid;
-  gap: var(--space-3);
+  grid-template-columns: repeat(3, 1fr);
+  align-content: space-evenly;
+  gap: var(--space-4) var(--space-2);
   margin: 0;
-  padding: var(--space-5) 0 var(--space-2);
+  padding: var(--space-4) 0 var(--space-2);
   list-style: none;
+}
+
+.pk-home__app {
+  --pk-tile: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-1) 0;
+  border: 0;
+  border-radius: 24px;
+  background: none;
+  color: var(--pk-ink);
+  font: inherit;
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+
+.pk-home__app:hover .pk-tile {
+  transform: translateY(-3px) scale(1.05);
+}
+
+.pk-home__app:active .pk-tile {
+  transform: scale(0.94);
 }
 
 /* 폰 안에서 열리는 화면 */
@@ -1077,17 +1107,7 @@
   transition: transform var(--duration-fast) ease-out;
 }
 
-button.pk-app__row {
-  width: 100%;
-  border: 0;
-  font: inherit;
-  line-height: 1.4;
-  text-align: left;
-  cursor: pointer;
-}
-
-a.pk-app__row:hover,
-button.pk-app__row:hover {
+a.pk-app__row:hover {
   transform: translateY(-2px);
 }
 
@@ -1178,12 +1198,12 @@ button.pk-app__row:hover {
   }
 
   .pk-home__apps {
-    grid-template-columns: repeat(3, 1fr);
+    padding: 0;
   }
 
-  /* 세 칸으로 좁아져 설명은 숨긴다 */
-  .pk-home__apps small {
-    display: none;
+  .pk-home__app {
+    --pk-tile: 56px;
+    font-size: var(--text-sm);
   }
 }
 
