@@ -21,9 +21,9 @@ const numbered = (name: string, count: number) => Array.from({ length: count }, 
 
 const sounds = {
   // 단추와 대화창
-  press: { files: ['press'], gain: 0.42, vary: 0.03, rest: 40 },
+  press: { files: ['press'], gain: 0.34, vary: 0.03, rest: 40 },
   tick: { files: ['tick'], gain: 0.3, vary: 0.02 },
-  blip: { files: ['blip'], gain: 0.13, vary: 0.14 },
+  blip: { files: ['blip'], gain: 0.09, vary: 0.14 },
   near: { files: ['near'], gain: 0.2, rest: 250 },
   swoop: { files: ['swoop'], gain: 0.2, vary: 0.06 },
   open: { files: ['open'], gain: 0.42 },
@@ -34,26 +34,26 @@ const sounds = {
   page: { files: numbered('page', 3), gain: 0.4, vary: 0.05, rest: 90 },
   shutdown: { files: ['shutdown'], gain: 0.42 },
   // 주인공
-  step: { files: numbered('step', 5), gain: 0.24, vary: 0.05 },
-  rug: { files: numbered('rug', 3), gain: 0.24, vary: 0.06 },
-  stroke: { files: numbered('stroke', 3), gain: 0.3, vary: 0.08 },
+  step: { files: numbered('step', 3), gain: 0.2, vary: 0.05 },
+  rug: { files: numbered('rug', 5), gain: 0.17, vary: 0.06 },
+  stroke: { files: numbered('stroke', 3), gain: 0.22, vary: 0.08 },
   startle: { files: ['startle'], gain: 0.4 },
   hello: { files: ['hello'], gain: 0.42 },
   joy: { files: numbered('joy', 3), gain: 0.34 },
   soothe: { files: ['soothe'], gain: 0.34 },
-  ticket: { files: ['ticket'], gain: 0.44 },
+  ticket: { files: ['ticket'], gain: 0.34 },
   // 동물
   bubble: { files: ['bubble'], gain: 0.14, vary: 0.3 },
-  gasp: { files: ['gasp'], gain: 0.34, vary: 0.05, rest: 600 },
-  raccoon: { files: numbered('raccoon', 2), gain: 0.26, vary: 0.05, rest: 2500 },
+  gasp: { files: ['gasp'], gain: 0.24, vary: 0.05, rest: 600 },
+  raccoon: { files: numbered('raccoon', 2), gain: 0.18, vary: 0.05, rest: 2500 },
   munch: { files: ['munch'], gain: 0.3, vary: 0.14 },
   huff: { files: ['huff'], gain: 0.36 },
   curl: { files: ['curl'], gain: 0.34, vary: 0.06 },
-  bark: { files: numbered('bark', 3), gain: 0.4, vary: 0.05 },
-  growl: { files: ['growl'], gain: 0.3, vary: 0.05 },
-  yip: { files: ['yip'], gain: 0.32, vary: 0.06, rest: 900 },
+  bark: { files: numbered('bark', 3), gain: 0.28, vary: 0.05 },
+  growl: { files: ['growl'], gain: 0.18, vary: 0.05 },
+  yip: { files: ['yip'], gain: 0.26, vary: 0.06, rest: 900 },
   sniff: { files: ['sniff'], gain: 0.16, vary: 0.08, rest: 6000 },
-  thrill: { files: ['thrill'], gain: 0.4 },
+  thrill: { files: ['thrill'], gain: 0.3 },
   patter: { files: ['patter'], gain: 0.2, vary: 0.1 },
   plop: { files: ['plop'], gain: 0.34 },
   pant: { files: ['pant'], gain: 0.22, vary: 0.07 },
@@ -71,7 +71,7 @@ interface PlayOptions {
 /** 책상 때부터 쓰던 이름. 꺼 둔 사람은 계속 꺼진 채로 둔다 */
 const STORAGE_KEY = 'seoleem-sound';
 /** 파일을 바꾸면 올린다. 브라우저에 남은 옛 파일을 쓰지 않게 한다 */
-const VERSION = '1';
+const VERSION = '2';
 /** 소리가 처음 열리는 순간에 누른 단추음은 이만큼까지 기다려 준다(ms) */
 const LATE = 400;
 /** 이 거리까지는 제 크기로 들리고, 멀어질수록 작아져 FAR에서 FAINT가 된다 */
