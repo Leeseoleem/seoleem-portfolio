@@ -593,21 +593,9 @@
   font-size: calc(var(--text-lg) * 1.2);
 }
 
-.pk-key__label {
-  white-space: nowrap;
-  padding: 2px var(--space-3);
-  border-radius: var(--radius-pill);
-  background: var(--pk-paper-lit);
-  font-size: var(--text-xs);
-}
-
 /* 볼 것이 없으면 꺼져 있다가, 물건 앞에 서면 노랗게 켜져 숨을 쉰다 */
 .pk-key--a:disabled .pk-key__cap {
   color: var(--pk-paper-edge);
-}
-
-.pk-key--a:disabled .pk-key__label {
-  color: var(--pk-ink-soft);
 }
 
 .pk-key--a:not(:disabled) .pk-key__cap {

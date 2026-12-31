@@ -90,11 +90,9 @@ export function GamePad({ target, onAct, onReset }: GamePadProps) {
       <div className="pk-ab">
         <button type="button" className="pk-key pk-key--b" onClick={onReset} aria-label="처음 시점으로">
           <span className="pk-key__cap">B</span>
-          <span className="pk-key__label">처음 시점</span>
         </button>
         <button type="button" className="pk-key pk-key--a" onClick={onAct} disabled={!target} aria-label={target ? `${target.label} ${target.action}` : '보기'}>
           <span className="pk-key__cap">A</span>
-          <span className="pk-key__label">{target?.action ?? '보기'}</span>
         </button>
       </div>
     </>
