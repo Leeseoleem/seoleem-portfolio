@@ -304,22 +304,12 @@ export function PocketExperience() {
       {arrived && !opened && !talk && !phone && (
         <>
           <div className={`pk-hud${touch ? ' pk-hud--touch' : ''}`}>
-            <p className={`pk-tip${nearThing ? ' pk-tip--on' : ''}`} role="status">
-              {nearThing ? (
+            {/* 비어 있어도 자리를 둔다. 그래야 화면 낭독기가 새로 뜬 안내를 읽는다 */}
+            <p className="pk-tip" role="status">
+              {nearThing && (
                 <>
                   <kbd className="pk-tip__key">{touch ? 'A' : 'Space'}</kbd>
                   {nearThing.label} {nearThing.action}
-                </>
-              ) : touch ? (
-                '십자 키로 걸어 보세요'
-              ) : (
-                <>
-                  {['W', 'A', 'S', 'D'].map((key) => (
-                    <kbd key={key} className="pk-cap">
-                      {key}
-                    </kbd>
-                  ))}
-                  <span>키로 걸어 보세요</span>
                 </>
               )}
             </p>

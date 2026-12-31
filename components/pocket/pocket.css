@@ -326,28 +326,26 @@
   align-self: center;
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-3);
   min-height: 46px;
   box-sizing: border-box;
   margin: 0 0 var(--space-2);
-  padding: var(--space-2) var(--space-5);
+  padding: var(--space-2) var(--space-5) var(--space-2) var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--pk-surface);
   box-shadow: var(--pk-lift);
+  animation: pk-tip-in 0.24s cubic-bezier(0.3, 1.5, 0.6, 1);
   font-size: var(--text-md);
   line-height: 1.4;
   white-space: nowrap;
 }
 
-.pk-tip > span {
-  margin-left: var(--space-2);
-}
-
-/* 앞에 볼 것이 있으면 단추처럼 도톰한 알약이 되고, 누를 키가 왼쪽 끝에 붙는다 */
-.pk-tip--on {
-  gap: var(--space-3);
-  padding-left: var(--space-2);
-  animation: pk-tip-in 0.24s cubic-bezier(0.3, 1.5, 0.6, 1);
+.pk-tip:empty {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  box-shadow: none;
+  animation: none;
 }
 
 @keyframes pk-tip-in {
