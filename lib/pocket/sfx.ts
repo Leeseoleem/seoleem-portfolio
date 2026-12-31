@@ -3,7 +3,7 @@ import { player } from './runtime';
 
 /**
  * 방의 효과음. 파일은 public/sounds/room에 있다.
- * 단추음과 울림, 발소리, 쓰다듬는 소리, 너구리의 소리는 직접 합성했고, 치와와와 종이, 천 소리는 CC0 녹음을 다듬었다(public/sounds/room/README.md).
+ * 단추음과 울림, 쓰다듬는 소리, 너구리의 소리는 직접 합성했고, 발소리와 치와와, 종이, 천 소리는 CC0 녹음을 다듬었다(public/sounds/room/README.md).
  * 브라우저는 첫 제스처 전에 소리를 막는다. 그 전에 난 소리는 뒤늦게 몰아 내지 않고 버린다.
  */
 
@@ -13,6 +13,8 @@ interface Sound {
   gain: number;
   /** 날 때마다 높낮이가 달라지는 폭. 0.05면 위아래로 5%다 */
   vary?: number;
+  /** 파일을 적힌 차례대로 낸다. 낮은 소리와 높은 소리가 번갈아 나야 할 때 쓴다 */
+  inTurn?: boolean;
   /** 한 번 난 뒤 이만큼은 다시 나지 않는다(ms) */
   rest?: number;
 }
@@ -34,8 +36,9 @@ const sounds = {
   page: { files: numbered('page', 3), gain: 0.4, vary: 0.05, rest: 90 },
   shutdown: { files: ['shutdown'], gain: 0.42 },
   // 주인공
-  step: { files: numbered('step', 3), gain: 0.2, vary: 0.05 },
-  rug: { files: numbered('rug', 5), gain: 0.24, vary: 0.06 },
+  // 홀수는 낮고 짝수는 높다. 두 발이 번갈아 도각도각 울린다
+  step: { files: numbered('step', 6), gain: 0.18, vary: 0.02, inTurn: true },
+  rug: { files: numbered('rug', 5), gain: 0.28, vary: 0.06 },
   stroke: { files: numbered('stroke', 3), gain: 0.24, vary: 0.08 },
   startle: { files: ['startle'], gain: 0.4 },
   hello: { files: ['hello'], gain: 0.42 },
@@ -71,7 +74,7 @@ interface PlayOptions {
 /** 책상 때부터 쓰던 이름. 꺼 둔 사람은 계속 꺼진 채로 둔다 */
 const STORAGE_KEY = 'seoleem-sound';
 /** 파일을 바꾸면 올린다. 브라우저에 남은 옛 파일을 쓰지 않게 한다 */
-const VERSION = '3';
+const VERSION = '4';
 /** 소리가 처음 열리는 순간에 누른 단추음은 이만큼까지 기다려 준다(ms) */
 const LATE = 400;
 /** 이 거리까지는 제 크기로 들리고, 멀어질수록 작아져 FAR에서 FAINT가 된다 */
@@ -166,9 +169,9 @@ export function unlockSound() {
 }
 
 /** 같은 파일이 두 번 이어 나지 않게 고른다 */
-function pickFile(name: SfxName, files: readonly string[]) {
+function pickFile(name: SfxName, { files, inTurn }: Sound) {
   const before = lastFile.get(name) ?? -1;
-  const index = files.length === 1 ? 0 : (before + 1 + Math.floor(Math.random() * (files.length - (before < 0 ? 0 : 1)))) % files.length;
+  const index = files.length === 1 ? 0 : inTurn ? (before + 1) % files.length : (before + 1 + Math.floor(Math.random() * (files.length - (before < 0 ? 0 : 1)))) % files.length;
   lastFile.set(name, index);
   return files[index];
 }
@@ -187,7 +190,7 @@ export function play(name: SfxName, { gain = 1, delay = 0 }: PlayOptions = {}) {
   }
   const sound: Sound = sounds[name];
   if (now - (lastAt.get(name) ?? -Infinity) < (sound.rest ?? 0)) return;
-  const buffer = buffers.get(pickFile(name, sound.files));
+  const buffer = buffers.get(pickFile(name, sound));
   if (!buffer) return;
   lastAt.set(name, now);
   const source = context.createBufferSource();
