@@ -981,12 +981,12 @@
   word-break: keep-all;
 }
 
-/* 앱은 남은 자리에 고르게 퍼진다 */
+/* 앱은 폰의 독처럼 화면 맨 아래에 붙는다 */
 .pk-home__apps {
   flex: 1;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  align-content: space-evenly;
+  align-content: end;
   gap: var(--space-4) var(--space-2);
   margin: 0;
   padding: var(--space-4) 0 var(--space-2);
